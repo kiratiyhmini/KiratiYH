@@ -1,6 +1,5 @@
 const socket = io();
-const ADMIN_PASSWORD = 'KB14121414'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
-let isAdmin = sessionStorage.getItem('queue_is_admin') === 'true';
+let isAdmin = false;
 
 let queues = [];
 let currentFilter = 'all';
@@ -36,23 +35,33 @@ function applyRoleUI() {
   render();
 }
 
+function loginToServer(password, silent = false) {
+  socket.emit('admin_login', password, (res) => {
+    if (res && res.success) {
+      isAdmin = true;
+      sessionStorage.setItem('queue_admin_pass', password);
+      if (!silent) showToast('เข้าสู่ระบบแอดมินสำเร็จ');
+      applyRoleUI();
+    } else {
+      isAdmin = false;
+      sessionStorage.removeItem('queue_admin_pass');
+      if (!silent) alert('รหัสผ่านไม่ถูกต้อง!');
+      applyRoleUI();
+    }
+  });
+}
+
 btnToggleRole.onclick = () => {
   if (isAdmin) {
     isAdmin = false;
-    sessionStorage.removeItem('queue_is_admin');
+    sessionStorage.removeItem('queue_admin_pass');
+    socket.emit('admin_logout');
     showToast('ออกจากโหมดแอดมินแล้ว (โหมดดูข้อมูล)');
     applyRoleUI();
   } else {
     const inputPass = prompt('กรุณากรอกรหัสผ่านแอดมิน:');
     if (inputPass === null) return;
-    if (inputPass === ADMIN_PASSWORD) {
-      isAdmin = true;
-      sessionStorage.setItem('queue_is_admin', 'true');
-      showToast('เข้าสู่ระบบแอดมินสำเร็จ');
-      applyRoleUI();
-    } else {
-      alert('รหัสผ่านไม่ถูกต้อง!');
-    }
+    loginToServer(inputPass, false);
   }
 };
 
@@ -70,8 +79,7 @@ function updateMonthlySummary() {
   document.getElementById('monthQueueCount').textContent = monthlyQueues.length.toLocaleString('th-TH');
   document.getElementById('monthCompleted').textContent = completed.toLocaleString('th-TH');
   document.getElementById('monthPending').textContent = pending.toLocaleString('th-TH');
-  
-  // คำนวณและแสดงเงินเฉพาะตอนเป็นแอดมิน
+
   document.getElementById('monthIncome').textContent = isAdmin
     ? '฿' + income.toLocaleString('th-TH')
     : '***';
@@ -97,8 +105,7 @@ function updateStats() {
   document.getElementById('statTotal').textContent = total;
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
-  
-  // คำนวณและแสดงยอดเงินรวมเฉพาะตอนเป็นแอดมิน
+
   document.getElementById('statIncome').textContent = isAdmin
     ? '฿' + amount.toLocaleString('th-TH')
     : '***';
@@ -153,7 +160,7 @@ function render() {
       `;
     }
 
-    // มุมมองสำหรับผู้ดูข้อมูล (คนที่ 2): เห็นเฉพาะ เลขคิว, วันที่และเวลา, รายละเอียดงาน (และสถานะแบบกดไม่ได้)
+    // มุมมองสำหรับผู้ดูข้อมูล (คนที่ 2): เห็นเฉพาะ เลขคิว, วันที่และเวลา, รายละเอียดงาน
     return `
       <div class="queue-card ${isDone ? 'completed' : 'pending'}">
         <div class="card-top">
@@ -180,6 +187,12 @@ function escapeHtml(str) {
 socket.on('connect', () => {
   liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
   liveStatus.style.color = '#10b981';
+
+  // หากเคยล็อกอินแอดมินไว้ในแท็บนี้ ให้ยืนยันสิทธิ์กับเซิร์ฟเวอร์อัตโนมัติ
+  const savedPass = sessionStorage.getItem('queue_admin_pass');
+  if (savedPass) {
+    loginToServer(savedPass, true);
+  }
 });
 
 socket.on('disconnect', () => {
@@ -310,5 +323,4 @@ tabButtons.forEach(btn => {
   };
 });
 
-// เริ่มต้นแสดงผลตามสิทธิ์ปัจจุบัน
 applyRoleUI();
