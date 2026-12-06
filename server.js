@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
 
 // รหัสจาก JSONBin.io
 const BIN_ID = '6ae61279ffd5d160539b90b5';
