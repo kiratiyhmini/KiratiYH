@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*" },
-  maxHttpBufferSize: 5e6
+  maxHttpBufferSize: 1e7
 });
 
 const PORT = process.env.PORT || 3000;
@@ -19,7 +19,7 @@ const BIN_ID = process.env.BIN_ID || '6ae61279ffd5d160539b90b5';
 const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
 
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 let queues = [];
@@ -38,7 +38,6 @@ function sanitizeForViewer(item) {
   };
 }
 
-// เพิ่มช่องทางดึงข้อมูลผ่าน HTTP ทันที (ป้องกัน Socket.IO ค้าง)
 app.get('/api/data', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.json({
@@ -47,6 +46,28 @@ app.get('/api/data', (req, res) => {
     products: products,
     visitors: totalVisitors
   });
+});
+
+// ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
+app.post('/api/products', async (req, res) => {
+  const { password, image, name, price } = req.body || {};
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!image || !name || !price) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+
+  products.unshift({
+    id: 'prod-' + Date.now(),
+    image: String(image),
+    name: String(name).trim(),
+    price: String(price).trim()
+  });
+
+  await saveDataToCloud();
+  io.emit('update_products', products);
+  res.json({ success: true, products });
 });
 
 app.get('/', (req, res) => {
