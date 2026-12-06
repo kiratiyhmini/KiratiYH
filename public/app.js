@@ -1,447 +1,80 @@
-const socket = io();
-let isAdmin = false;
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ระบบจัดการคิวงาน Real-Time</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/socket.io/socket.io.js"></script>
 
-let queues = [];
-let products = [];
-let currentFilter = 'all';
-let searchQuery = '';
-
-const queueListEl = document.getElementById('queueList');
-const emptyStateEl = document.getElementById('emptyState');
-const modalBackdrop = document.getElementById('modalBackdrop');
-const queueForm = document.getElementById('queueForm');
-const btnOpenModal = document.getElementById('btnOpenModal');
-const btnCloseModal = document.getElementById('btnCloseModal');
-const btnCancelModal = document.getElementById('btnCancelModal');
-const btnToggleRole = document.getElementById('btnToggleRole');
-const editIdInput = document.getElementById('editId');
-const searchInput = document.getElementById('searchInput');
-const tabButtons = document.querySelectorAll('.tab-btn');
-const toastEl = document.getElementById('toast');
-const liveStatus = document.getElementById('liveStatus');
-const monthPicker = document.getElementById('monthPicker');
-
-// --- ตัวแปรสำหรับหมวดสินค้า ---
-const productGridEl = document.getElementById('productGrid');
-const productModalBackdrop = document.getElementById('productModalBackdrop');
-const btnOpenProductModal = document.getElementById('btnOpenProductModal');
-const btnCloseProductModal = document.getElementById('btnCloseProductModal');
-const btnCancelProductModal = document.getElementById('btnCancelProductModal');
-const productForm = document.getElementById('productForm');
-const productFileInput = document.getElementById('productFile');
-const productPreviewBox = document.getElementById('productPreviewBox');
-const productPreviewImg = document.getElementById('productPreviewImg');
-let uploadedProductImageBase64 = '';
-
-function applyRoleUI() {
-  if (isAdmin) {
-    document.body.classList.add('admin-mode');
-    btnToggleRole.textContent = '🔓 โหมดแอดมิน (ออกจากระบบ)';
-    btnToggleRole.classList.add('is-admin');
-  } else {
-    document.body.classList.remove('admin-mode');
-    btnToggleRole.textContent = '🔒 เข้าสู่ระบบแอดมิน';
-    btnToggleRole.classList.remove('is-admin');
-  }
-  updateStats();
-  render();
-  renderProducts();
-}
-
-function loginToServer(password, silent = false) {
-  socket.emit('admin_login', password, (res) => {
-    if (res && res.success) {
-      isAdmin = true;
-      sessionStorage.setItem('queue_admin_pass', password);
-      if (!silent) showToast('เข้าสู่ระบบแอดมินสำเร็จ');
-      applyRoleUI();
-    } else {
-      isAdmin = false;
-      sessionStorage.removeItem('queue_admin_pass');
-      if (!silent) alert('รหัสผ่านไม่ถูกต้อง!');
-      applyRoleUI();
-    }
-  });
-}
-
-btnToggleRole.onclick = () => {
-  if (isAdmin) {
-    isAdmin = false;
-    sessionStorage.removeItem('queue_admin_pass');
-    socket.emit('admin_logout');
-    showToast('ออกจากโหมดแอดมินแล้ว (โหมดดูข้อมูล)');
-    applyRoleUI();
-  } else {
-    const inputPass = prompt('กรุณากรอกรหัสผ่านแอดมิน:');
-    if (inputPass === null) return;
-    loginToServer(inputPass, false);
-  }
-};
-
-function localMonthValue(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function updateMonthlySummary() {
-  if (!monthPicker) return;
-  const selectedMonth = monthPicker.value || localMonthValue();
-  const monthlyQueues = queues.filter(q => (q.date || '').slice(0, 7) === selectedMonth);
-  const completed = monthlyQueues.filter(q => q.status === 'completed').length;
-  const pending = monthlyQueues.length - completed;
-  const income = monthlyQueues.reduce((sum, q) => sum + (parseFloat(q.amount) || 0), 0);
-  document.getElementById('monthQueueCount').textContent = monthlyQueues.length.toLocaleString('th-TH');
-  document.getElementById('monthCompleted').textContent = completed.toLocaleString('th-TH');
-  document.getElementById('monthPending').textContent = pending.toLocaleString('th-TH');
-
-  document.getElementById('monthIncome').textContent = isAdmin
-    ? '฿' + income.toLocaleString('th-TH')
-    : '***';
-}
-
-if (monthPicker) {
-  monthPicker.value = localMonthValue();
-  monthPicker.addEventListener('change', updateMonthlySummary);
-}
-
-function showToast(msg) {
-  toastEl.textContent = msg;
-  toastEl.classList.add('show');
-  setTimeout(() => toastEl.classList.remove('show'), 2000);
-}
-
-function updateStats() {
-  const total = queues.length;
-  const completed = queues.filter(q => q.status === 'completed').length;
-  const pending = total - completed;
-  const amount = queues.reduce((sum, q) => sum + (parseFloat(q.amount) || 0), 0);
-
-  document.getElementById('statTotal').textContent = total;
-  document.getElementById('statCompleted').textContent = completed;
-  document.getElementById('statPending').textContent = pending;
-
-  document.getElementById('statIncome').textContent = isAdmin
-    ? '฿' + amount.toLocaleString('th-TH')
-    : '***';
-  updateMonthlySummary();
-}
-
-function render() {
-  const filtered = queues.filter(q => {
-    if (currentFilter === 'pending' && q.status !== 'pending') return false;
-    if (currentFilter === 'completed' && q.status !== 'completed') return false;
-    if (searchQuery.trim()) {
-      const term = searchQuery.toLowerCase();
-      const qNo = (q.queueNo || '').toLowerCase();
-      const job = (q.jobTitle || '').toLowerCase();
-      return qNo.includes(term) || job.includes(term);
-    }
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    queueListEl.innerHTML = '';
-    emptyStateEl.style.display = 'block';
-    return;
-  }
-
-  emptyStateEl.style.display = 'none';
-
-  queueListEl.innerHTML = filtered.map(q => {
-    const isDone = q.status === 'completed';
-
-    if (isAdmin) {
-      return `
-        <div class="queue-card ${isDone ? 'completed' : 'pending'}">
-          <div class="card-top">
-            <span class="card-badge">${escapeHtml(q.queueNo)}</span>
-            <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
-          </div>
-          <div class="card-job">${escapeHtml(q.jobTitle)}</div>
-          ${q.notes ? `<div class="card-notes">📝 ${escapeHtml(q.notes)}</div>` : ''}
-          <div class="card-bottom">
-            <div class="amount">฿${(parseFloat(q.amount) || 0).toLocaleString('th-TH')}</div>
-            <button class="btn-toggle ${isDone ? 'completed' : 'pending'}" onclick="toggleStatus('${q.id}')">
-              ${isDone ? '🟢 เสร็จแล้ว' : '🔴 ยังไม่เสร็จ'}
-            </button>
-            <div class="card-actions">
-              <button class="btn-icon" title="แก้ไข" onclick="openEdit('${q.id}')">✏️</button>
-              <button class="btn-icon" title="ลบ" onclick="deleteQueue('${q.id}')">🗑️</button>
-            </div>
-          </div>
-        </div>
-      `;
+  <style>
+    body {
+      background: 
+        linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.65)),
+        url('BG.png') no-repeat center center fixed;
+      background-size: cover;
+      min-height: 100vh;
     }
 
-    return `
-      <div class="queue-card ${isDone ? 'completed' : 'pending'}">
-        <div class="card-top">
-          <span class="card-badge">${escapeHtml(q.queueNo)}</span>
-          <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
-        </div>
-        <div class="card-job">${escapeHtml(q.jobTitle)}</div>
-        <div class="card-bottom">
-          <span class="status-badge-readonly">
-            ${isDone ? '🟢 เสร็จแล้ว' : '🔴 ยังไม่เสร็จ'}
-          </span>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-// --- แสดงรายการสินค้า (แอดมินมีปุ่มลบ / บุคคลอื่นเห็นแค่ รูป, ชื่อ, ราคา) ---
-function renderProducts() {
-  if (!productGridEl) return;
-  if (!products || products.length === 0) {
-    productGridEl.innerHTML = '<div class="product-empty">ยังไม่มีรายการสินค้า</div>';
-    return;
-  }
-
-  productGridEl.innerHTML = products.map(p => `
-    <div class="product-card">
-      ${isAdmin ? `<button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>` : ''}
-      <div class="product-img-box">
-        <img src="${p.image}" alt="${escapeHtml(p.name)}">
-      </div>
-      <div class="product-info">
-        <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
-        <div class="product-price">${escapeHtml(p.price)}</div>
-      </div>
-    </div>
-  `).join('');
-}
-
-// ย่อขนาดรูปอัตโนมัติให้ไฟล์เบา โหลดไว และเก็บลง JSONBin ได้เยอะขึ้น
-function compressImage(file, maxWidth = 350) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let w = img.width;
-        let h = img.height;
-        if (w > maxWidth) {
-          h = Math.round((h * maxWidth) / w);
-          w = maxWidth;
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-if (productFileInput) {
-  productFileInput.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    uploadedProductImageBase64 = await compressImage(file);
-    productPreviewImg.src = uploadedProductImageBase64;
-    productPreviewBox.style.display = 'block';
-  });
-}
-
-function closeProductModal() {
-  if (!productModalBackdrop) return;
-  productModalBackdrop.classList.remove('open');
-  productForm.reset();
-  uploadedProductImageBase64 = '';
-  productPreviewBox.style.display = 'none';
-}
-
-if (btnOpenProductModal) {
-  btnOpenProductModal.onclick = () => {
-    if (!isAdmin) return;
-    closeProductModal();
-    productModalBackdrop.classList.add('open');
-  };
-}
-if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
-if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
-
-if (productForm) {
-  productForm.onsubmit = (e) => {
-    e.preventDefault();
-    if (!isAdmin) return;
-    const name = document.getElementById('productNameInput').value.trim();
-    const price = document.getElementById('productPriceInput').value.trim();
-    if (!uploadedProductImageBase64 || !name || !price) {
-      alert('กรุณาเลือกรูปสินค้าและกรอกข้อมูลให้ครบ');
-      return;
+    .app-header {
+      position: static !important;
+      top: auto !important;
     }
-    socket.emit('admin_add_product', {
-      image: uploadedProductImageBase64,
-      name: name,
-      price: price
-    });
-    showToast('✅ เพิ่มสินค้าเรียบร้อยแล้ว');
-    closeProductModal();
-  };
-}
 
-window.deleteProduct = function(id) {
-  if (!isAdmin) return;
-  if (confirm('ต้องการลบสินค้าชิ้นนี้ออกจากรายการใช่หรือไม่?')) {
-    socket.emit('admin_delete_product', id);
-    showToast('🗑️ ลบสินค้าเรียบร้อยแล้ว');
-  }
-};
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
 
-function escapeHtml(str) {
-  const d = document.createElement('div');
-  d.textContent = str || '';
-  return d.innerHTML;
-}
+    .visitor-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid #334155;
+      padding: 2px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
 
-socket.on('connect', () => {
-  liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
-  liveStatus.style.color = '#10b981';
+    .monthly-panel{
+      margin:18px auto 0;padding:18px;max-width:1100px;
+      background:rgba(30, 41, 59, 0.82);backdrop-filter:blur(8px);
+      color:#e2e8f0;border:1px solid #334155;border-radius:16px;
+      box-shadow:0 8px 22px rgba(0,0,0,.16)
+    }
+    .monthly-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .monthly-heading h2{margin:0 0 5px;font-size:1.15rem;color:#f8fafc}
+    .monthly-heading p,.monthly-export-note{margin:0;color:#a8b4c5;font-size:.85rem}
+    .monthly-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .monthly-actions label{font-size:.9rem;font-weight:600;color:#cbd5e1}
+    .monthly-actions input{
+      min-height:40px;padding:7px 10px;background:#0f172a;color:#f8fafc;
+      border:1px solid #475569;border-radius:9px;font:inherit;color-scheme:dark
+    }
+    .monthly-actions button{min-height:40px}
+    .monthly-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+    .monthly-stat{
+      padding:13px;background:#0f172a;border:1px solid #26364d;
+      border-radius:11px;display:flex;flex-direction:column;gap:7px
+    }
+    .monthly-stat span{font-size:.82rem;color:#a8b4c5}
+    .monthly-stat b{font-size:1.35rem;color:#f1f5f9}
+    .monthly-stat.monthly-income b{color:#60a5fa}
 
-  const savedPass = sessionStorage.getItem('queue_admin_pass');
-  if (savedPass) {
-    loginToServer(savedPass, true);
-  }
-});
-
-socket.on('disconnect', () => {
-  liveStatus.textContent = '● ขาดการเชื่อมต่อ';
-  liveStatus.style.color = '#ef4444';
-});
-
-socket.on('init_data', data => {
-  queues = data;
-  updateStats();
-  render();
-});
-
-socket.on('update_products', data => {
-  products = Array.isArray(data) ? data : [];
-  renderProducts();
-});
-
-socket.on('queue_added', item => {
-  queues.unshift(item);
-  updateStats();
-  render();
-  showToast(`⚡ มีคิวใหม่: ${item.queueNo}`);
-});
-
-socket.on('status_updated', ({ id, status }) => {
-  const item = queues.find(q => q.id === id);
-  if (item) {
-    item.status = status;
-    updateStats();
-    render();
-    showToast(`🔄 คิว ${item.queueNo} เปลี่ยนสถานะแล้ว`);
-  }
-});
-
-socket.on('queue_updated', item => {
-  const idx = queues.findIndex(q => q.id === item.id);
-  if (idx !== -1) {
-    queues[idx] = item;
-    updateStats();
-    render();
-    showToast(`✏️ อัพเดตคิว ${item.queueNo}`);
-  }
-});
-
-socket.on('queue_deleted', id => {
-  queues = queues.filter(q => q.id !== id);
-  updateStats();
-  render();
-  showToast('🗑️ ลบคิวเรียบร้อย');
-});
-
-window.toggleStatus = function(id) {
-  if (!isAdmin) return;
-  if (navigator.vibrate) navigator.vibrate(40);
-  socket.emit('toggle_status', id);
-};
-
-window.deleteQueue = function(id) {
-  if (!isAdmin) return;
-  if (confirm('คุณต้องการลบคิวนี้หรือไม่?')) {
-    socket.emit('delete_queue', id);
-  }
-};
-
-window.openEdit = function(id) {
-  if (!isAdmin) return;
-  const q = queues.find(item => item.id === id);
-  if (!q) return;
-  document.getElementById('modalTitle').textContent = `แก้ไขคิว: ${q.queueNo}`;
-  editIdInput.value = q.id;
-  document.getElementById('queueNo').value = q.queueNo;
-  document.getElementById('amount').value = q.amount;
-  document.getElementById('date').value = q.date;
-  document.getElementById('time').value = q.time;
-  document.getElementById('jobTitle').value = q.jobTitle;
-  document.getElementById('notes').value = q.notes || '';
-  modalBackdrop.classList.add('open');
-};
-
-btnOpenModal.onclick = () => {
-  if (!isAdmin) return;
-  document.getElementById('modalTitle').textContent = 'เพิ่มคิวงานใหม่';
-  queueForm.reset();
-  editIdInput.value = '';
-  const now = new Date();
-  document.getElementById('date').value = now.toISOString().split('T')[0];
-  document.getElementById('time').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  document.getElementById('queueNo').value = `Q-${String(queues.length + 1).padStart(3, '0')}`;
-  modalBackdrop.classList.add('open');
-};
-
-function closeModal() { modalBackdrop.classList.remove('open'); }
-btnCloseModal.onclick = closeModal;
-btnCancelModal.onclick = closeModal;
-
-queueForm.onsubmit = e => {
-  e.preventDefault();
-  if (!isAdmin) return;
-  const id = editIdInput.value;
-  const data = {
-    queueNo: document.getElementById('queueNo').value.trim(),
-    amount: parseFloat(document.getElementById('amount').value) || 0,
-    date: document.getElementById('date').value,
-    time: document.getElementById('time').value,
-    jobTitle: document.getElementById('jobTitle').value.trim(),
-    notes: document.getElementById('notes').value.trim()
-  };
-
-  if (id) {
-    socket.emit('update_queue', { id, ...data });
-  } else {
-    socket.emit('add_queue', {
-      id: 'q-' + Date.now(),
-      ...data,
-      status: 'pending'
-    });
-  }
-  closeModal();
-};
-
-searchInput.oninput = e => {
-  searchQuery = e.target.value;
-  render();
-};
-
-tabButtons.forEach(btn => {
-  btn.onclick = () => {
-    tabButtons.forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentFilter = btn.dataset.filter;
-    render();
-  };
-});
-
-applyRoleUI();
+    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .btn-role{
+      padding:8px 14px;border-radius:8px;border:1px solid #475569;
+      background:#1e293b;color:#f8fafc;cursor:pointer;font:inherit;font-size:.88rem;font-weight:600
+    }
+    .btn-role.is-admin{background:#065f46;border-color:#10b981;color:#ecfdf5}
+    .admin-only{display:none !important}
+    body.admin-mode .admin-only{display:block !important}
+    body.admin-mode .btn-primary.admin-only{display:inline-flex !important}
+    body.admin-mode .monthly-stat.admin-only{display:flex !important}
+    body.admin-mode .stat-card.admin-only{display:
