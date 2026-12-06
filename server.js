@@ -1,4 +1,4 @@
-const express = require('express'); 
+const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
@@ -9,6 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
 const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
 
 // รหัสจาก JSONBin.io
 const BIN_ID = '6ae61279ffd5d160539b90b5';
@@ -21,8 +22,20 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-
 let queues = [];
+
+// กรองข้อมูลให้เหลือเฉพาะส่วนที่บุคคลที่ 2 (ผู้ดูข้อมูล) มีสิทธิ์เห็น
+function sanitizeForViewer(item) {
+  return {
+    id: item.id,
+    queueNo: item.queueNo,
+    date: item.date,
+    time: item.time,
+    jobTitle: item.jobTitle,
+    status: item.status
+    // ไม่ส่ง amount และ notes ออกไปให้ผู้ดูข้อมูล
+  };
+}
 
 // ฟังก์ชันดึงข้อมูลจาก Cloud
 async function loadQueuesFromCloud() {
@@ -71,15 +84,45 @@ async function saveQueuesToCloud(data) {
 }
 
 io.on('connection', (socket) => {
-  socket.emit('init_data', queues);
+  // ค่าเริ่มต้น: ให้ทุกคนเป็นผู้ดูข้อมูล (Viewer) จนกว่าจะยืนยันรหัสแอดมิน
+  socket.data.isAdmin = false;
+  socket.join('viewers');
+  socket.emit('init_data', queues.map(sanitizeForViewer));
 
+  // ตรวจสอบการล็อกอินแอดมิน
+  socket.on('admin_login', (password, callback) => {
+    if (password === ADMIN_PASSWORD) {
+      socket.data.isAdmin = true;
+      socket.leave('viewers');
+      socket.join('admins');
+      // ส่งข้อมูลชุดเต็ม (รวมจำนวนเงินและหมายเหตุ) ให้เฉพาะแอดมินคนนี้
+      socket.emit('init_data', queues);
+      if (typeof callback === 'function') callback({ success: true });
+    } else {
+      if (typeof callback === 'function') callback({ success: false });
+    }
+  });
+
+  // ออกจากโหมดแอดมินกลับเป็นโหมดผู้ดูข้อมูล
+  socket.on('admin_logout', () => {
+    socket.data.isAdmin = false;
+    socket.leave('admins');
+    socket.join('viewers');
+    socket.emit('init_data', queues.map(sanitizeForViewer));
+  });
+
+  // --- คำสั่งแก้ไขข้อมูล (อนุญาตเฉพาะแอดมินเท่านั้น) ---
   socket.on('add_queue', async (newQueue) => {
+    if (!socket.data.isAdmin) return;
     queues.unshift(newQueue);
     await saveQueuesToCloud(queues);
-    io.emit('queue_added', newQueue);
+
+    io.to('admins').emit('queue_added', newQueue);
+    io.to('viewers').emit('queue_added', sanitizeForViewer(newQueue));
   });
 
   socket.on('toggle_status', async (id) => {
+    if (!socket.data.isAdmin) return;
     const queue = queues.find(q => q.id === id);
     if (queue) {
       queue.status = queue.status === 'completed' ? 'pending' : 'completed';
@@ -89,15 +132,19 @@ io.on('connection', (socket) => {
   });
 
   socket.on('update_queue', async (updatedData) => {
+    if (!socket.data.isAdmin) return;
     const index = queues.findIndex(q => q.id === updatedData.id);
     if (index !== -1) {
       queues[index] = { ...queues[index], ...updatedData };
       await saveQueuesToCloud(queues);
-      io.emit('queue_updated', queues[index]);
+
+      io.to('admins').emit('queue_updated', queues[index]);
+      io.to('viewers').emit('queue_updated', sanitizeForViewer(queues[index]));
     }
   });
 
   socket.on('delete_queue', async (id) => {
+    if (!socket.data.isAdmin) return;
     queues = queues.filter(q => q.id !== id);
     await saveQueuesToCloud(queues);
     io.emit('queue_deleted', id);
