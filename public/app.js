@@ -1,4 +1,7 @@
 const socket = io();
+const ADMIN_PASSWORD = '1234'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
+let isAdmin = sessionStorage.getItem('queue_is_admin') === 'true';
+
 let queues = [];
 let currentFilter = 'all';
 let searchQuery = '';
@@ -10,6 +13,7 @@ const queueForm = document.getElementById('queueForm');
 const btnOpenModal = document.getElementById('btnOpenModal');
 const btnCloseModal = document.getElementById('btnCloseModal');
 const btnCancelModal = document.getElementById('btnCancelModal');
+const btnToggleRole = document.getElementById('btnToggleRole');
 const editIdInput = document.getElementById('editId');
 const searchInput = document.getElementById('searchInput');
 const tabButtons = document.querySelectorAll('.tab-btn');
@@ -17,6 +21,40 @@ const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 
 const monthPicker = document.getElementById('monthPicker');
+
+function applyRoleUI() {
+  if (isAdmin) {
+    document.body.classList.add('admin-mode');
+    btnToggleRole.textContent = '🔓 โหมดแอดมิน (ออกจากระบบ)';
+    btnToggleRole.classList.add('is-admin');
+  } else {
+    document.body.classList.remove('admin-mode');
+    btnToggleRole.textContent = '🔒 เข้าสู่ระบบแอดมิน';
+    btnToggleRole.classList.remove('is-admin');
+  }
+  updateStats();
+  render();
+}
+
+btnToggleRole.onclick = () => {
+  if (isAdmin) {
+    isAdmin = false;
+    sessionStorage.removeItem('queue_is_admin');
+    showToast('ออกจากโหมดแอดมินแล้ว (โหมดดูข้อมูล)');
+    applyRoleUI();
+  } else {
+    const inputPass = prompt('กรุณากรอกรหัสผ่านแอดมิน:');
+    if (inputPass === null) return;
+    if (inputPass === ADMIN_PASSWORD) {
+      isAdmin = true;
+      sessionStorage.setItem('queue_is_admin', 'true');
+      showToast('เข้าสู่ระบบแอดมินสำเร็จ');
+      applyRoleUI();
+    } else {
+      alert('รหัสผ่านไม่ถูกต้อง!');
+    }
+  }
+};
 
 function localMonthValue(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -32,14 +70,17 @@ function updateMonthlySummary() {
   document.getElementById('monthQueueCount').textContent = monthlyQueues.length.toLocaleString('th-TH');
   document.getElementById('monthCompleted').textContent = completed.toLocaleString('th-TH');
   document.getElementById('monthPending').textContent = pending.toLocaleString('th-TH');
-  document.getElementById('monthIncome').textContent = '฿' + income.toLocaleString('th-TH');
+  
+  // คำนวณและแสดงเงินเฉพาะตอนเป็นแอดมิน
+  document.getElementById('monthIncome').textContent = isAdmin
+    ? '฿' + income.toLocaleString('th-TH')
+    : '***';
 }
 
 if (monthPicker) {
   monthPicker.value = localMonthValue();
   monthPicker.addEventListener('change', updateMonthlySummary);
 }
-
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -56,7 +97,11 @@ function updateStats() {
   document.getElementById('statTotal').textContent = total;
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
-  document.getElementById('statIncome').textContent = '฿' + amount.toLocaleString('th-TH');
+  
+  // คำนวณและแสดงยอดเงินรวมเฉพาะตอนเป็นแอดมิน
+  document.getElementById('statIncome').textContent = isAdmin
+    ? '฿' + amount.toLocaleString('th-TH')
+    : '***';
   updateMonthlySummary();
 }
 
@@ -83,23 +128,43 @@ function render() {
 
   queueListEl.innerHTML = filtered.map(q => {
     const isDone = q.status === 'completed';
+
+    // มุมมองสำหรับแอดมิน (เห็นครบ + แก้ไข/ลบ/เปลี่ยนสถานะได้)
+    if (isAdmin) {
+      return `
+        <div class="queue-card ${isDone ? 'completed' : 'pending'}">
+          <div class="card-top">
+            <span class="card-badge">${escapeHtml(q.queueNo)}</span>
+            <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
+          </div>
+          <div class="card-job">${escapeHtml(q.jobTitle)}</div>
+          ${q.notes ? `<div class="card-notes">📝 ${escapeHtml(q.notes)}</div>` : ''}
+          <div class="card-bottom">
+            <div class="amount">฿${(parseFloat(q.amount) || 0).toLocaleString('th-TH')}</div>
+            <button class="btn-toggle ${isDone ? 'completed' : 'pending'}" onclick="toggleStatus('${q.id}')">
+              ${isDone ? '🟢 เสร็จแล้ว' : '🔴 ยังไม่เสร็จ'}
+            </button>
+            <div class="card-actions">
+              <button class="btn-icon" title="แก้ไข" onclick="openEdit('${q.id}')">✏️</button>
+              <button class="btn-icon" title="ลบ" onclick="deleteQueue('${q.id}')">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // มุมมองสำหรับผู้ดูข้อมูล (คนที่ 2): เห็นเฉพาะ เลขคิว, วันที่และเวลา, รายละเอียดงาน (และสถานะแบบกดไม่ได้)
     return `
       <div class="queue-card ${isDone ? 'completed' : 'pending'}">
         <div class="card-top">
           <span class="card-badge">${escapeHtml(q.queueNo)}</span>
-          <span class="card-datetime">📅 ${q.date} ⏰ ${q.time} น.</span>
+          <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
         </div>
         <div class="card-job">${escapeHtml(q.jobTitle)}</div>
-        ${q.notes ? `<div class="card-notes">📝 ${escapeHtml(q.notes)}</div>` : ''}
         <div class="card-bottom">
-          <div class="amount">฿${(parseFloat(q.amount) || 0).toLocaleString('th-TH')}</div>
-          <button class="btn-toggle ${isDone ? 'completed' : 'pending'}" onclick="toggleStatus('${q.id}')">
+          <span class="status-badge-readonly">
             ${isDone ? '🟢 เสร็จแล้ว' : '🔴 ยังไม่เสร็จ'}
-          </button>
-          <div class="card-actions">
-            <button class="btn-icon" title="แก้ไข" onclick="openEdit('${q.id}')">✏️</button>
-            <button class="btn-icon" title="ลบ" onclick="deleteQueue('${q.id}')">🗑️</button>
-          </div>
+          </span>
         </div>
       </div>
     `;
@@ -163,17 +228,20 @@ socket.on('queue_deleted', id => {
 });
 
 window.toggleStatus = function(id) {
+  if (!isAdmin) return;
   if (navigator.vibrate) navigator.vibrate(40);
   socket.emit('toggle_status', id);
 };
 
 window.deleteQueue = function(id) {
+  if (!isAdmin) return;
   if (confirm('คุณต้องการลบคิวนี้หรือไม่?')) {
     socket.emit('delete_queue', id);
   }
 };
 
 window.openEdit = function(id) {
+  if (!isAdmin) return;
   const q = queues.find(item => item.id === id);
   if (!q) return;
   document.getElementById('modalTitle').textContent = `แก้ไขคิว: ${q.queueNo}`;
@@ -188,6 +256,7 @@ window.openEdit = function(id) {
 };
 
 btnOpenModal.onclick = () => {
+  if (!isAdmin) return;
   document.getElementById('modalTitle').textContent = 'เพิ่มคิวงานใหม่';
   queueForm.reset();
   editIdInput.value = '';
@@ -204,6 +273,7 @@ btnCancelModal.onclick = closeModal;
 
 queueForm.onsubmit = e => {
   e.preventDefault();
+  if (!isAdmin) return;
   const id = editIdInput.value;
   const data = {
     queueNo: document.getElementById('queueNo').value.trim(),
@@ -239,3 +309,6 @@ tabButtons.forEach(btn => {
     render();
   };
 });
+
+// เริ่มต้นแสดงผลตามสิทธิ์ปัจจุบัน
+applyRoleUI();
