@@ -3,652 +3,372 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>KiratiYH | ระบบจัดการคิวงาน & หน้าร้าน</title>
+  <title>ระบบจัดการคิวงาน Real-Time</title>
+  <link rel="stylesheet" href="style.css">
   <script src="/socket.io/socket.io.js"></script>
+
   <style>
-    :root {
-      --glass-bg: rgba(15, 23, 42, 0.68);
-      --glass-card: rgba(30, 41, 59, 0.62);
-      --glass-border: rgba(255, 255, 255, 0.16);
-      --glow-primary: rgba(56, 189, 248, 0.35);
-      --text-main: #f8fafc;
-      --text-muted: #cbd5e1;
-      --green: #10b981;
-      --red: #ef4444;
-      --blue: #38bdf8;
-      --amber: #f59e0b;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif; }
-
     body {
-      min-height: 100vh;
-      color: var(--text-main);
-      background: #0f172a url('BG.png') no-repeat center center fixed;
+      background: 
+        linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.65)),
+        url('BG.png') no-repeat center center fixed;
       background-size: cover;
-      padding-bottom: 90px;
+      min-height: 100vh;
     }
 
-    /* เลเยอร์มืดจางๆ ทับ BG เพื่อให้ตัวอักษรอ่านง่าย 100% */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.78) 100%);
-      z-index: -1;
+    .app-header {
+      position: static !important;
+      top: auto !important;
     }
 
-    /* 1. แถบประกาศวิ่ง (Marquee Banner) */
-    .marquee-bar {
-      background: linear-gradient(90deg, rgba(14, 165, 233, 0.85), rgba(99, 102, 241, 0.85));
-      backdrop-filter: blur(8px);
-      color: #fff;
-      font-size: 0.85rem;
-      font-weight: 500;
-      padding: 6px 0;
-      overflow: hidden;
-      white-space: nowrap;
-      border-bottom: 1px solid rgba(255,255,255,0.2);
-    }
-    .marquee-track {
-      display: inline-block;
-      padding-left: 100%;
-      animation: marqueeScroll 18s linear infinite;
-    }
-    @keyframes marqueeScroll {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
-    }
-
-    .container {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-
-    /* Glassmorphism + ขอบเรืองแสง */
-    .glass-panel {
-      background: var(--glass-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(255, 255, 255, 0.04);
-    }
-
-    /* Header & โลโก้ร้าน */
-    .app-header { padding: 18px; margin-bottom: 18px; }
-    .header-top {
+    .status-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
+      flex-wrap: wrap;
+      margin-top: 4px;
     }
-    .brand-box {
+
+    .visitor-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid #334155;
+      padding: 2px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .monthly-panel{
+      margin:18px auto 0;padding:18px;max-width:1100px;
+      background:rgba(30, 41, 59, 0.82);backdrop-filter:blur(8px);
+      color:#e2e8f0;border:1px solid #334155;border-radius:16px;
+      box-shadow:0 8px 22px rgba(0,0,0,.16)
+    }
+    .monthly-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .monthly-heading h2{margin:0 0 5px;font-size:1.15rem;color:#f8fafc}
+    .monthly-heading p,.monthly-export-note{margin:0;color:#a8b4c5;font-size:.85rem}
+    .monthly-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .monthly-actions label{font-size:.9rem;font-weight:600;color:#cbd5e1}
+    .monthly-actions input{
+      min-height:40px;padding:7px 10px;background:#0f172a;color:#f8fafc;
+      border:1px solid #475569;border-radius:9px;font:inherit;color-scheme:dark
+    }
+    .monthly-actions button{min-height:40px}
+    .monthly-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+    .monthly-stat{
+      padding:13px;background:#0f172a;border:1px solid #26364d;
+      border-radius:11px;display:flex;flex-direction:column;gap:7px
+    }
+    .monthly-stat span{font-size:.82rem;color:#a8b4c5}
+    .monthly-stat b{font-size:1.35rem;color:#f1f5f9}
+    .monthly-stat.monthly-income b{color:#60a5fa}
+
+    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .btn-role{
+      padding:8px 14px;border-radius:8px;border:1px solid #475569;
+      background:#1e293b;color:#f8fafc;cursor:pointer;font:inherit;font-size:.88rem;font-weight:600
+    }
+    .btn-role.is-admin{background:#065f46;border-color:#10b981;color:#ecfdf5}
+    .admin-only{display:none !important}
+    body.admin-mode .admin-only{display:block !important}
+    body.admin-mode .btn-primary.admin-only{display:inline-flex !important}
+    body.admin-mode .monthly-stat.admin-only{display:flex !important}
+    body.admin-mode .stat-card.admin-only{display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important}
+
+    .status-badge-readonly{
+      font-size:.85rem;font-weight:600;padding:4px 10px;border-radius:999px;
+      background:rgba(255,255,255,.06);display:inline-block
+    }
+
+    /* แถบอัพเดทสต็อก Coin */
+    .coin-stock-bar {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      min-width: 0;
+      flex-wrap: wrap;
+      margin: 14px 0;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 12px;
     }
-    .brand-logo {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid var(--blue);
-      box-shadow: 0 0 14px var(--glow-primary);
-      background: #1e293b;
+    .coin-info { display: flex; align-items: center; gap: 12px; }
+    .coin-icon-box {
+      width: 44px; height: 44px; border-radius: 10px;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .coin-icon-box img { width: 34px; height: 34px; object-fit: contain; }
+    .coin-text { display: flex; flex-direction: column; }
+    .coin-label { font-size: 0.78rem; color: #94a3b8; }
+    .coin-amount { font-size: 1.25rem; font-weight: 700; color: #facc15; letter-spacing: 0.3px; }
+    .coin-admin-form { display: none; align-items: center; gap: 8px; }
+    body.admin-mode .coin-admin-form { display: flex; }
+    .coin-admin-form input {
+      width: 125px; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #1e293b; color: #f8fafc; font: inherit; font-size: 0.9rem;
+    }
+    .btn-update-coin {
+      padding: 7px 14px; border-radius: 8px; border: none;
+      background: #eab308; color: #0f172a; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-update-coin:hover { background: #facc15; }
+
+    /* หมวดสินค้าพร้อมส่ง */
+    .product-section {
+      margin: 14px 0;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 12px;
+    }
+    .product-header {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 1.2rem;
-      color: var(--blue);
-      flex-shrink: 0;
-    }
-    .brand-title h1 {
-      font-size: 1.2rem;
-      line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .brand-badge {
-      display: inline-block;
-      font-size: 0.7rem;
-      background: rgba(56, 189, 248, 0.2);
-      color: #7dd3fc;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      padding: 1px 7px;
-      border-radius: 99px;
-      margin-left: 4px;
-      vertical-align: middle;
-    }
-    .live-status { font-size: 0.78rem; margin-top: 3px; color: var(--green); }
-
-    /* แก้ปุ่มมุมขวาบนไม่ให้ตัดคำ 2 บรรทัดบนมือถือ */
-    .btn-header-action {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.25);
-      padding: 8px 13px;
-      border-radius: 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      white-space: nowrap;
-      flex-shrink: 0;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
-      transition: transform 0.15s;
-    }
-    .btn-header-action:active { transform: scale(0.96); }
-
-    /* Stats Grid */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
-    @media (max-width: 600px) {
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .product-header h2 { margin: 0; font-size: 1rem; color: #f8fafc; }
+    .btn-add-product {
+      padding: 6px 12px; border-radius: 8px; border: none;
+      background: #3b82f6; color: #ffffff; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
     }
-    .stat-card {
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
-      padding: 10px 12px;
-      text-align: center;
-    }
-    .stat-card .label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; }
-    .stat-card b { font-size: 1.25rem; }
-    .text-red { color: var(--red); }
-    .text-green { color: var(--green); }
-    .text-blue { color: var(--blue); }
-
-    /* Progress Bar ความคืบหน้าคิวงาน */
-    .progress-wrapper {
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
-      padding: 10px 14px;
-      margin-bottom: 14px;
-    }
-    .progress-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-    .progress-header strong { color: var(--green); }
-    .progress-track {
-      width: 100%;
-      height: 10px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #10b981, #34d399);
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
-      border-radius: 99px;
-      transition: width 0.5s ease;
-    }
-
-    /* Search & Filter */
-    .controls-bar { display: flex; flex-direction: column; gap: 10px; }
-    #searchInput {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--glass-border);
-      background: rgba(15, 23, 42, 0.65);
-      color: #fff;
-      font-size: 0.9rem;
-      outline: none;
-    }
-    #searchInput:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(56,189,248,0.2); }
-    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .tab-btn {
-      flex: 1;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--glass-border);
-      background: rgba(30, 41, 59, 0.5);
-      color: var(--text-muted);
-      font-size: 0.82rem;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .tab-btn.active {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--blue);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    /* Section Title */
-    .section-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 20px 0 12px;
-    }
-    .section-header h2 { font-size: 1.05rem; display: flex; align-items: center; gap: 6px; }
-    .btn-small {
-      background: rgba(16, 185, 129, 0.2);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      cursor: pointer;
-    }
-
-    /* 2. โซนการ์ดสินค้า (Badge + Lightbox + ปุ่มคัดลอก) */
+    .btn-add-product:hover { background: #2563eb; }
     .product-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
-      gap: 12px;
-      margin-bottom: 22px;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
     }
     .product-card {
-      background: var(--glass-card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative; background: #1e293b; border: 1px solid #334155;
+      border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
     }
-    .product-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.22);
-      border-color: rgba(56, 189, 248, 0.45);
-    }
-    .product-img-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: rgba(15, 23, 42, 0.7);
-      cursor: zoom-in;
-      overflow: hidden;
-    }
-    .product-img-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform 0.3s;
-    }
-    .product-card:hover .product-img-wrap img { transform: scale(1.05); }
-
-    /* Badge มุมซ้ายบน */
-    .product-badge {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      padding: 3px 8px;
-      border-radius: 8px;
-      font-size: 0.7rem;
-      font-weight: 600;
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-    }
-    .badge-ready { background: #10b981; }   /* พร้อมส่ง - เขียว */
-    .badge-new { background: #0ea5e9; }     /* มาใหม่ - ฟ้า */
-    .badge-booked { background: #f59e0b; }  /* จองแล้ว - ส้ม */
-
-    .product-del-btn {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: rgba(239, 68, 68, 0.85);
-      border: none;
-      color: #fff;
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.8rem;
-    }
-    .product-body {
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .product-name { font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+    .product-img-box { width: 100%; aspect-ratio: 1 / 1; background: #0f172a; overflow: hidden; }
+    .product-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .product-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+    .product-title { font-size: 0.88rem; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .product-price { font-size: 0.95rem; font-weight: 700; color: #38bdf8; }
-    .btn-copy-order {
-      width: 100%;
-      padding: 6px 8px;
-      border-radius: 9px;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      background: rgba(56, 189, 248, 0.15);
-      color: #e0f2fe;
-      font-size: 0.78rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s;
+    .btn-del-product {
+      position: absolute; top: 6px; right: 6px; padding: 4px 8px; border-radius: 6px; border: none;
+      background: rgba(220, 38, 38, 0.92); color: #ffffff; font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer;
     }
-    .btn-copy-order:active { background: rgba(56, 189, 248, 0.35); }
+    .product-empty { grid-column: 1 / -1; text-align: center; color: #64748b; font-size: 0.85rem; padding: 12px 0; }
+    .preview-wrapper {
+      margin-top: 8px; display: none; background: #0f172a; border: 1px solid #475569;
+      border-radius: 8px; padding: 6px; text-align: center;
+    }
+    .preview-wrapper img { max-width: 100%; max-height: 140px; border-radius: 6px; object-fit: contain; }
 
-    /* Queue Cards (Glassmorphism + ขอบเรืองแสง) */
-    .queue-list { display: flex; flex-direction: column; gap: 12px; }
-    .queue-card {
-      background: var(--glass-card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--glass-border);
-      border-left: 4px solid var(--red);
-      border-radius: 16px;
-      padding: 14px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-      transition: transform 0.15s, box-shadow 0.15s;
+    @media(max-width:650px){
+      .monthly-panel{margin:12px;padding:14px}
+      .monthly-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .monthly-actions{width:100%}
+      .monthly-actions label{width:100%}
+      .monthly-actions input{flex:1;min-width:130px}
+      .monthly-actions button{width:100%}
     }
-    .queue-card.completed {
-      border-left-color: var(--green);
-      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.12);
-    }
-    .queue-card.pending {
-      box-shadow: 0 4px 20px rgba(239, 68, 68, 0.14);
-    }
-    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .card-badge {
-      background: rgba(56, 189, 248, 0.2);
-      color: #7dd3fc;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 2px 10px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 0.85rem;
-    }
-    .card-datetime { font-size: 0.78rem; color: var(--text-muted); }
-    .card-job { font-size: 1rem; font-weight: 600; margin-bottom: 6px; }
-    .card-notes { font-size: 0.82rem; color: #fde68a; margin-bottom: 10px; }
-    .card-bottom {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255,255,255,0.08);
-      gap: 8px;
-    }
-    .amount { font-weight: 700; color: var(--blue); font-size: 1rem; }
-    .btn-toggle {
-      padding: 6px 12px;
-      border-radius: 99px;
-      border: 1px solid rgba(255,255,255,0.15);
-      background: rgba(15, 23, 42, 0.6);
-      color: #fff;
-      font-size: 0.8rem;
-      cursor: pointer;
-    }
-    .card-actions { display: flex; gap: 6px; }
-    .btn-icon {
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 8px;
-      padding: 5px 8px;
-      cursor: pointer;
-    }
-
-    /* ปุ่มติดต่อสั่งซื้อ / ทักแชท ลอยมุมขวาล่าง */
-    .floating-chat-wrap {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      z-index: 900;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8px;
-    }
-    .chat-menu {
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--glass-border);
-      padding: 10px;
-      border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    }
-    .chat-menu.open { display: flex; }
-    .chat-link {
-      text-decoration: none;
-      color: #fff;
-      font-size: 0.85rem;
-      font-weight: 500;
-      padding: 8px 14px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-    .chat-fb { background: #1877f2; }
-    .chat-line { background: #06c755; }
-    .chat-dc { background: #5865f2; }
-    .btn-float-main {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.3);
-      padding: 12px 18px;
-      border-radius: 99px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Lightbox ขยายรูปสินค้าเต็มจอ */
-    .lightbox-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.88);
-      backdrop-filter: blur(6px);
-      z-index: 1200;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      padding: 20px;
-    }
-    .lightbox-backdrop.open { display: flex; }
-    .lightbox-backdrop img {
-      max-width: 95%;
-      max-height: 75vh;
-      border-radius: 14px;
-      border: 2px solid rgba(255,255,255,0.2);
-      box-shadow: 0 10px 40px rgba(0,0,0,0.7);
-    }
-    .lightbox-caption {
-      margin-top: 12px;
-      font-size: 1rem;
-      font-weight: 600;
-      color: #fff;
-      text-align: center;
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.7);
-      backdrop-filter: blur(5px);
-      z-index: 1000;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-content {
-      background: #1e293b;
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      width: 100%;
-      max-width: 460px;
-      padding: 20px;
-      color: #fff;
-    }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .btn-close { background: none; border: none; color: #94a3b8; font-size: 1.5rem; cursor: pointer; }
-    .form-group { margin-bottom: 12px; }
-    .form-row { display: flex; gap: 10px; }
-    .flex-1 { flex: 1; }
-    label { display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px; }
-    input, textarea, select {
-      width: 100%;
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: #0f172a;
-      color: #fff;
-      font-size: 0.9rem;
-    }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-    .btn-secondary { background: #334155; color: #fff; border: none; padding: 9px 16px; border-radius: 10px; cursor: pointer; }
-    .btn-primary { background: #2563eb; color: #fff; border: none; padding: 9px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      bottom: 80px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid var(--blue);
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 99px;
-      font-size: 0.85rem;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.25s;
-      z-index: 1300;
-      white-space: nowrap;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .empty-state { text-align: center; padding: 30px; color: var(--text-muted); }
   </style>
 </head>
 <body>
-
-  <!-- 1. แถบประกาศวิ่งด้านบนสุด -->
-  <div class="marquee-bar">
-    <div class="marquee-track">
-      ⚡ ฟาร์มไว ส่งจริง 100% | อัปเดตคิวแบบ Real-Time | สอบถามคิวว่างหรือสั่งซื้อสินค้าทักแชทมุมขวาล่างได้เลยครับ!
+  <header class="app-header">
+    <div class="header-top">
+      <div>
+        <h1>ระบบจัดการคิวงาน</h1>
+        <div class="status-row">
+          <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
+          <span class="visitor-badge" id="visitorBadge">👁️ เข้าชม <b id="visitorCount">0</b></span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-role" id="btnToggleRole">🔒 เข้าสู่ระบบแอดมิน</button>
+        <button class="btn-primary admin-only" id="btnOpenModal">+ เพิ่มคิว</button>
+      </div>
     </div>
-  </div>
 
-  <div class="container">
-    <!-- Header + โลโก้ร้าน KiratiYH -->
-    <header class="app-header glass-panel">
-      <div class="header-top">
-        <div class="brand-box">
-          <img src="logo.png" alt="KiratiYH" class="brand-logo" onerror="this.outerHTML='<div class=\'brand-logo\'>K</div>'">
-          <div class="brand-title">
-            <h1>KiratiYH <span class="brand-badge">Official</span></h1>
-            <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
+    <div class="coin-stock-bar">
+      <div class="coin-info">
+        <div class="coin-icon-box">
+          <img src="coin.png" alt="Coin">
+        </div>
+        <div class="coin-text">
+          <span class="coin-label">สต็อก Coin คงเหลือ</span>
+          <b class="coin-amount" id="coinDisplay">0</b>
+        </div>
+      </div>
+      <div class="coin-admin-form">
+        <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
+        <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
+      </div>
+    </div>
+
+    <div class="product-section">
+      <div class="product-header">
+        <h2>🛒 หมวดสินค้า</h2>
+        <button type="button" class="btn-add-product admin-only" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
+      </div>
+      <div class="product-grid" id="productGrid">
+        <div class="product-empty">ยังไม่มีรายการสินค้า</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="label">คิวทั้งหมด</span>
+        <b id="statTotal">0</b>
+      </div>
+      <div class="stat-card danger">
+        <span class="label">ยังไม่เสร็จ</span>
+        <b id="statPending" class="text-red">0</b>
+      </div>
+      <div class="stat-card success">
+        <span class="label">เสร็จแล้ว</span>
+        <b id="statCompleted" class="text-green">0</b>
+      </div>
+      <div class="stat-card income admin-only">
+        <span class="label">ยอดเงินรวม</span>
+        <b id="statIncome" class="text-blue">฿0</b>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <input type="text" id="searchInput" placeholder="🔍 ค้นหาเลขคิว, ชื่องาน...">
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">ทั้งหมด</button>
+        <button class="tab-btn" data-filter="pending">ยังไม่เสร็จ (แดง)</button>
+        <button class="tab-btn" data-filter="completed">เสร็จแล้ว (เขียว)</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
+    <div class="monthly-heading">
+      <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
+      <div class="monthly-actions">
+        <label for="monthPicker">เลือกเดือน</label>
+        <input type="month" id="monthPicker">
+      </div>
+    </div>
+    <div class="monthly-stats">
+      <div class="monthly-stat"><span>จำนวนคิวในเดือน</span><b id="monthQueueCount">0</b></div>
+      <div class="monthly-stat"><span>เสร็จแล้ว</span><b id="monthCompleted">0</b></div>
+      <div class="monthly-stat"><span>ยังไม่เสร็จ</span><b id="monthPending">0</b></div>
+      <div class="monthly-stat monthly-income admin-only"><span>ยอดเงินรวมเดือนนี้</span><b id="monthIncome">฿0</b></div>
+    </div>
+  </section>
+
+  <main class="queue-container">
+    <div id="queueList" class="queue-list"></div>
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <p>ยังไม่มีรายการคิว</p>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">เพิ่มคิวงานใหม่</h2>
+        <button class="btn-close" id="btnCloseModal">&times;</button>
+      </div>
+      <form id="queueForm">
+        <input type="hidden" id="editId">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="queueNo">เลขคิวที่ *</label>
+            <input type="text" id="queueNo" required placeholder="เช่น Q-001">
+          </div>
+          <div class="form-group flex-1">
+            <label for="amount">จำนวนเงิน (บาท) *</label>
+            <input type="number" id="amount" required min="0" step="any" placeholder="0">
           </div>
         </div>
-        <!-- ปุ่มเรียงบรรทัดเดียว ไม่ตัดคำบนมือถือ -->
-        <button class="btn-header-action" id="btnOpenModal">+ เพิ่มคิว</button>
-      </div>
-
-      <!-- กล่องสรุปตัวเลข -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <span class="label">คิวทั้งหมด</span>
-          <b id="statTotal">0</b>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="date">วันที่ *</label>
+            <input type="date" id="date" required>
+          </div>
+          <div class="form-group flex-1">
+            <label for="time">เวลา *</label>
+            <input type="time" id="time" required>
+          </div>
         </div>
-        <div class="stat-card">
-          <span class="label">ยังไม่เสร็จ</span>
-          <b id="statPending" class="text-red">0</b>
+        <div class="form-group">
+          <label for="jobTitle">งานที่รับมา *</label>
+          <textarea id="jobTitle" rows="3" required placeholder="ระบุชื่องาน หรือรายละเอียดที่รับมา..."></textarea>
         </div>
-        <div class="stat-card">
-          <span class="label">เสร็จแล้ว</span>
-          <b id="statCompleted" class="text-green">0</b>
+        <div class="form-group">
+          <label for="notes">หมายเหตุ (ถ้ามี)</label>
+          <input type="text" id="notes" placeholder="เช่น นัดรับพรุ่งนี้, มัดจำแล้ว">
         </div>
-        <div class="stat-card">
-          <span class="label">ยอดเงินรวม</span>
-          <b id="statIncome" class="text-blue">฿0</b>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary" id="btnSave">บันทึกข้อมูล</button>
         </div>
-      </div>
-
-      <!-- 3. แถบเปอร์เซ็นต์ความคืบหน้า (Progress Bar) -->
-      <div class="progress-wrapper">
-        <div class="progress-header">
-          <span>ความคืบหน้าคิวงานทั้งหมด</span>
-          <strong id="progressText">เสร็จแล้ว 0 จาก 0 คิว (0%)</strong>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
-      </div>
-
-      <!-- ค้นหา & ตัวกรอง -->
-      <div class="controls-bar">
-        <input type="text" id="searchInput" placeholder="🔍 ค้นหาเลขคิว, ชื่องาน...">
-        <div class="filter-tabs">
-          <button class="tab-btn active" data-filter="all">ทั้งหมด</button>
-          <button class="tab-btn" data-filter="pending">ยังไม่เสร็จ</button>
-          <button class="tab-btn" data-filter="completed">เสร็จแล้ว</button>
-        </div>
-      </div>
-    </header>
-
-    <!-- 2. โซนการ์ดสินค้าพร้อมส่ง -->
-    <section>
-      <div class="section-header">
-        <h2>🛍️ รายการสินค้า / ไอเทมพร้อมส่ง</h2>
-        <button class="btn-small" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
-      </div>
-      <div id="productGrid" class="product-grid"></div>
-    </section>
-
-    <!-- รายการคิวงาน -->
-    <section>
-      <div class="section-header">
-        <h2>📋 รายการคิวงานล่าสุด</h2>
-      </div>
-      <main class="queue-container">
-        <div id="queueList" class="queue-list"></div>
-        <div id="emptyState" class="empty-state glass-panel" style="display: none;">
-          <p>ยังไม่มีรายการคิวในหมวดนี้</p>
-        </div>
-      </main>
-    </section>
-  </div>
-
-  <!-- ปุ่มติดต่อสั่งซื้อ / ทักแชท ลอยมุมขวาล่าง -->
-  <div class="floating-chat-wrap">
-    <div class="chat-menu" id="chatMenu">
-      <!-- แก้ไขลิงก์ตรง href="..." เป็นลิงก์ร้านของคุณได้เลยครับ -->
-      <a href="https://facebook.com" target="_blank" class="chat-link chat-fb">📘 ทักแชท Facebook</a>
-      <a href="https://line.me" target="_blank" class="chat-link chat-line">💬 ทักแชท LINE</a>
-      <a href="https://discord.com" target="_blank" class="chat-link chat-dc">🎮 ติดต่อ Discord</a>
+      </form>
     </div>
-    <button class="btn-float-main" id="btnToggleChat">💬 สั่งซื้อ / ทักแชท</button>
   </div>
 
-  <!-- Lightbox ขยายรูปสินค้าเต็มจอ -->
-  <div class="lightbox-backdrop" id="lightboxBackdrop" onclick="closeLightbox()">
-    <img id="lightboxImg" src="" alt="ขยายรูปสินค้า">
-    <div class="lightbox-caption" id="lightboxCaption"></div>
+  <div class="modal-backdrop" id="productModalBackdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>เพิ่มสินค้าใหม่</h2>
+        <button class="btn-close" id="btnCloseProductModal">&times;</button>
+      </div>
+      <form id="productForm">
+        <div class="form-group">
+          <label for="productFile">เลือกรูปสินค้าจากเครื่อง *</label>
+          <input type="file" id="productFile" accept="image/*" required>
+          <div class="preview-wrapper" id="productPreviewBox">
+            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="productNameInput">ชื่อสินค้า *</label>
+          <input type="text" id="productNameInput" required placeholder="เช่น ไอดีไก่ตัน, ผลถาวร">
+        </div>
+        <div class="form-group">
+          <label for="productPriceInput">ราคาสินค้า *</label>
+          <input type="text" id="productPriceInput" required placeholder="เช่น 150 บาท หรือ ฿290">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary">บันทึกสินค้า</button>
+        </div>
+      </form>
+    </div>
   </div>
 
-  <!-- Modal เพิ่ม/แก้ไขคิวงาน (คง ID เดิมไว้ครบทั้งหมด) -->
-  <div 
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+  <script>
+    (function() {
+      const coinDisplay = document.getElementById('coinDisplay');
+      const coinInput = document.getElementById('coinInput');
+      const btnUpdateCoin = document.getElementById('btnUpdateCoin');
+
+      if (typeof socket !== 'undefined') {
+        socket.on('update_coin', (coinValue) => {
+          if (coinDisplay) coinDisplay.textContent = coinValue || '0';
+          if (coinInput) coinInput.value = coinValue || '';
+        });
+
+        if (btnUpdateCoin) {
+          btnUpdateCoin.addEventListener('click', () => {
+            const newCoin = coinInput.value.trim();
+            if (!newCoin) return;
+            socket.emit('admin_update_coin', newCoin);
+            if (typeof showToast === 'function') showToast('อัพเดทยอด Coin เรียบร้อยแล้ว');
+          });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
