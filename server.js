@@ -207,5 +207,22 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('delete_
-            
+  socket.on('delete_queue', async (id) => {
+    if (!socket.data.isAdmin) return;
+    queues = queues.filter(q => q.id !== id);
+    await saveDataToCloud();
+    io.emit('queue_deleted', id);
+  });
+});
+
+async function startServer() {
+  console.log('--- กำลังเชื่อมต่อ JSONBin.io ---');
+  await loadDataFromCloud();
+  console.log(`--- โหลดข้อมูลสำเร็จ: คิว ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} | เข้าชม: ${totalVisitors} ---`);
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`เซิร์ฟเวอร์เปิดทำงานแล้วที่ Port ${PORT}`);
+  });
+}
+
+startServer();
