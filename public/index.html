@@ -896,6 +896,88 @@
       }
     })();
   </script>
+
+  <script>
+    (function() {
+      const form = document.getElementById('productForm');
+      const fileInput = document.getElementById('productFile');
+      const previewBox = document.getElementById('productPreviewBox');
+      const previewImg = document.getElementById('productPreviewImg');
+      const modal = document.getElementById('productModalBackdrop');
+      let imgBase64 = '';
+
+      if (fileInput) {
+        fileInput.addEventListener('change', function(e) {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function(ev) {
+            const img = new Image();
+            img.onload = function() {
+              const canvas = document.createElement('canvas');
+              const maxW = 240;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxW) {
+                h = Math.round((h * maxW) / w);
+                w = maxW;
+              }
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              imgBase64 = canvas.toDataURL('image/jpeg', 0.6);
+              if (previewImg) previewImg.src = imgBase64;
+              if (previewBox) previewBox.style.display = 'block';
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (form) {
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const saveAction = function(e) {
+          if (e) e.preventDefault();
+          const name = document.getElementById('productNameInput').value.trim();
+          const price = document.getElementById('productPriceInput').value.trim();
+          const finalImg = imgBase64 || (previewImg && previewImg.src.startsWith('data:image') ? previewImg.src : '');
+
+          if (!finalImg || !name || !price) {
+            alert('กรุณาเลือกรูปและกรอกชื่อ-ราคาสินค้าให้ครบ');
+            return;
+          }
+
+          const pass = sessionStorage.getItem('queue_admin_pass') || prompt('กรอกรหัสผ่านแอดมินเพื่อยืนยัน:');
+          if (!pass) return;
+
+          if (submitBtn) submitBtn.textContent = 'กำลังบันทึก...';
+
+          socket.emit('admin_login', pass, function(res) {
+            if (res && res.success) {
+              sessionStorage.setItem('queue_admin_pass', pass);
+              socket.emit('admin_add_product', {
+                image: finalImg,
+                name: name,
+                price: price
+              });
+              alert('✅ บันทึกสินค้าสำเร็จ!');
+              if (modal) modal.classList.remove('open');
+              form.reset();
+              imgBase64 = '';
+              if (previewBox) previewBox.style.display = 'none';
+            } else {
+              alert('❌ รหัสผ่านแอดมินไม่ถูกต้อง');
+            }
+            if (submitBtn) submitBtn.textContent = 'บันทึกสินค้า';
+          });
+        };
+
+        form.onsubmit = saveAction;
+        if (submitBtn) submitBtn.onclick = saveAction;
+      }
+    })();
+  </script>
 </body>
 </html>
 
