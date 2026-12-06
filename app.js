@@ -1,9 +1,7 @@
 const socket = io({
   transports: ['polling', 'websocket'],
   upgrade: true,
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000
+  reconnection: true
 });
 let isAdmin = false;
 
@@ -37,6 +35,36 @@ const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 let uploadedProductImageBase64 = '';
+
+// ดึงข้อมูลทันทีที่เปิดเว็บ (ไม่ต้องรอ Socket.IO)
+async function fetchInitialData() {
+  try {
+    const res = await fetch('/api/data?t=' + Date.now());
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.queues)) {
+      queues = data.queues;
+      updateStats();
+      render();
+    }
+    if (data.coin !== undefined) {
+      const coinDisplay = document.getElementById('coinDisplay');
+      const coinInput = document.getElementById('coinInput');
+      if (coinDisplay) coinDisplay.textContent = data.coin || '0';
+      if (coinInput) coinInput.value = data.coin || '';
+    }
+    if (Array.isArray(data.products)) {
+      products = data.products;
+      renderProducts();
+    }
+    if (data.visitors !== undefined) {
+      const countEl = document.getElementById('visitorCount');
+      if (countEl) countEl.textContent = Number(data.visitors || 0).toLocaleString('th-TH');
+    }
+  } catch (e) {
+    console.error('Fetch initial error:', e);
+  }
+}
 
 function applyRoleUI() {
   if (isAdmin) {
@@ -460,4 +488,4 @@ tabButtons.forEach(btn => {
 });
 
 applyRoleUI();
-  
+fetchInitialData();
