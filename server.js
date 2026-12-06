@@ -12,8 +12,9 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
 
 // รหัสจาก JSONBin.io
-const BIN_ID = '6ae61279ffd5d160539b90b5';
-const MASTER_KEY = '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
+const BIN_ID = process.env.BIN_ID || '6ae61279ffd5d160539b90b5';
+const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
+
 
 app.use(cors());
 app.use(express.json());
