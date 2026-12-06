@@ -115,7 +115,6 @@
       background:rgba(255,255,255,.06);display:inline-block
     }
 
-    /* แถบอัพเดทสต็อก Coin */
     .coin-stock-bar {
       display: flex;
       align-items: center;
@@ -151,7 +150,6 @@
     }
     .btn-update-coin:hover { background: #facc15; }
 
-    /* หมวดสินค้าพร้อมส่ง */
     .product-section {
       margin: 14px 0;
       padding: 12px 14px;
@@ -241,5 +239,178 @@
         <div class="coin-icon-box">
           <img src="coin.png" alt="Coin">
         </div>
-        <div class="coin-text
-          
+        <div class="coin-text">
+          <span class="coin-label">สต็อก Coin คงเหลือ</span>
+          <b class="coin-amount" id="coinDisplay">0</b>
+        </div>
+      </div>
+      <div class="coin-admin-form">
+        <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
+        <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
+      </div>
+    </div>
+
+    <div class="product-section">
+      <div class="product-header">
+        <h2>🛒 หมวดสินค้า</h2>
+        <button type="button" class="btn-add-product admin-only" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
+      </div>
+      <div class="product-grid" id="productGrid">
+        <div class="product-empty">ยังไม่มีรายการสินค้า</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="label">คิวทั้งหมด</span>
+        <b id="statTotal">0</b>
+      </div>
+      <div class="stat-card danger">
+        <span class="label">ยังไม่เสร็จ</span>
+        <b id="statPending" class="text-red">0</b>
+      </div>
+      <div class="stat-card success">
+        <span class="label">เสร็จแล้ว</span>
+        <b id="statCompleted" class="text-green">0</b>
+      </div>
+      <div class="stat-card income admin-only">
+        <span class="label">ยอดเงินรวม</span>
+        <b id="statIncome" class="text-blue">฿0</b>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <input type="text" id="searchInput" placeholder="🔍 ค้นหาเลขคิว, ชื่องาน...">
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">ทั้งหมด</button>
+        <button class="tab-btn" data-filter="pending">ยังไม่เสร็จ (แดง)</button>
+        <button class="tab-btn" data-filter="completed">เสร็จแล้ว (เขียว)</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
+    <div class="monthly-heading">
+      <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
+      <div class="monthly-actions">
+        <label for="monthPicker">เลือกเดือน</label>
+        <input type="month" id="monthPicker">
+      </div>
+    </div>
+    <div class="monthly-stats">
+      <div class="monthly-stat"><span>จำนวนคิวในเดือน</span><b id="monthQueueCount">0</b></div>
+      <div class="monthly-stat"><span>เสร็จแล้ว</span><b id="monthCompleted">0</b></div>
+      <div class="monthly-stat"><span>ยังไม่เสร็จ</span><b id="monthPending">0</b></div>
+      <div class="monthly-stat monthly-income admin-only"><span>ยอดเงินรวมเดือนนี้</span><b id="monthIncome">฿0</b></div>
+    </div>
+  </section>
+
+  <main class="queue-container">
+    <div id="queueList" class="queue-list"></div>
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <p>ยังไม่มีรายการคิว</p>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">เพิ่มคิวงานใหม่</h2>
+        <button class="btn-close" id="btnCloseModal">&times;</button>
+      </div>
+      <form id="queueForm">
+        <input type="hidden" id="editId">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="queueNo">เลขคิวที่ *</label>
+            <input type="text" id="queueNo" required placeholder="เช่น Q-001">
+          </div>
+          <div class="form-group flex-1">
+            <label for="amount">จำนวนเงิน (บาท) *</label>
+            <input type="number" id="amount" required min="0" step="any" placeholder="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="date">วันที่ *</label>
+            <input type="date" id="date" required>
+          </div>
+          <div class="form-group flex-1">
+            <label for="time">เวลา *</label>
+            <input type="time" id="time" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="jobTitle">งานที่รับมา *</label>
+          <textarea id="jobTitle" rows="3" required placeholder="ระบุชื่องาน หรือรายละเอียดที่รับมา..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="notes">หมายเหตุ (ถ้ามี)</label>
+          <input type="text" id="notes" placeholder="เช่น นัดรับพรุ่งนี้, มัดจำแล้ว">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary" id="btnSave">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="productModalBackdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>เพิ่มสินค้าใหม่</h2>
+        <button class="btn-close" id="btnCloseProductModal">&times;</button>
+      </div>
+      <form id="productForm">
+        <div class="form-group">
+          <label for="productFile">เลือกรูปสินค้าจากเครื่อง *</label>
+          <input type="file" id="productFile" accept="image/*" required>
+          <div class="preview-wrapper" id="productPreviewBox">
+            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="productNameInput">ชื่อสินค้า *</label>
+          <input type="text" id="productNameInput" required placeholder="เช่น ไอดีไก่ตัน, ผลถาวร">
+        </div>
+        <div class="form-group">
+          <label for="productPriceInput">ราคาสินค้า *</label>
+          <input type="text" id="productPriceInput" required placeholder="เช่น 150 บาท หรือ ฿290">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary">บันทึกสินค้า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+  <script>
+    (function() {
+      const coinDisplay = document.getElementById('coinDisplay');
+      const coinInput = document.getElementById('coinInput');
+      const btnUpdateCoin = document.getElementById('btnUpdateCoin');
+
+      if (typeof socket !== 'undefined') {
+        socket.on('update_coin', (coinValue) => {
+          if (coinDisplay) coinDisplay.textContent = coinValue || '0';
+          if (coinInput) coinInput.value = coinValue || '';
+        });
+
+        if (btnUpdateCoin) {
+          btnUpdateCoin.addEventListener('click', () => {
+            const newCoin = coinInput.value.trim();
+            if (!newCoin) return;
+            socket.emit('admin_update_coin', newCoin);
+            if (typeof showToast === 'function') showToast('อัพเดทยอด Coin เรียบร้อยแล้ว');
+          });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
