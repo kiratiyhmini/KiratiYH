@@ -2,6 +2,7 @@ const socket = io();
 let isAdmin = false;
 
 let queues = [];
+let products = [];
 let currentFilter = 'all';
 let searchQuery = '';
 
@@ -18,8 +19,19 @@ const searchInput = document.getElementById('searchInput');
 const tabButtons = document.querySelectorAll('.tab-btn');
 const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
-
 const monthPicker = document.getElementById('monthPicker');
+
+// --- ตัวแปรสำหรับหมวดสินค้า ---
+const productGridEl = document.getElementById('productGrid');
+const productModalBackdrop = document.getElementById('productModalBackdrop');
+const btnOpenProductModal = document.getElementById('btnOpenProductModal');
+const btnCloseProductModal = document.getElementById('btnCloseProductModal');
+const btnCancelProductModal = document.getElementById('btnCancelProductModal');
+const productForm = document.getElementById('productForm');
+const productFileInput = document.getElementById('productFile');
+const productPreviewBox = document.getElementById('productPreviewBox');
+const productPreviewImg = document.getElementById('productPreviewImg');
+let uploadedProductImageBase64 = '';
 
 function applyRoleUI() {
   if (isAdmin) {
@@ -33,6 +45,7 @@ function applyRoleUI() {
   }
   updateStats();
   render();
+  renderProducts();
 }
 
 function loginToServer(password, silent = false) {
@@ -136,7 +149,6 @@ function render() {
   queueListEl.innerHTML = filtered.map(q => {
     const isDone = q.status === 'completed';
 
-    // มุมมองสำหรับแอดมิน (เห็นครบ + แก้ไข/ลบ/เปลี่ยนสถานะได้)
     if (isAdmin) {
       return `
         <div class="queue-card ${isDone ? 'completed' : 'pending'}">
@@ -160,7 +172,6 @@ function render() {
       `;
     }
 
-    // มุมมองสำหรับผู้ดูข้อมูล (คนที่ 2): เห็นเฉพาะ เลขคิว, วันที่และเวลา, รายละเอียดงาน
     return `
       <div class="queue-card ${isDone ? 'completed' : 'pending'}">
         <div class="card-top">
@@ -178,6 +189,112 @@ function render() {
   }).join('');
 }
 
+// --- แสดงรายการสินค้า (แอดมินมีปุ่มลบ / บุคคลอื่นเห็นแค่ รูป, ชื่อ, ราคา) ---
+function renderProducts() {
+  if (!productGridEl) return;
+  if (!products || products.length === 0) {
+    productGridEl.innerHTML = '<div class="product-empty">ยังไม่มีรายการสินค้า</div>';
+    return;
+  }
+
+  productGridEl.innerHTML = products.map(p => `
+    <div class="product-card">
+      ${isAdmin ? `<button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>` : ''}
+      <div class="product-img-box">
+        <img src="${p.image}" alt="${escapeHtml(p.name)}">
+      </div>
+      <div class="product-info">
+        <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+        <div class="product-price">${escapeHtml(p.price)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ย่อขนาดรูปอัตโนมัติให้ไฟล์เบา โหลดไว และเก็บลง JSONBin ได้เยอะขึ้น
+function compressImage(file, maxWidth = 350) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+if (productFileInput) {
+  productFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    uploadedProductImageBase64 = await compressImage(file);
+    productPreviewImg.src = uploadedProductImageBase64;
+    productPreviewBox.style.display = 'block';
+  });
+}
+
+function closeProductModal() {
+  if (!productModalBackdrop) return;
+  productModalBackdrop.classList.remove('open');
+  productForm.reset();
+  uploadedProductImageBase64 = '';
+  productPreviewBox.style.display = 'none';
+}
+
+if (btnOpenProductModal) {
+  btnOpenProductModal.onclick = () => {
+    if (!isAdmin) return;
+    closeProductModal();
+    productModalBackdrop.classList.add('open');
+  };
+}
+if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
+if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
+
+if (productForm) {
+  productForm.onsubmit = (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    const name = document.getElementById('productNameInput').value.trim();
+    const price = document.getElementById('productPriceInput').value.trim();
+    if (!uploadedProductImageBase64 || !name || !price) {
+      alert('กรุณาเลือกรูปสินค้าและกรอกข้อมูลให้ครบ');
+      return;
+    }
+    socket.emit('admin_add_product', {
+      image: uploadedProductImageBase64,
+      name: name,
+      price: price
+    });
+    showToast('✅ เพิ่มสินค้าเรียบร้อยแล้ว');
+    closeProductModal();
+  };
+}
+
+window.deleteProduct = function(id) {
+  if (!isAdmin) return;
+  if (confirm('ต้องการลบสินค้าชิ้นนี้ออกจากรายการใช่หรือไม่?')) {
+    socket.emit('admin_delete_product', id);
+    showToast('🗑️ ลบสินค้าเรียบร้อยแล้ว');
+  }
+};
+
 function escapeHtml(str) {
   const d = document.createElement('div');
   d.textContent = str || '';
@@ -188,7 +305,6 @@ socket.on('connect', () => {
   liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
   liveStatus.style.color = '#10b981';
 
-  // หากเคยล็อกอินแอดมินไว้ในแท็บนี้ ให้ยืนยันสิทธิ์กับเซิร์ฟเวอร์อัตโนมัติ
   const savedPass = sessionStorage.getItem('queue_admin_pass');
   if (savedPass) {
     loginToServer(savedPass, true);
@@ -204,6 +320,11 @@ socket.on('init_data', data => {
   queues = data;
   updateStats();
   render();
+});
+
+socket.on('update_products', data => {
+  products = Array.isArray(data) ? data : [];
+  renderProducts();
 });
 
 socket.on('queue_added', item => {
