@@ -19,7 +19,7 @@ const liveStatus = document.getElementById('liveStatus');
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
-  setTimeout(() => toastEl.classList.remove('show'), 2000);
+  setTimeout(() => toastEl.classList.remove('show'), 2200);
 }
 
 function updateStats() {
@@ -32,6 +32,11 @@ function updateStats() {
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
   document.getElementById('statIncome').textContent = '฿' + amount.toLocaleString('th-TH');
+
+  // คำนวณและอัปเดตแถบ Progress Bar
+  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  document.getElementById('progressText').textContent = `เสร็จแล้ว ${completed} จาก ${total} คิว (${percent}%)`;
+  document.getElementById('progressFill').style.width = `${percent}%`;
 }
 
 function render() {
@@ -86,6 +91,123 @@ function escapeHtml(str) {
   return d.innerHTML;
 }
 
+/* ================= ระบบสินค้า + Badge + Lightbox + คัดลอก ================= */
+let products = JSON.parse(localStorage.getItem('kirati_products') || '[]');
+
+// ใส่สินค้าตัวอย่างเริ่มต้นถ้ายังว่างอยู่ (ลบออกได้)
+if (products.length === 0) {
+  products = [
+    { id: 'p1', name: 'รับฟาร์มด่วน VIP (1 ชม.)', price: '100 บาท', badge: 'ready', image: 'BG.png' },
+    { id: 'p2', name: 'แพ็กเหมาเควสต์รายวัน', price: '250 บาท', badge: 'new', image: 'BG.png' }
+  ];
+}
+
+function saveProducts() {
+  localStorage.setItem('kirati_products', JSON.stringify(products));
+}
+
+function renderProducts() {
+  const grid = document.getElementById('productGrid');
+  if (!grid) return;
+
+  const badgeMap = {
+    ready: { text: 'พร้อมส่ง', cls: 'badge-ready' },
+    new: { text: 'มาใหม่', cls: 'badge-new' },
+    booked: { text: 'จองแล้ว', cls: 'badge-booked' }
+  };
+
+  grid.innerHTML = products.map(p => {
+    const b = badgeMap[p.badge] || badgeMap.ready;
+    const safeName = escapeHtml(p.name);
+    const safePrice = escapeHtml(p.price);
+    return `
+      <div class="product-card">
+        <div class="product-img-wrap" onclick="openLightbox('${p.image}', '${safeName} (${safePrice})')">
+          <span class="product-badge ${b.cls}">${b.text}</span>
+          <button class="product-del-btn" title="ลบสินค้า" onclick="event.stopPropagation(); deleteProduct('${p.id}')">✕</button>
+          <img src="${p.image}" alt="${safeName}" onerror="this.src='BG.png'">
+        </div>
+        <div class="product-body">
+          <div>
+            <div class="product-name">${safeName}</div>
+            <div class="product-price">${safePrice}</div>
+          </div>
+          <button class="btn-copy-order" onclick="copyOrderText('${safeName}', '${safePrice}')">
+            📋 คัดลอกสั่งซื้อ
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.openLightbox = function(src, caption) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightboxCaption').textContent = caption;
+  document.getElementById('lightboxBackdrop').classList.add('open');
+};
+
+window.closeLightbox = function() {
+  document.getElementById('lightboxBackdrop').classList.remove('open');
+};
+
+window.copyOrderText = function(name, price) {
+  const text = `สนใจสั่งซื้อ: ${name} (${price}) ยังว่างไหมครับ?`;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('📋 คัดลอกชื่อสินค้าแล้ว! กดทักแชทวางได้เลย');
+    document.getElementById('chatMenu').classList.add('open');
+  }).catch(() => {
+    showToast('คัดลอก: ' + text);
+  });
+};
+
+window.deleteProduct = function(id) {
+  if (confirm('ลบสินค้ารายการนี้หรือไม่?')) {
+    products = products.filter(p => p.id !== id);
+    saveProducts();
+    renderProducts();
+    showToast('🗑️ ลบสินค้าเรียบร้อย');
+  }
+};
+
+// Modal เพิ่มสินค้า
+const prodModal = document.getElementById('productModalBackdrop');
+document.getElementById('btnOpenProductModal').onclick = () => prodModal.classList.add('open');
+document.getElementById('btnCloseProductModal').onclick = () => prodModal.classList.remove('open');
+document.getElementById('btnCancelProductModal').onclick = () => prodModal.classList.remove('open');
+
+document.getElementById('productForm').onsubmit = function(e) {
+  e.preventDefault();
+  const name = document.getElementById('prodName').value.trim();
+  const price = document.getElementById('prodPrice').value.trim();
+  const badge = document.getElementById('prodBadge').value;
+  const fileInput = document.getElementById('prodImageFile');
+  const urlInput = document.getElementById('prodImageUrl').value.trim();
+
+  const addItem = (imgSrc) => {
+    products.unshift({ id: 'p-' + Date.now(), name, price, badge, image: imgSrc || 'BG.png' });
+    saveProducts();
+    renderProducts();
+    this.reset();
+    prodModal.classList.remove('open');
+    showToast('✅ เพิ่มสินค้าเรียบร้อย');
+  };
+
+  if (fileInput.files && fileInput.files[0]) {
+    const reader = new FileReader();
+    reader.onload = ev => addItem(ev.target.result);
+    reader.readAsDataURL(fileInput.files[0]);
+  } else {
+    addItem(urlInput);
+  }
+};
+
+// ปุ่มเปิด/ปิดเมนูแชทมุมขวาล่าง
+document.getElementById('btnToggleChat').onclick = () => {
+  document.getElementById('chatMenu').classList.toggle('open');
+};
+
+/* ================= Socket.IO Events เดิมทั้งหมด ================= */
 socket.on('connect', () => {
   liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
   liveStatus.style.color = '#10b981';
@@ -213,3 +335,6 @@ tabButtons.forEach(btn => {
     render();
   };
 });
+
+// เริ่มแสดงผลสินค้าทันทีที่โหลดหน้า
+renderProducts();
