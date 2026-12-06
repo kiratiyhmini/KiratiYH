@@ -1,5 +1,5 @@
 const socket = io();
-const ADMIN_PASSWORD = '1234'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
+const ADMIN_PASSWORD = 'KB14121414'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
 let isAdmin = sessionStorage.getItem('queue_is_admin') === 'true';
 
 let queues = [];
