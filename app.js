@@ -1,4 +1,10 @@
-const socket = io();
+const socket = io({
+  transports: ['polling', 'websocket'],
+  upgrade: true,
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000
+});
 let isAdmin = false;
 
 let queues = [];
@@ -21,7 +27,6 @@ const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 const monthPicker = document.getElementById('monthPicker');
 
-// --- ตัวแปรสำหรับหมวดสินค้า ---
 const productGridEl = document.getElementById('productGrid');
 const productModalBackdrop = document.getElementById('productModalBackdrop');
 const btnOpenProductModal = document.getElementById('btnOpenProductModal');
@@ -189,7 +194,6 @@ function render() {
   }).join('');
 }
 
-// --- แสดงรายการสินค้า (แอดมินมีปุ่มลบ / บุคคลอื่นเห็นแค่ รูป, ชื่อ, ราคา) ---
 function renderProducts() {
   if (!productGridEl) return;
   if (!products || products.length === 0) {
@@ -211,7 +215,6 @@ function renderProducts() {
   `).join('');
 }
 
-// ย่อขนาดรูปอัตโนมัติให้ไฟล์เบา โหลดไว และเก็บลง JSONBin ได้เยอะขึ้น
 function compressImage(file, maxWidth = 350) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -305,7 +308,6 @@ socket.on('connect', () => {
   liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
   liveStatus.style.color = '#10b981';
 
-  // นับยอดคนเข้าชม 1 ครั้งต่อการเปิดหน้าเว็บ
   if (!sessionStorage.getItem('visited_counted')) {
     sessionStorage.setItem('visited_counted', '1');
     socket.emit('register_visit');
@@ -317,145 +319,5 @@ socket.on('connect', () => {
   }
 });
 
-// รับและแสดงตัวเลขคนเข้าชมสะสม
-socket.on('visitor_count', (count) => {
-  const badgeEl = document.getElementById('visitorBadge');
-  const countEl = document.getElementById('visitorCount');
-  if (countEl) countEl.textContent = Number(count || 0).toLocaleString('th-TH');
-  if (badgeEl) badgeEl.style.display = 'inline-flex';
-});
-
-socket.on('disconnect', () => {
-  liveStatus.textContent = '● ขาดการเชื่อมต่อ';
-  liveStatus.style.color = '#ef4444';
-});
-
-socket.on('init_data', data => {
-  queues = data;
-  updateStats();
-  render();
-});
-
-socket.on('update_products', data => {
-  products = Array.isArray(data) ? data : [];
-  renderProducts();
-});
-
-socket.on('queue_added', item => {
-  queues.unshift(item);
-  updateStats();
-  render();
-  showToast(`⚡ มีคิวใหม่: ${item.queueNo}`);
-});
-
-socket.on('status_updated', ({ id, status }) => {
-  const item = queues.find(q => q.id === id);
-  if (item) {
-    item.status = status;
-    updateStats();
-    render();
-    showToast(`🔄 คิว ${item.queueNo} เปลี่ยนสถานะแล้ว`);
-  }
-});
-
-socket.on('queue_updated', item => {
-  const idx = queues.findIndex(q => q.id === item.id);
-  if (idx !== -1) {
-    queues[idx] = item;
-    updateStats();
-    render();
-    showToast(`✏️ อัพเดตคิว ${item.queueNo}`);
-  }
-});
-
-socket.on('queue_deleted', id => {
-  queues = queues.filter(q => q.id !== id);
-  updateStats();
-  render();
-  showToast('🗑️ ลบคิวเรียบร้อย');
-});
-
-window.toggleStatus = function(id) {
-  if (!isAdmin) return;
-  if (navigator.vibrate) navigator.vibrate(40);
-  socket.emit('toggle_status', id);
-};
-
-window.deleteQueue = function(id) {
-  if (!isAdmin) return;
-  if (confirm('คุณต้องการลบคิวนี้หรือไม่?')) {
-    socket.emit('delete_queue', id);
-  }
-};
-
-window.openEdit = function(id) {
-  if (!isAdmin) return;
-  const q = queues.find(item => item.id === id);
-  if (!q) return;
-  document.getElementById('modalTitle').textContent = `แก้ไขคิว: ${q.queueNo}`;
-  editIdInput.value = q.id;
-  document.getElementById('queueNo').value = q.queueNo;
-  document.getElementById('amount').value = q.amount;
-  document.getElementById('date').value = q.date;
-  document.getElementById('time').value = q.time;
-  document.getElementById('jobTitle').value = q.jobTitle;
-  document.getElementById('notes').value = q.notes || '';
-  modalBackdrop.classList.add('open');
-};
-
-btnOpenModal.onclick = () => {
-  if (!isAdmin) return;
-  document.getElementById('modalTitle').textContent = 'เพิ่มคิวงานใหม่';
-  queueForm.reset();
-  editIdInput.value = '';
-  const now = new Date();
-  document.getElementById('date').value = now.toISOString().split('T')[0];
-  document.getElementById('time').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  document.getElementById('queueNo').value = `Q-${String(queues.length + 1).padStart(3, '0')}`;
-  modalBackdrop.classList.add('open');
-};
-
-function closeModal() { modalBackdrop.classList.remove('open'); }
-btnCloseModal.onclick = closeModal;
-btnCancelModal.onclick = closeModal;
-
-queueForm.onsubmit = e => {
-  e.preventDefault();
-  if (!isAdmin) return;
-  const id = editIdInput.value;
-  const data = {
-    queueNo: document.getElementById('queueNo').value.trim(),
-    amount: parseFloat(document.getElementById('amount').value) || 0,
-    date: document.getElementById('date').value,
-    time: document.getElementById('time').value,
-    jobTitle: document.getElementById('jobTitle').value.trim(),
-    notes: document.getElementById('notes').value.trim()
-  };
-
-  if (id) {
-    socket.emit('update_queue', { id, ...data });
-  } else {
-    socket.emit('add_queue', {
-      id: 'q-' + Date.now(),
-      ...data,
-      status: 'pending'
-    });
-  }
-  closeModal();
-};
-
-searchInput.oninput = e => {
-  searchQuery = e.target.value;
-  render();
-};
-
-tabButtons.forEach(btn => {
-  btn.onclick = () => {
-    tabButtons.forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentFilter = btn.dataset.filter;
-    render();
-  };
-});
-
-applyRoleUI();
+socket.
+  
