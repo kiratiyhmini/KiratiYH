@@ -37,7 +37,6 @@ const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 let uploadedProductImageBase64 = '';
-let isCompressingImage = false;
 
 // อัปเดตยอด Coin
 if (btnUpdateCoin) {
@@ -242,7 +241,7 @@ function renderProducts() {
   `).join('');
 }
 
-function compressImage(file, maxWidth = 240) {
+function compressImage(file, maxWidth = 280) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -259,7 +258,7 @@ function compressImage(file, maxWidth = 240) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.60));
+        resolve(canvas.toDataURL('image/jpeg', 0.65));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -273,49 +272,54 @@ if (productFileInput) {
   productFileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    isCompressingImage = true;
     try {
       uploadedProductImageBase64 = await compressImage(file);
       productPreviewImg.src = uploadedProductImageBase64;
       productPreviewBox.style.display = 'block';
     } catch (err) {
-      alert('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาลองเลือกรูปใหม่');
-    } finally {
-      isCompressingImage = false;
+      alert('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาลองเลือกรูปอื่น');
     }
   });
+}
+
+function resetProductForm() {
+  if (productForm) productForm.reset();
+  uploadedProductImageBase64 = '';
+  if (productPreviewBox) productPreviewBox.style.display = 'none';
+  if (productPreviewImg) productPreviewImg.src = '';
 }
 
 function closeProductModal() {
   if (!productModalBackdrop) return;
   productModalBackdrop.classList.remove('open');
-  productForm.reset();
-  uploadedProductImageBase64 = '';
-  productPreviewBox.style.display = 'none';
+  resetProductForm();
 }
 
 if (btnOpenProductModal) {
   btnOpenProductModal.onclick = () => {
-    closeProductModal();
+    if (!isAdmin) return;
+    resetProductForm();
     productModalBackdrop.classList.add('open');
   };
 }
 if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
 if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
 
-function handleSaveProduct(e) {
+// ฟังก์ชันบันทึกสินค้าที่ทำงานตรงกับปุ่มทันที (ไม่พึ่ง form submit)
+async function handleSaveProduct(e) {
   if (e) e.preventDefault();
-
-  if (isCompressingImage) {
-    alert('กำลังย่อขนาดรูปภาพ กรุณารอ 1 วินาทีแล้วกดบันทึกอีกครั้ง');
+  if (!isAdmin) {
+    alert('กรุณาเข้าสู่ระบบแอดมินก่อนเพิ่มสินค้า');
     return;
   }
 
-  const name = document.getElementById('productNameInput').value.trim();
-  const price = document.getElementById('productPriceInput').value.trim();
+  const nameInput = document.getElementById('productNameInput');
+  const priceInput = document.getElementById('productPriceInput');
+  const name = nameInput ? nameInput.value.trim() : '';
+  const price = priceInput ? priceInput.value.trim() : '';
 
   if (!uploadedProductImageBase64) {
-    alert('กรุณาเลือกรูปสินค้าก่อนกดบันทึก');
+    alert('กรุณาเลือกรูปสินค้าจากเครื่องก่อนกดบันทึก');
     return;
   }
   if (!name || !price) {
@@ -323,55 +327,63 @@ function handleSaveProduct(e) {
     return;
   }
 
-  const savedPass = sessionStorage.getItem('queue_admin_pass');
-  if (!savedPass && !isAdmin) {
-    alert('เซสชันแอดมินหมดอายุ กรุณาเข้าสู่ระบบแอดมินใหม่อีกครั้ง');
-    return;
-  }
-
-  const submitBtn = productForm.querySelector('button[type="submit"]');
+  const submitBtn = productForm ? productForm.querySelector('button[type="submit"]') : null;
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.textContent = 'กำลังบันทึก...';
   }
 
-  const sendProduct = () => {
+  try {
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        password: sessionStorage.getItem('queue_admin_pass') || '',
+        image: uploadedProductImageBase64,
+        name: name,
+        price: price
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.products)) {
+        products = data.products;
+        renderProducts();
+      }
+      showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
+      closeProductModal();
+    } else {
+      // สำรองผ่าน Socket กรณี API ตอบกลับผิดพลาด
+      socket.emit('admin_add_product', {
+        image: uploadedProductImageBase64,
+        name: name,
+        price: price
+      });
+      showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
+      closeProductModal();
+    }
+  } catch (err) {
     socket.emit('admin_add_product', {
       image: uploadedProductImageBase64,
       name: name,
       price: price
     });
-    showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
+    showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
+    closeProductModal();
+  } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = 'บันทึกสินค้า';
     }
-    closeProductModal();
-  };
-
-  if (savedPass) {
-    socket.emit('admin_login', savedPass, (res) => {
-      if (res && res.success) {
-        isAdmin = true;
-        sendProduct();
-      } else {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'บันทึกสินค้า';
-        }
-        alert('รหัสผ่านแอดมินไม่ถูกต้อง กรุณาล็อกอินใหม่');
-      }
-    });
-  } else {
-    sendProduct();
   }
 }
 
 if (productForm) {
   productForm.onsubmit = handleSaveProduct;
-  const submitBtn = productForm.querySelector('button[type="submit"]');
-  if (submitBtn) {
-    submitBtn.addEventListener('click', handleSaveProduct);
+  const productSubmitBtn = productForm.querySelector('button[type="submit"]');
+  if (productSubmitBtn) {
+    productSubmitBtn.onclick = handleSaveProduct;
   }
 }
 
@@ -545,4 +557,3 @@ tabButtons.forEach(btn => {
 });
 
 applyRoleUI();
-                                    
