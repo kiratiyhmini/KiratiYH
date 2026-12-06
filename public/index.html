@@ -1,24 +1,49 @@
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ระบบจัดการคิวงาน Real-Time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="/socket.io/socket.io.js"></script>
 
   <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.72);
+      --glass-card: rgba(30, 41, 59, 0.75);
+      --glass-border: rgba(148, 163, 184, 0.18);
+      --accent-blue: #38bdf8;
+      --accent-gold: #facc15;
+    }
+
+    * {
+      font-family: 'Prompt', sans-serif !important;
+      box-sizing: border-box;
+    }
+
     body {
       background: 
-        linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.65)),
+        linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.78) 100%),
         url('BG.png') no-repeat center center fixed;
       background-size: cover;
       min-height: 100vh;
+      color: #f8fafc;
     }
 
     .app-header {
       position: static !important;
       top: auto !important;
+      background: var(--glass-bg) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--glass-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      border-radius: 0 0 22px 22px;
+      padding-bottom: 18px;
     }
 
     .header-top {
@@ -29,9 +54,14 @@
     }
 
     .header-top h1 {
-      font-size: 1.35rem;
+      font-size: 1.4rem;
+      font-weight: 700;
       margin: 0;
       line-height: 1.25;
+      background: linear-gradient(90deg, #ffffff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 2px 12px rgba(56, 189, 248, 0.25);
     }
 
     .status-row {
@@ -42,79 +72,68 @@
       margin-top: 6px;
     }
 
+    .live-status {
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
     .visitor-badge {
       font-size: 0.78rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid #334155;
-      padding: 2px 9px;
+      font-weight: 500;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--glass-border);
+      padding: 2px 10px;
       border-radius: 999px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
     }
 
-    .monthly-panel{
-      margin:18px auto 0;padding:18px;max-width:1100px;
-      background:rgba(30, 41, 59, 0.82);backdrop-filter:blur(8px);
-      color:#e2e8f0;border:1px solid #334155;border-radius:16px;
-      box-shadow:0 8px 22px rgba(0,0,0,.16)
-    }
-    .monthly-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-    .monthly-heading h2{margin:0 0 5px;font-size:1.15rem;color:#f8fafc}
-    .monthly-heading p,.monthly-export-note{margin:0;color:#a8b4c5;font-size:.85rem}
-    .monthly-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-    .monthly-actions label{font-size:.9rem;font-weight:600;color:#cbd5e1}
-    .monthly-actions input{
-      min-height:40px;padding:7px 10px;background:#0f172a;color:#f8fafc;
-      border:1px solid #475569;border-radius:9px;font:inherit;color-scheme:dark
-    }
-    .monthly-actions button{min-height:40px}
-    .monthly-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 12px}
-    .monthly-stat{
-      padding:13px;background:#0f172a;border:1px solid #26364d;
-      border-radius:11px;display:flex;flex-direction:column;gap:7px
-    }
-    .monthly-stat span{font-size:.82rem;color:#a8b4c5}
-    .monthly-stat b{font-size:1.35rem;color:#f1f5f9}
-    .monthly-stat.monthly-income b{color:#60a5fa}
-
-    .header-actions{
-      display:flex;
-      align-items:center;
-      justify-content:flex-end;
-      gap:6px;
-      flex-wrap:wrap;
-      flex-shrink:0;
-    }
-    .btn-role{
-      padding:8px 12px;
-      border-radius:8px;
-      border:1px solid #475569;
-      background:#1e293b;
-      color:#f8fafc;
-      cursor:pointer;
-      font:inherit;
-      font-size:.82rem;
-      font-weight:600;
-      white-space:nowrap;
-      display:inline-flex;
-      align-items:center;
-      gap:4px;
-    }
-    .btn-role.is-admin{background:#065f46;border-color:#10b981;color:#ecfdf5}
-    .admin-only{display:none !important}
-    body.admin-mode .admin-only{display:block !important}
-    body.admin-mode .btn-primary.admin-only{display:inline-flex !important;white-space:nowrap}
-    body.admin-mode .monthly-stat.admin-only{display:flex !important}
-    body.admin-mode .stat-card.admin-only{display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important}
-
-    .status-badge-readonly{
-      font-size:.85rem;font-weight:600;padding:4px 10px;border-radius:999px;
-      background:rgba(255,255,255,.06);display:inline-block
+    .header-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
     }
 
+    .btn-role {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+      color: #f8fafc;
+      cursor: pointer;
+      font-size: .82rem;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: all 0.2s ease;
+    }
+    .btn-role:active { transform: scale(0.96); }
+    .btn-role.is-admin {
+      background: linear-gradient(135deg, #059669, #065f46);
+      border-color: #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+    }
+
+    .admin-only { display: none !important; }
+    body.admin-mode .admin-only { display: block !important; }
+    body.admin-mode .btn-primary.admin-only { display: inline-flex !important; white-space: nowrap; }
+    body.admin-mode .monthly-stat.admin-only { display: flex !important; }
+    body.admin-mode .stat-card.admin-only { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; }
+
+    /* กล่องสต็อก Coin สไตล์พรีเมียม */
     .coin-stock-bar {
       display: flex;
       align-items: center;
@@ -122,99 +141,187 @@
       gap: 12px;
       flex-wrap: wrap;
       margin: 14px 0;
-      padding: 10px 14px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #334155;
-      border-radius: 12px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(250, 204, 21, 0.32);
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(250, 204, 21, 0.08);
     }
-    .coin-info { display: flex; align-items: center; gap: 12px; }
+    .coin-info { display: flex; align-items: center; gap: 14px; }
     .coin-icon-box {
-      width: 44px; height: 44px; border-radius: 10px;
-      background: rgba(250, 204, 21, 0.12);
-      border: 1px solid rgba(250, 204, 21, 0.35);
+      width: 48px; height: 48px; border-radius: 12px;
+      background: radial-gradient(circle, rgba(250, 204, 21, 0.25) 0%, rgba(250, 204, 21, 0.05) 100%);
+      border: 1px solid rgba(250, 204, 21, 0.45);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      box-shadow: 0 0 15px rgba(250, 204, 21, 0.2);
     }
     .coin-icon-box img { width: 34px; height: 34px; object-fit: contain; }
     .coin-text { display: flex; flex-direction: column; }
-    .coin-label { font-size: 0.78rem; color: #94a3b8; }
-    .coin-amount { font-size: 1.25rem; font-weight: 700; color: #facc15; letter-spacing: 0.3px; }
+    .coin-label { font-size: 0.78rem; color: #cbd5e1; }
+    .coin-amount {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 10px rgba(250, 204, 21, 0.35);
+    }
     .coin-admin-form { display: none; align-items: center; gap: 8px; }
     body.admin-mode .coin-admin-form { display: flex; }
     .coin-admin-form input {
-      width: 125px; padding: 7px 10px; border-radius: 8px;
-      border: 1px solid #475569; background: #1e293b; color: #f8fafc; font: inherit; font-size: 0.9rem;
+      width: 125px; padding: 7px 10px; border-radius: 9px;
+      border: 1px solid #475569; background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-size: 0.9rem;
     }
     .btn-update-coin {
-      padding: 7px 14px; border-radius: 8px; border: none;
-      background: #eab308; color: #0f172a; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      padding: 7px 14px; border-radius: 9px; border: none;
+      background: linear-gradient(135deg, #facc15, #eab308);
+      color: #0f172a; font-size: 0.88rem; font-weight: 600; cursor: pointer;
     }
-    .btn-update-coin:hover { background: #facc15; }
 
+    /* หมวดสินค้า */
     .product-section {
       margin: 14px 0;
-      padding: 12px 14px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #334155;
-      border-radius: 12px;
+      padding: 14px 16px;
+      background: var(--glass-card);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
     }
     .product-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
-    .product-header h2 { margin: 0; font-size: 1rem; color: #f8fafc; }
+    .product-header h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #f8fafc; }
     .btn-add-product {
-      padding: 6px 12px; border-radius: 8px; border: none;
-      background: #3b82f6; color: #ffffff; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      padding: 6px 12px; border-radius: 9px; border: none;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #ffffff; font-size: 0.85rem; font-weight: 500; cursor: pointer;
     }
-    .btn-add-product:hover { background: #2563eb; }
     .product-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     .product-card {
-      position: relative; background: #1e293b; border: 1px solid #334155;
-      border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+      position: relative;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .product-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.45);
     }
     .product-img-box { width: 100%; aspect-ratio: 1 / 1; background: #0f172a; overflow: hidden; }
     .product-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .product-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
-    .product-title { font-size: 0.88rem; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .product-info { padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; }
+    .product-title { font-size: 0.88rem; font-weight: 500; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .product-price { font-size: 0.95rem; font-weight: 700; color: #38bdf8; }
     .btn-del-product {
-      position: absolute; top: 6px; right: 6px; padding: 4px 8px; border-radius: 6px; border: none;
-      background: rgba(220, 38, 38, 0.92); color: #ffffff; font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+      position: absolute; top: 6px; right: 6px; padding: 4px 8px; border-radius: 7px; border: none;
+      background: rgba(220, 38, 38, 0.92); color: #ffffff; font-size: 0.75rem; font-weight: 600; cursor: pointer;
     }
-    .product-empty { grid-column: 1 / -1; text-align: center; color: #64748b; font-size: 0.85rem; padding: 12px 0; }
+    .product-empty { grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 0.85rem; padding: 14px 0; }
     .preview-wrapper {
       margin-top: 8px; display: none; background: #0f172a; border: 1px solid #475569;
       border-radius: 8px; padding: 6px; text-align: center;
     }
     .preview-wrapper img { max-width: 100%; max-height: 140px; border-radius: 6px; object-fit: contain; }
 
+    /* กล่องสถิติ & ตัวกรอง */
+    .stat-card {
+      background: var(--glass-card) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.18);
+    }
+    #searchInput {
+      background: rgba(15, 23, 42, 0.85) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 12px !important;
+      color: #f8fafc !important;
+    }
+    .tab-btn {
+      border-radius: 10px !important;
+      font-weight: 500 !important;
+      transition: all 0.2s ease;
+    }
+
+    /* การ์ดคิวงาน */
+    .queue-card {
+      background: rgba(15, 23, 42, 0.82) !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 16px !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+      transition: transform 0.2s ease;
+    }
+    .queue-card.pending {
+      border-left: 5px solid #ef4444 !important;
+    }
+    .queue-card.completed {
+      border-left: 5px solid #10b981 !important;
+    }
+    .card-badge {
+      border-radius: 8px !important;
+      font-weight: 600 !important;
+    }
+    .status-badge-readonly {
+      font-size: .85rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .07);
+      border: 1px solid rgba(255, 255, 255, .08);
+      display: inline-block;
+    }
+
+    /* สรุปยอดประจำเดือน */
+    .monthly-panel {
+      margin: 18px auto 0; padding: 18px; max-width: 1100px;
+      background: var(--glass-bg); backdrop-filter: blur(12px);
+      color: #e2e8f0; border: 1px solid var(--glass-border); border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.22);
+    }
+    .monthly-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .monthly-heading h2 { margin: 0 0 5px; font-size: 1.15rem; color: #f8fafc; }
+    .monthly-heading p, .monthly-export-note { margin: 0; color: #a8b4c5; font-size: .85rem; }
+    .monthly-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .monthly-actions label { font-size: .9rem; font-weight: 500; color: #cbd5e1; }
+    .monthly-actions input {
+      min-height: 40px; padding: 7px 10px; background: #0f172a; color: #f8fafc;
+      border: 1px solid #475569; border-radius: 9px; color-scheme: dark;
+    }
+    .monthly-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 12px; }
+    .monthly-stat {
+      padding: 13px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--glass-border);
+      border-radius: 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .monthly-stat span { font-size: .82rem; color: #a8b4c5; }
+    .monthly-stat b { font-size: 1.35rem; color: #f1f5f9; }
+    .monthly-stat.monthly-income b { color: #60a5fa; }
+
     @media(max-width:480px){
-      .header-top h1 { font-size: 1.18rem; }
+      .header-top h1 { font-size: 1.2rem; }
       .btn-role { padding: 7px 10px; font-size: 0.78rem; }
-      body.admin-mode .header-top {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      body.admin-mode .header-actions {
-        justify-content: flex-start;
-        margin-top: 6px;
-      }
+      body.admin-mode .header-top { flex-direction: column; align-items: stretch; }
+      body.admin-mode .header-actions { justify-content: flex-start; margin-top: 6px; }
     }
 
     @media(max-width:650px){
-      .monthly-panel{margin:12px;padding:14px}
-      .monthly-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .monthly-actions{width:100%}
-      .monthly-actions label{width:100%}
-      .monthly-actions input{flex:1;min-width:130px}
-      .monthly-actions button{width:100%}
+      .monthly-panel { margin: 12px; padding: 14px; }
+      .monthly-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .monthly-actions { width: 100%; }
+      .monthly-actions label { width: 100%; }
+      .monthly-actions input { flex: 1; min-width: 130px; }
+      .monthly-actions button { width: 100%; }
     }
   </style>
 </head>
