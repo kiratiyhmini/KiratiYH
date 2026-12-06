@@ -500,3 +500,61 @@
 </body>
 </html>
 
+<style>
+  #web-pet-container {
+    position: fixed;
+    bottom: 8px;
+    left: 20px;
+    z-index: 9999;
+    pointer-events: none; /* กดทะลุตัวการ์ตูนได้ ไม่บังปุ่มบนเว็บ */
+  }
+
+  #web-pet-direction {
+    transition: transform 0.2s ease;
+  }
+
+  #web-pet-img {
+    width: 80px; /* ปรับขนาดตัวน้องตรงนี้ได้ตามชอบ */
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  }
+</style>
+
+<div id="web-pet-container">
+  <div id="web-pet-direction">
+    <img id="web-pet-img" src="giftie.gif" alt="Giftie">
+  </div>
+</div>
+
+<script>
+  (function() {
+    const pet = document.getElementById('web-pet-container');
+    const petDir = document.getElementById('web-pet-direction');
+    if (!pet || !petDir) return;
+
+    let posX = 20;
+    let direction = 1; // 1 = เดินไปขวา, -1 = เดินไปซ้าย
+    const speed = 1.2; // ความเร็วในการเดิน
+
+    function walkLoop() {
+      const maxRight = window.innerWidth - 95;
+      posX += speed * direction;
+
+      if (posX >= maxRight) {
+        posX = maxRight;
+        direction = -1;
+        petDir.style.transform = 'scaleX(-1)'; // กลับด้านหันซ้าย
+      } else if (posX <= 10) {
+        posX = 10;
+        direction = 1;
+        petDir.style.transform = 'scaleX(1)'; // กลับด้านหันขวา
+      }
+
+      pet.style.left = posX + 'px';
+      requestAnimationFrame(walkLoop);
+    }
+
+    requestAnimationFrame(walkLoop);
+  })();
+</script>
