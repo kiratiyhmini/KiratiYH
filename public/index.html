@@ -496,8 +496,7 @@
       .monthly-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .monthly-actions { width: 100%; }
       .monthly-actions label { width: 100%; }
-      .monthly-actions input { flex: 1;
- min-width: 130px; }
+      .monthly-actions input { flex: 1; min-width: 130px; }
       .monthly-actions button { width: 100%; }
     }
   </style>
@@ -590,7 +589,7 @@
   </header>
 
   <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
-    <div class="monthly-heading">
+        <div class="monthly-heading">
       <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
       <div class="monthly-actions">
         <label for="monthPicker">เลือกเดือน</label>
@@ -611,8 +610,7 @@
       <p>ยังไม่มีรายการคิว</p>
     </div>
   </main>
-
-  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="modalTitle">เพิ่มคิวงานใหม่</h2>
@@ -646,5 +644,145 @@
         </div>
         <div class="form-group">
           <label for="notes">หมายเหตุ (ถ้ามี)</label>
-          <input type="text" id="notes" placeholder="เช่น น
-            
+          <input type="text" id="notes" placeholder="เช่น นัดรับพรุ่งนี้, มัดจำแล้ว">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary" id="btnSave">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="productModalBackdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>เพิ่มสินค้าใหม่</h2>
+        <button class="btn-close" id="btnCloseProductModal">&times;</button>
+      </div>
+      <form id="productForm">
+        <div class="form-group">
+          <label for="productFile">เลือกรูปสินค้าจากเครื่อง *</label>
+          <input type="file" id="productFile" accept="image/*" required>
+          <div class="preview-wrapper" id="productPreviewBox">
+            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="productNameInput">ชื่อสินค้า *</label>
+          <input type="text" id="productNameInput" required placeholder="เช่น ไอดีไก่ตัน, ผลถาวร">
+        </div>
+        <div class="form-group">
+          <label for="productPriceInput">ราคาสินค้า *</label>
+          <input type="text" id="productPriceInput" required placeholder="เช่น 150 บาท หรือ ฿290">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary">บันทึกสินค้า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="web-pet-container">
+    <div id="web-pet-direction">
+      <img id="web-pet-img" src="giftie.gif" alt="Giftie">
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="floating-contact-wrap" id="floatingContact">
+    <div class="contact-menu">
+      <a href="https://www.facebook.com/share/1ESbi5S3KM/" target="_blank" rel="noopener noreferrer" class="contact-item fb">
+        <span class="contact-dot"></span>
+        <span>Facebook ร้าน</span>
+      </a>
+      <a href="https://www.tiktok.com/@gongkirati?_r=1&_t=ZS-9C0lWl5EhOA" target="_blank" rel="noopener noreferrer" class="contact-item tt">
+        <span class="contact-dot"></span>
+        <span>TikTok (@gongkirati)</span>
+      </a>
+      <button type="button" class="contact-item dc" id="btnCopyDiscord">
+        <span class="contact-dot"></span>
+        <span>Discord: 10_kirati (แตะคัดลอก)</span>
+      </button>
+    </div>
+    <button type="button" class="btn-contact-main" id="btnToggleContact">
+      💬 สั่งซื้อ / ทักแชท
+    </button>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    (function() {
+      const pet = document.getElementById('web-pet-container');
+      const petDir = document.getElementById('web-pet-direction');
+      if (!pet || !petDir) return;
+
+      let posX = 20;
+      let direction = 1;
+      const speed = 1.2;
+
+      function walkLoop() {
+        const contactBtn = document.getElementById('btnToggleContact');
+        const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
+        const maxRight = window.innerWidth - btnWidth - 80;
+        posX += speed * direction;
+
+        if (posX >= maxRight) {
+          posX = maxRight;
+          direction = -1;
+          petDir.style.transform = 'scaleX(-1)';
+        } else if (posX <= 10) {
+          posX = 10;
+          direction = 1;
+          petDir.style.transform = 'scaleX(1)';
+        }
+
+        pet.style.left = posX + 'px';
+        requestAnimationFrame(walkLoop);
+      }
+
+      requestAnimationFrame(walkLoop);
+    })();
+
+    (function() {
+      const wrap = document.getElementById('floatingContact');
+      const toggleBtn = document.getElementById('btnToggleContact');
+      const discordBtn = document.getElementById('btnCopyDiscord');
+
+      if (toggleBtn && wrap) {
+        toggleBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          wrap.classList.toggle('open');
+        });
+
+        document.addEventListener('click', function(e) {
+          if (!wrap.contains(e.target)) {
+            wrap.classList.remove('open');
+          }
+        });
+      }
+
+      if (discordBtn) {
+        discordBtn.addEventListener('click', function() {
+          const discordId = '10_kirati';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(discordId);
+          } else {
+            const temp = document.createElement('input');
+            temp.value = discordId;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+          }
+          alert('คัดลอกชื่อ Discord "' + discordId + '" เรียบร้อยแล้ว! นำไปวางเพิ่มเพื่อนในแอป Discord ได้เลย');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
+
+  
