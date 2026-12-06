@@ -126,7 +126,7 @@ io.on('connection', (socket) => {
   socket.emit('init_data', queues.map(sanitizeForViewer));
   socket.emit('update_coin', currentCoin);
   socket.emit('update_products', products);
-  socket.emit('visitor_count', totalVisitors); // ส่งยอดเข้าชมล่าสุดให้คนที่เปิดเว็บทันที
+  socket.emit('visitor_count', totalVisitors);
 
   // นับยอดคนเข้าชมสะสมเมื่อเปิดหน้าเว็บใหม่ (ไม่นับซ้ำถ้าแค่รีเฟรชในแท็บเดิม)
   socket.on('register_visit', async () => {
@@ -143,79 +143,5 @@ io.on('connection', (socket) => {
       socket.join('admins');
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
-      socket.emit('update_products', products);
-      if (typeof callback === 'function') callback({ success: true });
-    } else {
-      if (typeof callback === 'function') callback({ success: false });
-    }
-  });
-
-  // ออกจากโหมดแอดมิน
-  socket.on('admin_logout', () => {
-    socket.data.isAdmin = false;
-    socket.leave('admins');
-    socket.join('viewers');
-    socket.emit('init_data', queues.map(sanitizeForViewer));
-  });
-
-  // จัดการยอด Coin (เฉพาะแอดมิน)
-  socket.on('admin_update_coin', async (newCoin) => {
-    if (!socket.data.isAdmin) return;
-    currentCoin = String(newCoin).trim() || '0';
-    await saveDataToCloud();
-    io.emit('update_coin', currentCoin);
-  });
-
-  // จัดการสินค้า (เฉพาะแอดมิน)
-  socket.on('admin_add_product', async (newProduct) => {
-    if (!socket.data.isAdmin) return;
-    if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
-    products.unshift({
-      id: 'prod-' + Date.now(),
-      image: String(newProduct.image),
-      name: String(newProduct.name).trim(),
-      price: String(newProduct.price).trim()
-    });
-    await saveDataToCloud();
-    io.emit('update_products', products);
-  });
-
-  socket.on('admin_delete_product', async (productId) => {
-    if (!socket.data.isAdmin) return;
-    products = products.filter(p => p.id !== productId);
-    await saveDataToCloud();
-    io.emit('update_products', products);
-  });
-
-  // จัดการคิวงาน (เฉพาะแอดมิน)
-  socket.on('add_queue', async (newQueue) => {
-    if (!socket.data.isAdmin) return;
-    queues.unshift(newQueue);
-    await saveDataToCloud();
-
-    io.to('admins').emit('queue_added', newQueue);
-    io.to('viewers').emit('queue_added', sanitizeForViewer(newQueue));
-  });
-
-  socket.on('toggle_status', async (id) => {
-    if (!socket.data.isAdmin) return;
-    const queue = queues.find(q => q.id === id);
-    if (queue) {
-      queue.status = queue.status === 'completed' ? 'pending' : 'completed';
-      await saveDataToCloud();
-      io.emit('status_updated', { id: queue.id, status: queue.status });
-    }
-  });
-
-  socket.on('update_queue', async (updatedData) => {
-    if (!socket.data.isAdmin) return;
-    const index = queues.findIndex(q => q.id === updatedData.id);
-    if (index !== -1) {
-      queues[index] = { ...queues[index], ...updatedData };
-      await saveDataToCloud();
-
-      io.to('admins').emit('queue_updated', queues[index]);
-      io.to('viewers').emit('queue_updated', sanitizeForViewer(queues[index]));
-    }
-  });
-  
+      socket.emit('update_
+                  
