@@ -21,6 +21,27 @@
       top: auto !important;
     }
 
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .visitor-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid #334155;
+      padding: 2px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .monthly-panel{
       margin:18px auto 0;padding:18px;max-width:1100px;
       background:rgba(30, 41, 59, 0.82);backdrop-filter:blur(8px);
@@ -160,7 +181,10 @@
     <div class="header-top">
       <div>
         <h1>ระบบจัดการคิวงาน</h1>
-        <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
+        <div class="status-row">
+          <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
+          <span class="visitor-badge" id="visitorBadge" style="display:none;">👁️ เข้าชม <b id="visitorCount">0</b></span>
+        </div>
       </div>
       <div class="header-actions">
         <button class="btn-role" id="btnToggleRole">🔒 เข้าสู่ระบบแอดมิน</button>
