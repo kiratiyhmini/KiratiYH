@@ -28,7 +28,7 @@ app.get('/', (req, res) => {
 let queues = [];
 let currentCoin = '0';
 let products = [];
-let totalVisitors = 0; // เก็บยอดคนเข้าชมสะสมทั้งหมด
+let totalVisitors = 0;
 
 function sanitizeForViewer(item) {
   return {
@@ -41,7 +41,6 @@ function sanitizeForViewer(item) {
   };
 }
 
-// โหลดข้อมูลทั้งหมดจาก JSONBin.io
 async function loadDataFromCloud() {
   try {
     const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
@@ -59,25 +58,21 @@ async function loadDataFromCloud() {
     const result = await response.json();
     const records = Array.isArray(result.record) ? result.record : [];
 
-    // 1. ดึงค่า Coin
     const coinRecord = records.find(item => item && item.id === '__COIN_STOCK__');
     if (coinRecord && coinRecord.value !== undefined) {
       currentCoin = String(coinRecord.value);
     }
 
-    // 2. ดึงรายการสินค้า
     const productRecord = records.find(item => item && item.id === '__PRODUCTS__');
     if (productRecord && Array.isArray(productRecord.items)) {
       products = productRecord.items;
     }
 
-    // 3. ดึงยอดคนเข้าชมสะสม
     const visitRecord = records.find(item => item && item.id === '__VISITOR_COUNT__');
     if (visitRecord && visitRecord.value !== undefined) {
       totalVisitors = Number(visitRecord.value) || 0;
     }
 
-    // 4. ดึงรายการคิวงาน
     queues = records.filter(
       item =>
         item &&
@@ -90,7 +85,6 @@ async function loadDataFromCloud() {
   }
 }
 
-// บันทึกข้อมูลทั้งหมดขึ้น JSONBin.io
 async function saveDataToCloud() {
   try {
     const payload = [
@@ -128,14 +122,12 @@ io.on('connection', (socket) => {
   socket.emit('update_products', products);
   socket.emit('visitor_count', totalVisitors);
 
-  // นับยอดคนเข้าชมสะสมเมื่อเปิดหน้าเว็บใหม่ (ไม่นับซ้ำถ้าแค่รีเฟรชในแท็บเดิม)
   socket.on('register_visit', async () => {
     totalVisitors += 1;
     await saveDataToCloud();
     io.emit('visitor_count', totalVisitors);
   });
 
-  // ล็อกอินแอดมิน
   socket.on('admin_login', (password, callback) => {
     if (password === ADMIN_PASSWORD) {
       socket.data.isAdmin = true;
@@ -143,5 +135,77 @@ io.on('connection', (socket) => {
       socket.join('admins');
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
-      socket.emit('update_
-                  
+      socket.emit('update_products', products);
+      if (typeof callback === 'function') callback({ success: true });
+    } else {
+      if (typeof callback === 'function') callback({ success: false });
+    }
+  });
+
+  socket.on('admin_logout', () => {
+    socket.data.isAdmin = false;
+    socket.leave('admins');
+    socket.join('viewers');
+    socket.emit('init_data', queues.map(sanitizeForViewer));
+  });
+
+  socket.on('admin_update_coin', async (newCoin) => {
+    if (!socket.data.isAdmin) return;
+    currentCoin = String(newCoin).trim() || '0';
+    await saveDataToCloud();
+    io.emit('update_coin', currentCoin);
+  });
+
+  socket.on('admin_add_product', async (newProduct) => {
+    if (!socket.data.isAdmin) return;
+    if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
+    products.unshift({
+      id: 'prod-' + Date.now(),
+      image: String(newProduct.image),
+      name: String(newProduct.name).trim(),
+      price: String(newProduct.price).trim()
+    });
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  socket.on('admin_delete_product', async (productId) => {
+    if (!socket.data.isAdmin) return;
+    products = products.filter(p => p.id !== productId);
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  socket.on('add_queue', async (newQueue) => {
+    if (!socket.data.isAdmin) return;
+    queues.unshift(newQueue);
+    await saveDataToCloud();
+
+    io.to('admins').emit('queue_added', newQueue);
+    io.to('viewers').emit('queue_added', sanitizeForViewer(newQueue));
+  });
+
+  socket.on('toggle_status', async (id) => {
+    if (!socket.data.isAdmin) return;
+    const queue = queues.find(q => q.id === id);
+    if (queue) {
+      queue.status = queue.status === 'completed' ? 'pending' : 'completed';
+      await saveDataToCloud();
+      io.emit('status_updated', { id: queue.id, status: queue.status });
+    }
+  });
+
+  socket.on('update_queue', async (updatedData) => {
+    if (!socket.data.isAdmin) return;
+    const index = queues.findIndex(q => q.id === updatedData.id);
+    if (index !== -1) {
+      queues[index] = { ...queues[index], ...updatedData };
+      await saveDataToCloud();
+
+      io.to('admins').emit('queue_updated', queues[index]);
+      io.to('viewers').emit('queue_updated', sanitizeForViewer(queues[index]));
+    }
+  });
+
+  socket.on('delete_
+            
