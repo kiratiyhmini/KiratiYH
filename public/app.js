@@ -21,7 +21,12 @@ const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 const monthPicker = document.getElementById('monthPicker');
 
-// --- ตัวแปรสำหรับหมวดสินค้า ---
+// ตัวแปร Coin
+const coinDisplay = document.getElementById('coinDisplay');
+const coinInput = document.getElementById('coinInput');
+const btnUpdateCoin = document.getElementById('btnUpdateCoin');
+
+// ตัวแปรหมวดสินค้า
 const productGridEl = document.getElementById('productGrid');
 const productModalBackdrop = document.getElementById('productModalBackdrop');
 const btnOpenProductModal = document.getElementById('btnOpenProductModal');
@@ -32,6 +37,22 @@ const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 let uploadedProductImageBase64 = '';
+
+// อัปเดตยอด Coin
+if (btnUpdateCoin) {
+  btnUpdateCoin.onclick = () => {
+    if (!isAdmin) return;
+    const newCoin = coinInput.value.trim();
+    if (!newCoin) return;
+    socket.emit('admin_update_coin', newCoin);
+    showToast('อัพเดทยอด Coin เรียบร้อยแล้ว');
+  };
+}
+
+socket.on('update_coin', (coinValue) => {
+  if (coinDisplay) coinDisplay.textContent = coinValue || '0';
+  if (coinInput) coinInput.value = coinValue || '';
+});
 
 function applyRoleUI() {
   if (isAdmin) {
@@ -119,6 +140,17 @@ function updateStats() {
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
 
+  // อัปเดตหลอดเปอร์เซ็นต์ความคืบหน้าคิวงานอัตโนมัติ
+  const progressTextEl = document.getElementById('progressText');
+  const progressFillEl = document.getElementById('progressBarFill');
+  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  if (progressTextEl) {
+    progressTextEl.textContent = `เสร็จแล้ว ${completed.toLocaleString('th-TH')}/${total.toLocaleString('th-TH')} คิว (${percent}%)`;
+  }
+  if (progressFillEl) {
+    progressFillEl.style.width = `${percent}%`;
+  }
+
   document.getElementById('statIncome').textContent = isAdmin
     ? '฿' + amount.toLocaleString('th-TH')
     : '***';
@@ -189,7 +221,6 @@ function render() {
   }).join('');
 }
 
-// --- แสดงรายการสินค้า (แอดมินมีปุ่มลบ / บุคคลอื่นเห็นแค่ รูป, ชื่อ, ราคา) ---
 function renderProducts() {
   if (!productGridEl) return;
   if (!products || products.length === 0) {
@@ -211,7 +242,6 @@ function renderProducts() {
   `).join('');
 }
 
-// ย่อขนาดรูปอัตโนมัติให้ไฟล์เบา โหลดไว และเก็บลง JSONBin ได้เยอะขึ้น
 function compressImage(file, maxWidth = 350) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -305,7 +335,6 @@ socket.on('connect', () => {
   liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
   liveStatus.style.color = '#10b981';
 
-  // นับยอดคนเข้าชม 1 ครั้งต่อการเปิดหน้าเว็บ
   if (!sessionStorage.getItem('visited_counted')) {
     sessionStorage.setItem('visited_counted', '1');
     socket.emit('register_visit');
@@ -317,7 +346,6 @@ socket.on('connect', () => {
   }
 });
 
-// รับและแสดงตัวเลขคนเข้าชมสะสม
 socket.on('visitor_count', (count) => {
   const badgeEl = document.getElementById('visitorBadge');
   const countEl = document.getElementById('visitorCount');
