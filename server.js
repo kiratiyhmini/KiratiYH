@@ -6,27 +6,29 @@ const cors = require('cors');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+const io = new Server(server, {
+  cors: { origin: "*" },
+  maxHttpBufferSize: 5e6 // รองรับการส่งข้อมูลรูปภาพสูงสุด 5MB
+});
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414'; // <--- เปลี่ยนรหัสผ่านแอดมินตรงนี้
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414';
 
 // รหัสจาก JSONBin.io
 const BIN_ID = process.env.BIN_ID || '6ae61279ffd5d160539b90b5';
 const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
 
-
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 let queues = [];
-let currentCoin = '0'; // เก็บจำนวน Coin คงเหลือล่าสุด
+let currentCoin = '0';
+let products = []; // เก็บรายการสินค้าทั้งหมด
 
-// กรองข้อมูลให้เหลือเฉพาะส่วนที่บุคคลที่ 2 (ผู้ดูข้อมูล) มีสิทธิ์เห็น
 function sanitizeForViewer(item) {
   return {
     id: item.id,
@@ -35,11 +37,10 @@ function sanitizeForViewer(item) {
     time: item.time,
     jobTitle: item.jobTitle,
     status: item.status
-    // ไม่ส่ง amount และ notes ออกไปให้ผู้ดูข้อมูล
   };
 }
 
-// ฟังก์ชันดึงข้อมูลจาก Cloud (แยกข้อมูลคิวกับข้อมูล Coin ออกจากกัน)
+// โหลดข้อมูลจาก JSONBin.io (แยก คิวงาน, Coin, และ สินค้า)
 async function loadDataFromCloud() {
   try {
     const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
@@ -57,24 +58,31 @@ async function loadDataFromCloud() {
     const result = await response.json();
     const records = Array.isArray(result.record) ? result.record : [];
 
-    // ดึงค่า Coin จากรายการพิเศษ (ถ้ามี)
+    // 1. ดึงค่า Coin
     const coinRecord = records.find(item => item && item.id === '__COIN_STOCK__');
     if (coinRecord && coinRecord.value !== undefined) {
       currentCoin = String(coinRecord.value);
     }
 
-    // เก็บเฉพาะรายการคิวจริงๆ (ไม่เอารายการ __COIN_STOCK__ มาปน)
-    queues = records.filter(item => item && item.id !== '__COIN_STOCK__');
+    // 2. ดึงรายการสินค้า
+    const productRecord = records.find(item => item && item.id === '__PRODUCTS__');
+    if (productRecord && Array.isArray(productRecord.items)) {
+      products = productRecord.items;
+    }
+
+    // 3. ดึงรายการคิวงาน
+    queues = records.filter(item => item && item.id !== '__COIN_STOCK__' && item.id !== '__PRODUCTS__');
   } catch (err) {
     console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
   }
 }
 
-// ฟังก์ชันส่งข้อมูลไปบันทึกบน Cloud (รวมคิว + ยอด Coin)
+// บันทึกข้อมูลทั้งหมดขึ้น JSONBin.io
 async function saveDataToCloud() {
   try {
     const payload = [
       { id: '__COIN_STOCK__', value: currentCoin },
+      { id: '__PRODUCTS__', items: products },
       ...queues
     ];
 
@@ -91,7 +99,7 @@ async function saveDataToCloud() {
       const errText = await response.text();
       console.error(`[บันทึกข้อมูลล้มเหลว] Status: ${response.status} | ข้อความ: ${errText}`);
     } else {
-      console.log(`[บันทึกข้อมูลสำเร็จ] คิว: ${queues.length} รายการ | Coin: ${currentCoin}`);
+      console.log(`[บันทึกข้อมูลสำเร็จ] คิว: ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length}`);
     }
   } catch (err) {
     console.error('[Network Error ตอนบันทึกข้อมูล]:', err.message);
@@ -99,28 +107,28 @@ async function saveDataToCloud() {
 }
 
 io.on('connection', (socket) => {
-  // ค่าเริ่มต้น: ให้ทุกคนเป็นผู้ดูข้อมูล (Viewer) จนกว่าจะยืนยันรหัสแอดมิน
   socket.data.isAdmin = false;
   socket.join('viewers');
   socket.emit('init_data', queues.map(sanitizeForViewer));
-  socket.emit('update_coin', currentCoin); // ส่งยอด Coin ล่าสุดให้คนที่เพิ่งเปิดเว็บทันที
+  socket.emit('update_coin', currentCoin);
+  socket.emit('update_products', products); // ส่งรายการสินค้าให้ทุกคนเห็นทันทีที่เปิดเว็บ
 
-  // ตรวจสอบการล็อกอินแอดมิน
+  // ล็อกอินแอดมิน
   socket.on('admin_login', (password, callback) => {
     if (password === ADMIN_PASSWORD) {
       socket.data.isAdmin = true;
       socket.leave('viewers');
       socket.join('admins');
-      // ส่งข้อมูลชุดเต็ม (รวมจำนวนเงินและหมายเหตุ) ให้เฉพาะแอดมินคนนี้
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
+      socket.emit('update_products', products);
       if (typeof callback === 'function') callback({ success: true });
     } else {
       if (typeof callback === 'function') callback({ success: false });
     }
   });
 
-  // ออกจากโหมดแอดมินกลับเป็นโหมดผู้ดูข้อมูล
+  // ออกจากโหมดแอดมิน
   socket.on('admin_logout', () => {
     socket.data.isAdmin = false;
     socket.leave('admins');
@@ -128,15 +136,36 @@ io.on('connection', (socket) => {
     socket.emit('init_data', queues.map(sanitizeForViewer));
   });
 
-  // --- อัพเดทยอด Coin (อนุญาตเฉพาะแอดมินเท่านั้น) ---
+  // --- จัดการยอด Coin (เฉพาะแอดมิน) ---
   socket.on('admin_update_coin', async (newCoin) => {
     if (!socket.data.isAdmin) return;
     currentCoin = String(newCoin).trim() || '0';
     await saveDataToCloud();
-    io.emit('update_coin', currentCoin); // กระจายยอดใหม่ให้ทุกคนเห็นทันที
+    io.emit('update_coin', currentCoin);
   });
 
-  // --- คำสั่งแก้ไขข้อมูลคิว (อนุญาตเฉพาะแอดมินเท่านั้น) ---
+  // --- จัดการสินค้า (เฉพาะแอดมินเท่านั้นที่เพิ่ม/ลบได้) ---
+  socket.on('admin_add_product', async (newProduct) => {
+    if (!socket.data.isAdmin) return;
+    if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
+    products.unshift({
+      id: 'prod-' + Date.now(),
+      image: String(newProduct.image),
+      name: String(newProduct.name).trim(),
+      price: String(newProduct.price).trim()
+    });
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  socket.on('admin_delete_product', async (productId) => {
+    if (!socket.data.isAdmin) return;
+    products = products.filter(p => p.id !== productId);
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  // --- จัดการคิวงาน (เฉพาะแอดมิน) ---
   socket.on('add_queue', async (newQueue) => {
     if (!socket.data.isAdmin) return;
     queues.unshift(newQueue);
@@ -179,7 +208,7 @@ io.on('connection', (socket) => {
 async function startServer() {
   console.log('--- กำลังเชื่อมต่อ JSONBin.io ---');
   await loadDataFromCloud();
-  console.log(`--- โหลดข้อมูลสำเร็จ: คิวทั้งหมด ${queues.length} รายการ | Coin คงเหลือ: ${currentCoin} ---`);
+  console.log(`--- โหลดข้อมูลสำเร็จ: คิว ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} ---`);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`เซิร์ฟเวอร์เปิดทำงานแล้วที่ Port ${PORT}`);
