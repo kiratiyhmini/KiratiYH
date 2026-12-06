@@ -38,29 +38,187 @@ function updateMonthlySummary() {
 
 function exportMonthlyFile() {
   const selectedMonth = monthPicker.value;
-  if (!selectedMonth) { showToast('กรุณาเลือกเดือนก่อนบันทึกไฟล์'); return; }
+  if (!selectedMonth) {
+    showToast('กรุณาเลือกเดือนก่อนบันทึกรูปภาพ');
+    return;
+  }
+
+  // ใช้เฉพาะคิวของเดือนที่เลือก ไม่รวมข้อมูลจากเดือนอื่น
   const monthlyQueues = queues
     .filter(q => (q.date || '').slice(0, 7) === selectedMonth)
     .sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
+
   const [year, month] = selectedMonth.split('-');
   const total = monthlyQueues.reduce((sum, q) => sum + (parseFloat(q.amount) || 0), 0);
-  const rows = [
-    ['สรุปยอดประจำเดือน', `${month}/${year}`],
-    ['จำนวนคิว', monthlyQueues.length],
-    ['ยอดเงินรวม (บาท)', total],
-    [],
-    ['เลขคิว', 'วันที่', 'เวลา', 'งานที่รับมา', 'จำนวนเงิน (บาท)', 'สถานะ', 'หมายเหตุ'],
-    ...monthlyQueues.map(q => [q.queueNo || '', q.date || '', q.time || '', q.jobTitle || '',
-      parseFloat(q.amount) || 0, q.status === 'completed' ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ', q.notes || ''])
+  const completed = monthlyQueues.filter(q => q.status === 'completed').length;
+  const pending = monthlyQueues.length - completed;
+
+  // สร้างรายงาน PNG ความละเอียดสูง ความสูงปรับตามจำนวนคิว
+  const canvas = document.createElement('canvas');
+  const width = 1200;
+  const margin = 64;
+  const headerHeight = 300;
+  const summaryHeight = 210;
+  const tableHeaderHeight = 76;
+  const rowHeight = 76;
+  const footerHeight = 100;
+  const height = margin + headerHeight + summaryHeight + tableHeaderHeight
+    + Math.max(monthlyQueues.length, 1) * rowHeight + footerHeight;
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext('2d');
+  const navy = '#1e293b';
+  const deep = '#0f172a';
+  const panel = '#243247';
+  const border = '#3b4b63';
+  const white = '#f8fafc';
+  const muted = '#a8b4c5';
+  const blue = '#60a5fa';
+  const green = '#34d399';
+  const red = '#fb7185';
+
+  ctx.fillStyle = deep;
+  ctx.fillRect(0, 0, width, height);
+
+  // Header panel
+  ctx.fillStyle = navy;
+  roundRect(ctx, margin, margin, width - margin * 2, headerHeight - 24, 28);
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = blue;
+  ctx.font = 'bold 30px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillText('MONTHLY REPORT', width / 2, margin + 62);
+
+  const monthNames = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  ctx.fillStyle = white;
+  ctx.font = 'bold 54px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillText(`${monthNames[Number(month) - 1]} ${year}`, width / 2, margin + 142);
+
+  ctx.fillStyle = muted;
+  ctx.font = '26px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillText('สรุปรายได้และรายการคิวประจำเดือน', width / 2, margin + 196);
+
+  ctx.fillStyle = blue;
+  ctx.font = 'bold 58px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillText(`฿${total.toLocaleString('th-TH', {maximumFractionDigits: 2})}`, width / 2, margin + 270);
+
+  // Summary cards
+  const cardsY = margin + headerHeight;
+  const gap = 18;
+  const cardW = (width - margin * 2 - gap * 3) / 4;
+  const cardData = [
+    ['จำนวนคิวทั้งหมด', monthlyQueues.length, white],
+    ['เสร็จแล้ว', completed, green],
+    ['ยังไม่เสร็จ', pending, red],
+    ['ยอดรวม (บาท)', total.toLocaleString('th-TH', {maximumFractionDigits: 2}), blue]
   ];
-  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const csv = '\uFEFF' + rows.map(row => row.map(csvEscape).join(',')).join('\r\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url; link.download = `ยอดประจำเดือน-${year}-${month}.csv`;
-  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-  showToast(`บันทึกไฟล์ยอดเดือน ${month}/${year} แล้ว`);
+  cardData.forEach((item, i) => {
+    const x = margin + i * (cardW + gap);
+    ctx.fillStyle = navy;
+    roundRect(ctx, x, cardsY, cardW, summaryHeight - 24, 20);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = muted;
+    ctx.font = '22px "Noto Sans Thai", "Tahoma", sans-serif';
+    ctx.fillText(item[0], x + cardW / 2, cardsY + 62);
+    ctx.fillStyle = item[2];
+    ctx.font = 'bold 36px "Noto Sans Thai", "Tahoma", sans-serif';
+    ctx.fillText(String(item[1]), x + cardW / 2, cardsY + 125);
+  });
+
+  // Queue table heading
+  const tableY = cardsY + summaryHeight;
+  ctx.fillStyle = panel;
+  roundRect(ctx, margin, tableY, width - margin * 2, tableHeaderHeight, 14);
+  ctx.fill();
+
+  const columns = [
+    { label: 'เลขคิว', x: margin + 24, align: 'left' },
+    { label: 'วันที่ / เวลา', x: margin + 210, align: 'left' },
+    { label: 'รายละเอียดงาน', x: margin + 430, align: 'left' },
+    { label: 'ยอดเงิน', x: width - margin - 220, align: 'right' },
+    { label: 'สถานะ', x: width - margin - 24, align: 'right' }
+  ];
+  ctx.font = 'bold 22px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillStyle = white;
+  columns.forEach(c => {
+    ctx.textAlign = c.align;
+    ctx.fillText(c.label, c.x, tableY + 47);
+  });
+
+  let y = tableY + tableHeaderHeight;
+  if (!monthlyQueues.length) {
+    ctx.fillStyle = navy;
+    roundRect(ctx, margin, y, width - margin * 2, rowHeight, 12);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = muted;
+    ctx.font = '24px "Noto Sans Thai", "Tahoma", sans-serif';
+    ctx.fillText('ไม่มีรายการคิวในเดือนนี้', width / 2, y + 47);
+    y += rowHeight;
+  } else {
+    monthlyQueues.forEach((q, index) => {
+      ctx.fillStyle = index % 2 === 0 ? navy : '#192638';
+      roundRect(ctx, margin, y + 4, width - margin * 2, rowHeight - 8, 12);
+      ctx.fill();
+
+      const status = q.status === 'completed' ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ';
+      const statusColor = q.status === 'completed' ? green : red;
+      const dateTime = `${q.date || '-'}  ${q.time || ''}`;
+      const job = String(q.jobTitle || '-').replace(/\s+/g, ' ').slice(0, 28);
+      ctx.font = '21px "Noto Sans Thai", "Tahoma", sans-serif';
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = blue;
+      ctx.fillText(String(q.queueNo || '-').slice(0, 15), margin + 24, y + 45);
+      ctx.fillStyle = muted;
+      ctx.fillText(dateTime.slice(0, 23), margin + 210, y + 45);
+      ctx.fillStyle = white;
+      ctx.fillText(job, margin + 430, y + 45);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = white;
+      ctx.fillText(`฿${(parseFloat(q.amount) || 0).toLocaleString('th-TH', {maximumFractionDigits: 2})}`, width - margin - 220, y + 45);
+      ctx.fillStyle = statusColor;
+      ctx.fillText(status, width - margin - 24, y + 45);
+      y += rowHeight;
+    });
+  }
+
+  // Footer
+  ctx.textAlign = 'center';
+  ctx.fillStyle = muted;
+  ctx.font = '19px "Noto Sans Thai", "Tahoma", sans-serif';
+  ctx.fillText(`สรุปเฉพาะเดือน ${month}/${year} • จำนวน ${monthlyQueues.length} คิว`, width / 2, y + 54);
+
+  function roundRect(context, x, y, w, h, radius) {
+    const r = Math.min(radius, w / 2, h / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + w, y, x + w, y + h, r);
+    context.arcTo(x + w, y + h, x, y + h, r);
+    context.arcTo(x, y + h, x, y, r);
+    context.arcTo(x, y, x + w, y, r);
+    context.closePath();
+  }
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      showToast('สร้างรูปภาพไม่สำเร็จ กรุณาลองอีกครั้ง');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ยอดประจำเดือน-${year}-${month}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(`บันทึกรูปภาพยอดเดือน ${month}/${year} แล้ว`);
+  }, 'image/png');
 }
 
 if (monthPicker) {
