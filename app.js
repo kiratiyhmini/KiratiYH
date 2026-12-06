@@ -1,8 +1,4 @@
-const socket = io({
-  transports: ['polling', 'websocket'],
-  upgrade: true,
-  reconnection: true
-});
+const socket = io();
 let isAdmin = false;
 
 let queues = [];
@@ -25,6 +21,12 @@ const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 const monthPicker = document.getElementById('monthPicker');
 
+// ตัวแปร Coin
+const coinDisplay = document.getElementById('coinDisplay');
+const coinInput = document.getElementById('coinInput');
+const btnUpdateCoin = document.getElementById('btnUpdateCoin');
+
+// ตัวแปรหมวดสินค้า
 const productGridEl = document.getElementById('productGrid');
 const productModalBackdrop = document.getElementById('productModalBackdrop');
 const btnOpenProductModal = document.getElementById('btnOpenProductModal');
@@ -36,35 +38,21 @@ const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 let uploadedProductImageBase64 = '';
 
-// ดึงข้อมูลทันทีที่เปิดเว็บ (ไม่ต้องรอ Socket.IO)
-async function fetchInitialData() {
-  try {
-    const res = await fetch('/api/data?t=' + Date.now());
-    if (!res.ok) return;
-    const data = await res.json();
-    if (Array.isArray(data.queues)) {
-      queues = data.queues;
-      updateStats();
-      render();
-    }
-    if (data.coin !== undefined) {
-      const coinDisplay = document.getElementById('coinDisplay');
-      const coinInput = document.getElementById('coinInput');
-      if (coinDisplay) coinDisplay.textContent = data.coin || '0';
-      if (coinInput) coinInput.value = data.coin || '';
-    }
-    if (Array.isArray(data.products)) {
-      products = data.products;
-      renderProducts();
-    }
-    if (data.visitors !== undefined) {
-      const countEl = document.getElementById('visitorCount');
-      if (countEl) countEl.textContent = Number(data.visitors || 0).toLocaleString('th-TH');
-    }
-  } catch (e) {
-    console.error('Fetch initial error:', e);
-  }
+// อัปเดตยอด Coin
+if (btnUpdateCoin) {
+  btnUpdateCoin.onclick = () => {
+    if (!isAdmin) return;
+    const newCoin = coinInput.value.trim();
+    if (!newCoin) return;
+    socket.emit('admin_update_coin', newCoin);
+    showToast('อัพเดทยอด Coin เรียบร้อยแล้ว');
+  };
 }
+
+socket.on('update_coin', (coinValue) => {
+  if (coinDisplay) coinDisplay.textContent = coinValue || '0';
+  if (coinInput) coinInput.value = coinValue || '';
+});
 
 function applyRoleUI() {
   if (isAdmin) {
@@ -151,6 +139,17 @@ function updateStats() {
   document.getElementById('statTotal').textContent = total;
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
+
+  // อัปเดตหลอดเปอร์เซ็นต์ความคืบหน้าคิวงานอัตโนมัติ
+  const progressTextEl = document.getElementById('progressText');
+  const progressFillEl = document.getElementById('progressBarFill');
+  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  if (progressTextEl) {
+    progressTextEl.textContent = `เสร็จแล้ว ${completed.toLocaleString('th-TH')}/${total.toLocaleString('th-TH')} คิว (${percent}%)`;
+  }
+  if (progressFillEl) {
+    progressFillEl.style.width = `${percent}%`;
+  }
 
   document.getElementById('statIncome').textContent = isAdmin
     ? '฿' + amount.toLocaleString('th-TH')
@@ -243,7 +242,7 @@ function renderProducts() {
   `).join('');
 }
 
-function compressImage(file, maxWidth = 350) {
+function compressImage(file, maxWidth = 260) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -260,7 +259,7 @@ function compressImage(file, maxWidth = 350) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
+        resolve(canvas.toDataURL('image/jpeg', 0.62));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -488,4 +487,3 @@ tabButtons.forEach(btn => {
 });
 
 applyRoleUI();
-fetchInitialData();
