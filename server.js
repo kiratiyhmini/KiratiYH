@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*" },
-  maxHttpBufferSize: 5e6 // รองรับการส่งข้อมูลรูปภาพสูงสุด 5MB
+  maxHttpBufferSize: 5e6
 });
 
 const PORT = process.env.PORT || 3000;
@@ -27,7 +27,8 @@ app.get('/', (req, res) => {
 
 let queues = [];
 let currentCoin = '0';
-let products = []; // เก็บรายการสินค้าทั้งหมด
+let products = [];
+let visitorIds = new Set(); // เก็บรหัสผู้เข้าชมที่ไม่ซ้ำกัน
 
 function sanitizeForViewer(item) {
   return {
@@ -40,13 +41,11 @@ function sanitizeForViewer(item) {
   };
 }
 
-// โหลดข้อมูลจาก JSONBin.io (แยก คิวงาน, Coin, และ สินค้า)
+// โหลดข้อมูลทั้งหมดจาก JSONBin.io
 async function loadDataFromCloud() {
   try {
     const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
-      headers: {
-        'X-Master-Key': MASTER_KEY
-      }
+      headers: { 'X-Master-Key': MASTER_KEY }
     });
 
     if (!response.ok) {
@@ -70,8 +69,19 @@ async function loadDataFromCloud() {
       products = productRecord.items;
     }
 
-    // 3. ดึงรายการคิวงาน
-    queues = records.filter(item => item && item.id !== '__COIN_STOCK__' && item.id !== '__PRODUCTS__');
+    // 3. ดึงรายชื่อผู้เข้าชมไม่ซ้ำ
+    const visitorRecord = records.find(item => item && item.id === '__VISITORS__');
+    if (visitorRecord && Array.isArray(visitorRecord.ids)) {
+      visitorIds = new Set(visitorRecord.ids);
+    }
+
+    // 4. ดึงรายการคิวงาน
+    queues = records.filter(item =>
+      item &&
+      item.id !== '__COIN_STOCK__' &&
+      item.id !== '__PRODUCTS__' &&
+      item.id !== '__VISITORS__'
+    );
   } catch (err) {
     console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
   }
@@ -80,9 +90,13 @@ async function loadDataFromCloud() {
 // บันทึกข้อมูลทั้งหมดขึ้น JSONBin.io
 async function saveDataToCloud() {
   try {
+    // เก็บ ID ผู้เข้าชมล่าสุดสูงสุด 1,500 รายการ เพื่อประหยัดพื้นที่ JSONBin
+    const recentVisitorIds = Array.from(visitorIds).slice(-1500);
+
     const payload = [
       { id: '__COIN_STOCK__', value: currentCoin },
       { id: '__PRODUCTS__', items: products },
+      { id: '__VISITORS__', ids: recentVisitorIds },
       ...queues
     ];
 
@@ -99,7 +113,7 @@ async function saveDataToCloud() {
       const errText = await response.text();
       console.error(`[บันทึกข้อมูลล้มเหลว] Status: ${response.status} | ข้อความ: ${errText}`);
     } else {
-      console.log(`[บันทึกข้อมูลสำเร็จ] คิว: ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length}`);
+      console.log(`[บันทึกสำเร็จ] คิว: ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} | คนดู: ${visitorIds.size}`);
     }
   } catch (err) {
     console.error('[Network Error ตอนบันทึกข้อมูล]:', err.message);
@@ -111,7 +125,19 @@ io.on('connection', (socket) => {
   socket.join('viewers');
   socket.emit('init_data', queues.map(sanitizeForViewer));
   socket.emit('update_coin', currentCoin);
-  socket.emit('update_products', products); // ส่งรายการสินค้าให้ทุกคนเห็นทันทีที่เปิดเว็บ
+  socket.emit('update_products', products);
+  socket.emit('update_visitors', visitorIds.size); // ส่งจำนวนคนดูปัจจุบันทันที
+
+  // นับจำนวนคนดูแบบไม่ซ้ำ (Unique Visitor)
+  socket.on('register_visitor', async (visitorId) => {
+    if (!visitorId || typeof visitorId !== 'string') return;
+    const cleanId = visitorId.slice(0, 64);
+    if (!visitorIds.has(cleanId)) {
+      visitorIds.add(cleanId);
+      io.emit('update_visitors', visitorIds.size);
+      await saveDataToCloud();
+    }
+  });
 
   // ล็อกอินแอดมิน
   socket.on('admin_login', (password, callback) => {
@@ -122,13 +148,13 @@ io.on('connection', (socket) => {
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
       socket.emit('update_products', products);
+      socket.emit('update_visitors', visitorIds.size);
       if (typeof callback === 'function') callback({ success: true });
     } else {
       if (typeof callback === 'function') callback({ success: false });
     }
   });
 
-  // ออกจากโหมดแอดมิน
   socket.on('admin_logout', () => {
     socket.data.isAdmin = false;
     socket.leave('admins');
@@ -136,7 +162,7 @@ io.on('connection', (socket) => {
     socket.emit('init_data', queues.map(sanitizeForViewer));
   });
 
-  // --- จัดการยอด Coin (เฉพาะแอดมิน) ---
+  // จัดการยอด Coin
   socket.on('admin_update_coin', async (newCoin) => {
     if (!socket.data.isAdmin) return;
     currentCoin = String(newCoin).trim() || '0';
@@ -144,7 +170,7 @@ io.on('connection', (socket) => {
     io.emit('update_coin', currentCoin);
   });
 
-  // --- จัดการสินค้า (เฉพาะแอดมินเท่านั้นที่เพิ่ม/ลบได้) ---
+  // จัดการสินค้า
   socket.on('admin_add_product', async (newProduct) => {
     if (!socket.data.isAdmin) return;
     if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
@@ -165,54 +191,8 @@ io.on('connection', (socket) => {
     io.emit('update_products', products);
   });
 
-  // --- จัดการคิวงาน (เฉพาะแอดมิน) ---
+  // จัดการคิวงาน
   socket.on('add_queue', async (newQueue) => {
     if (!socket.data.isAdmin) return;
     queues.unshift(newQueue);
-    await saveDataToCloud();
-
-    io.to('admins').emit('queue_added', newQueue);
-    io.to('viewers').emit('queue_added', sanitizeForViewer(newQueue));
-  });
-
-  socket.on('toggle_status', async (id) => {
-    if (!socket.data.isAdmin) return;
-    const queue = queues.find(q => q.id === id);
-    if (queue) {
-      queue.status = queue.status === 'completed' ? 'pending' : 'completed';
-      await saveDataToCloud();
-      io.emit('status_updated', { id: queue.id, status: queue.status });
-    }
-  });
-
-  socket.on('update_queue', async (updatedData) => {
-    if (!socket.data.isAdmin) return;
-    const index = queues.findIndex(q => q.id === updatedData.id);
-    if (index !== -1) {
-      queues[index] = { ...queues[index], ...updatedData };
-      await saveDataToCloud();
-
-      io.to('admins').emit('queue_updated', queues[index]);
-      io.to('viewers').emit('queue_updated', sanitizeForViewer(queues[index]));
-    }
-  });
-
-  socket.on('delete_queue', async (id) => {
-    if (!socket.data.isAdmin) return;
-    queues = queues.filter(q => q.id !== id);
-    await saveDataToCloud();
-    io.emit('queue_deleted', id);
-  });
-});
-
-async function startServer() {
-  console.log('--- กำลังเชื่อมต่อ JSONBin.io ---');
-  await loadDataFromCloud();
-  console.log(`--- โหลดข้อมูลสำเร็จ: คิว ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} ---`);
-
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`เซิร์ฟเวอร์เปิดทำงานแล้วที่ Port ${PORT}`);
-  });
-}
-
-startServer();
+    
