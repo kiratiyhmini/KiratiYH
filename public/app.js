@@ -16,6 +16,60 @@ const tabButtons = document.querySelectorAll('.tab-btn');
 const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 
+const monthPicker = document.getElementById('monthPicker');
+const btnExportMonth = document.getElementById('btnExportMonth');
+
+function localMonthValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function updateMonthlySummary() {
+  if (!monthPicker) return;
+  const selectedMonth = monthPicker.value || localMonthValue();
+  const monthlyQueues = queues.filter(q => (q.date || '').slice(0, 7) === selectedMonth);
+  const completed = monthlyQueues.filter(q => q.status === 'completed').length;
+  const pending = monthlyQueues.length - completed;
+  const income = monthlyQueues.reduce((sum, q) => sum + (parseFloat(q.amount) || 0), 0);
+  document.getElementById('monthQueueCount').textContent = monthlyQueues.length.toLocaleString('th-TH');
+  document.getElementById('monthCompleted').textContent = completed.toLocaleString('th-TH');
+  document.getElementById('monthPending').textContent = pending.toLocaleString('th-TH');
+  document.getElementById('monthIncome').textContent = '฿' + income.toLocaleString('th-TH');
+}
+
+function exportMonthlyFile() {
+  const selectedMonth = monthPicker.value;
+  if (!selectedMonth) { showToast('กรุณาเลือกเดือนก่อนบันทึกไฟล์'); return; }
+  const monthlyQueues = queues
+    .filter(q => (q.date || '').slice(0, 7) === selectedMonth)
+    .sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
+  const [year, month] = selectedMonth.split('-');
+  const total = monthlyQueues.reduce((sum, q) => sum + (parseFloat(q.amount) || 0), 0);
+  const rows = [
+    ['สรุปยอดประจำเดือน', `${month}/${year}`],
+    ['จำนวนคิว', monthlyQueues.length],
+    ['ยอดเงินรวม (บาท)', total],
+    [],
+    ['เลขคิว', 'วันที่', 'เวลา', 'งานที่รับมา', 'จำนวนเงิน (บาท)', 'สถานะ', 'หมายเหตุ'],
+    ...monthlyQueues.map(q => [q.queueNo || '', q.date || '', q.time || '', q.jobTitle || '',
+      parseFloat(q.amount) || 0, q.status === 'completed' ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ', q.notes || ''])
+  ];
+  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const csv = '\uFEFF' + rows.map(row => row.map(csvEscape).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = `ยอดประจำเดือน-${year}-${month}.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  showToast(`บันทึกไฟล์ยอดเดือน ${month}/${year} แล้ว`);
+}
+
+if (monthPicker) {
+  monthPicker.value = localMonthValue();
+  monthPicker.addEventListener('change', updateMonthlySummary);
+}
+if (btnExportMonth) btnExportMonth.addEventListener('click', exportMonthlyFile);
+
+
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -32,6 +86,7 @@ function updateStats() {
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
   document.getElementById('statIncome').textContent = '฿' + amount.toLocaleString('th-TH');
+  updateMonthlySummary();
 }
 
 function render() {
