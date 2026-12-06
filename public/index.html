@@ -496,14 +496,7 @@
   </div>
 
   <div id="toast" class="toast"></div>
-
   <script src="app.js"></script>
-  <script>
-    (function() {
-      const coinDisplay = document.getElementById('coinDisplay');
-      const coinInput = document.getElementById('coinInput');
-      const btnUpdateCoin = document.getElementById('btnUpdateCoin');
+</body>
+</html>
 
-      if (typeof socket !== 'undefined') {
-        socket.on('update_coin', (coinValue) => {
-          if (coinDisplay) coinDisplay.textConten
