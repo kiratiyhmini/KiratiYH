@@ -42,10 +42,12 @@
       background:#1e293b;color:#f8fafc;cursor:pointer;font:inherit;font-size:.88rem;font-weight:600
     }
     .btn-role.is-admin{background:#065f46;border-color:#10b981;color:#ecfdf5}
-    .admin-only{display:none !important}
-    body.admin-mode .admin-only{display:revert !important}
-    body.admin-mode .stat-card.admin-only,
+        .admin-only{display:none !important}
+    body.admin-mode .admin-only{display:block !important}
+    body.admin-mode .btn-primary.admin-only{display:inline-flex !important}
     body.admin-mode .monthly-stat.admin-only{display:flex !important}
+    body.admin-mode .stat-card.admin-only{display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important}
+
     .status-badge-readonly{
       font-size:.85rem;font-weight:600;padding:4px 10px;border-radius:999px;
       background:rgba(255,255,255,.06);display:inline-block
