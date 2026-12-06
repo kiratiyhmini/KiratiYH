@@ -21,9 +21,6 @@ const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir.
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
 
 let queues = [];
 let currentCoin = '0';
@@ -40,6 +37,21 @@ function sanitizeForViewer(item) {
     status: item.status
   };
 }
+
+// เพิ่มช่องทางดึงข้อมูลผ่าน HTTP ทันที (ป้องกัน Socket.IO ค้าง)
+app.get('/api/data', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.json({
+    queues: queues.map(sanitizeForViewer),
+    coin: currentCoin,
+    products: products,
+    visitors: totalVisitors
+  });
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 async function loadDataFromCloud() {
   try {
