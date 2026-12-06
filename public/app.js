@@ -37,6 +37,7 @@ const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 let uploadedProductImageBase64 = '';
+let isCompressingImage = false;
 
 // อัปเดตยอด Coin
 if (btnUpdateCoin) {
@@ -127,7 +128,7 @@ if (monthPicker) {
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
-  setTimeout(() => toastEl.classList.remove('show'), 2000);
+  setTimeout(() => toastEl.classList.remove('show'), 2500);
 }
 
 function updateStats() {
@@ -140,7 +141,6 @@ function updateStats() {
   document.getElementById('statCompleted').textContent = completed;
   document.getElementById('statPending').textContent = pending;
 
-  // อัปเดตหลอดเปอร์เซ็นต์ความคืบหน้าคิวงานอัตโนมัติ
   const progressTextEl = document.getElementById('progressText');
   const progressFillEl = document.getElementById('progressBarFill');
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
@@ -242,7 +242,7 @@ function renderProducts() {
   `).join('');
 }
 
-function compressImage(file, maxWidth = 350) {
+function compressImage(file, maxWidth = 240) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -259,7 +259,7 @@ function compressImage(file, maxWidth = 350) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
+        resolve(canvas.toDataURL('image/jpeg', 0.60));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -273,9 +273,16 @@ if (productFileInput) {
   productFileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    uploadedProductImageBase64 = await compressImage(file);
-    productPreviewImg.src = uploadedProductImageBase64;
-    productPreviewBox.style.display = 'block';
+    isCompressingImage = true;
+    try {
+      uploadedProductImageBase64 = await compressImage(file);
+      productPreviewImg.src = uploadedProductImageBase64;
+      productPreviewBox.style.display = 'block';
+    } catch (err) {
+      alert('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาลองเลือกรูปใหม่');
+    } finally {
+      isCompressingImage = false;
+    }
   });
 }
 
@@ -289,7 +296,6 @@ function closeProductModal() {
 
 if (btnOpenProductModal) {
   btnOpenProductModal.onclick = () => {
-    if (!isAdmin) return;
     closeProductModal();
     productModalBackdrop.classList.add('open');
   };
@@ -297,24 +303,76 @@ if (btnOpenProductModal) {
 if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
 if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
 
-if (productForm) {
-  productForm.onsubmit = (e) => {
-    e.preventDefault();
-    if (!isAdmin) return;
-    const name = document.getElementById('productNameInput').value.trim();
-    const price = document.getElementById('productPriceInput').value.trim();
-    if (!uploadedProductImageBase64 || !name || !price) {
-      alert('กรุณาเลือกรูปสินค้าและกรอกข้อมูลให้ครบ');
-      return;
-    }
+function handleSaveProduct(e) {
+  if (e) e.preventDefault();
+
+  if (isCompressingImage) {
+    alert('กำลังย่อขนาดรูปภาพ กรุณารอ 1 วินาทีแล้วกดบันทึกอีกครั้ง');
+    return;
+  }
+
+  const name = document.getElementById('productNameInput').value.trim();
+  const price = document.getElementById('productPriceInput').value.trim();
+
+  if (!uploadedProductImageBase64) {
+    alert('กรุณาเลือกรูปสินค้าก่อนกดบันทึก');
+    return;
+  }
+  if (!name || !price) {
+    alert('กรุณากรอกชื่อสินค้าและราคาสินค้าให้ครบ');
+    return;
+  }
+
+  const savedPass = sessionStorage.getItem('queue_admin_pass');
+  if (!savedPass && !isAdmin) {
+    alert('เซสชันแอดมินหมดอายุ กรุณาเข้าสู่ระบบแอดมินใหม่อีกครั้ง');
+    return;
+  }
+
+  const submitBtn = productForm.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'กำลังบันทึก...';
+  }
+
+  const sendProduct = () => {
     socket.emit('admin_add_product', {
       image: uploadedProductImageBase64,
       name: name,
       price: price
     });
-    showToast('✅ เพิ่มสินค้าเรียบร้อยแล้ว');
+    showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'บันทึกสินค้า';
+    }
     closeProductModal();
   };
+
+  if (savedPass) {
+    socket.emit('admin_login', savedPass, (res) => {
+      if (res && res.success) {
+        isAdmin = true;
+        sendProduct();
+      } else {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'บันทึกสินค้า';
+        }
+        alert('รหัสผ่านแอดมินไม่ถูกต้อง กรุณาล็อกอินใหม่');
+      }
+    });
+  } else {
+    sendProduct();
+  }
+}
+
+if (productForm) {
+  productForm.onsubmit = handleSaveProduct;
+  const submitBtn = productForm.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.addEventListener('click', handleSaveProduct);
+  }
 }
 
 window.deleteProduct = function(id) {
@@ -487,3 +545,4 @@ tabButtons.forEach(btn => {
 });
 
 applyRoleUI();
+                                    
