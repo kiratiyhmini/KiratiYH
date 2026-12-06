@@ -725,7 +725,10 @@
       const speed = 1.2;
 
       function walkLoop() {
-        const maxRight = window.innerWidth - 95;
+                const contactBtn = document.getElementById('btnToggleContact');
+        const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
+        const maxRight = window.innerWidth - btnWidth - 80;
+
         posX += speed * direction;
 
         if (posX >= maxRight) {
