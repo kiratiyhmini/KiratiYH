@@ -34,6 +34,23 @@
     .monthly-stat b{font-size:1.35rem;color:#f1f5f9}
     .monthly-stat.monthly-income b{color:#60a5fa}
     .monthly-export-note{font-size:.78rem}
+
+    /* สไตล์เพิ่มเติมสำหรับปุ่มแอดมินและโหมดผู้ดูข้อมูล */
+    .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .btn-role{
+      padding:8px 14px;border-radius:8px;border:1px solid #475569;
+      background:#1e293b;color:#f8fafc;cursor:pointer;font:inherit;font-size:.88rem;font-weight:600
+    }
+    .btn-role.is-admin{background:#065f46;border-color:#10b981;color:#ecfdf5}
+    .admin-only{display:none !important}
+    body.admin-mode .admin-only{display:revert !important}
+    body.admin-mode .stat-card.admin-only,
+    body.admin-mode .monthly-stat.admin-only{display:flex !important}
+    .status-badge-readonly{
+      font-size:.85rem;font-weight:600;padding:4px 10px;border-radius:999px;
+      background:rgba(255,255,255,.06);display:inline-block
+    }
+
     @media(max-width:650px){
       .monthly-panel{margin:12px;padding:14px}
       .monthly-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -52,7 +69,10 @@
         <h1>ระบบจัดการคิวงาน</h1>
         <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
       </div>
-      <button class="btn-primary" id="btnOpenModal">+ เพิ่มคิว</button>
+      <div class="header-actions">
+        <button class="btn-role" id="btnToggleRole">🔒 เข้าสู่ระบบแอดมิน</button>
+        <button class="btn-primary admin-only" id="btnOpenModal">+ เพิ่มคิว</button>
+      </div>
     </div>
 
     <div class="stats-grid">
@@ -68,7 +88,8 @@
         <span class="label">เสร็จแล้ว</span>
         <b id="statCompleted" class="text-green">0</b>
       </div>
-      <div class="stat-card income">
+      <!-- ซ่อนยอดเงินรวมจากผู้ดูข้อมูล -->
+      <div class="stat-card income admin-only">
         <span class="label">ยอดเงินรวม</span>
         <b id="statIncome" class="text-blue">฿0</b>
       </div>
@@ -87,7 +108,7 @@
 
   <section class="monthly-panel" aria-label="สรุปยอดประจำเดือน">
     <div class="monthly-heading">
-      <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวและรายได้แยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
+      <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
       <div class="monthly-actions">
         <label for="monthPicker">เลือกเดือน</label>
         <input type="month" id="monthPicker">
@@ -97,7 +118,8 @@
       <div class="monthly-stat"><span>จำนวนคิวในเดือน</span><b id="monthQueueCount">0</b></div>
       <div class="monthly-stat"><span>เสร็จแล้ว</span><b id="monthCompleted">0</b></div>
       <div class="monthly-stat"><span>ยังไม่เสร็จ</span><b id="monthPending">0</b></div>
-      <div class="monthly-stat monthly-income"><span>ยอดเงินรวมเดือนนี้</span><b id="monthIncome">฿0</b></div>
+      <!-- ซ่อนยอดเงินรวมเดือนนี้จากผู้ดูข้อมูล -->
+      <div class="monthly-stat monthly-income admin-only"><span>ยอดเงินรวมเดือนนี้</span><b id="monthIncome">฿0</b></div>
     </div>
   </section>
 
