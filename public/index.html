@@ -82,6 +82,24 @@
         <span class="label">คิวทั้งหมด</span>
         <b id="statTotal">0</b>
       </div>
+          <!-- แถบแสดงและอัพเดทสต็อก Coin -->
+    <div class="coin-stock-bar">
+      <div class="coin-info">
+        <div class="coin-icon-box">
+          <img src="coin.png" alt="Coin">
+        </div>
+        <div class="coin-text">
+          <span class="coin-label">สต็อก Coin คงเหลือ</span>
+          <b class="coin-amount" id="coinDisplay">0</b>
+        </div>
+      </div>
+
+      <div class="coin-admin-form">
+        <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
+        <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
+      </div>
+    </div>
+
       <div class="stat-card danger">
         <span class="label">ยังไม่เสร็จ</span>
         <b id="statPending" class="text-red">0</b>
