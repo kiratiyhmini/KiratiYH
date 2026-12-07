@@ -48,7 +48,7 @@ app.get('/api/data', (req, res) => {
   });
 });
 
-// ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
+// เพิ่มสินค้าใหม่ผ่าน HTTP
 app.post('/api/products', async (req, res) => {
   const { password, image, name, price } = req.body || {};
   if (password !== ADMIN_PASSWORD) {
@@ -64,6 +64,33 @@ app.post('/api/products', async (req, res) => {
     name: String(name).trim(),
     price: String(price).trim()
   });
+
+  await saveDataToCloud();
+  io.emit('update_products', products);
+  res.json({ success: true, products });
+});
+
+// แก้ไขสินค้าเดิมผ่าน HTTP
+app.put('/api/products/:id', async (req, res) => {
+  const { password, image, name, price } = req.body || {};
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!name || !price) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+
+  const index = products.findIndex(p => p.id === req.params.id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  products[index] = {
+    ...products[index],
+    image: image ? String(image) : products[index].image,
+    name: String(name).trim(),
+    price: String(price).trim()
+  };
 
   await saveDataToCloud();
   io.emit('update_products', products);
@@ -200,6 +227,22 @@ io.on('connection', (socket) => {
     });
     await saveDataToCloud();
     io.emit('update_products', products);
+  });
+
+  socket.on('admin_update_product', async (updatedProduct) => {
+    if (!socket.data.isAdmin) return;
+    if (!updatedProduct || !updatedProduct.id || !updatedProduct.name || !updatedProduct.price) return;
+    const index = products.findIndex(p => p.id === updatedProduct.id);
+    if (index !== -1) {
+      products[index] = {
+        ...products[index],
+        image: updatedProduct.image ? String(updatedProduct.image) : products[index].image,
+        name: String(updatedProduct.name).trim(),
+        price: String(updatedProduct.price).trim()
+      };
+      await saveDataToCloud();
+      io.emit('update_products', products);
+    }
   });
 
   socket.on('admin_delete_product', async (productId) => {
