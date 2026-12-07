@@ -21,12 +21,10 @@ const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 const monthPicker = document.getElementById('monthPicker');
 
-// ตัวแปร Coin
 const coinDisplay = document.getElementById('coinDisplay');
 const coinInput = document.getElementById('coinInput');
 const btnUpdateCoin = document.getElementById('btnUpdateCoin');
 
-// ตัวแปรหมวดสินค้า
 const productGridEl = document.getElementById('productGrid');
 const productModalBackdrop = document.getElementById('productModalBackdrop');
 const btnOpenProductModal = document.getElementById('btnOpenProductModal');
@@ -37,14 +35,10 @@ const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 
-// ==========================================
-// ตั้งค่า Cloudinary (ใส่ค่าของคุณเรียบร้อยแล้ว)
-// ==========================================
 const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
 let isSavingProduct = false;
 
-// อัปเดตยอด Coin
 if (btnUpdateCoin) {
   btnUpdateCoin.onclick = () => {
     if (!isAdmin) return;
@@ -247,7 +241,6 @@ function renderProducts() {
   `).join('');
 }
 
-// ย่อขนาดรูปเล็กน้อยก่อนอัปโหลด (คมชัดกว่าเดิมแต่ยังอัปโหลดไวบนมือถือ)
 function resizeImageForUpload(file, maxWidth = 800) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -278,7 +271,6 @@ function resizeImageForUpload(file, maxWidth = 800) {
   });
 }
 
-// ฟังก์ชันอัปโหลดรูปขึ้น Cloudinary
 async function uploadToCloudinary(file) {
   const resizedBlob = await resizeImageForUpload(file, 800);
 
@@ -300,7 +292,6 @@ async function uploadToCloudinary(file) {
   }
 
   const data = await response.json();
-  // แทรก f_auto,q_auto เพื่อให้โหลดรูปแสดงผลบนเว็บเร็วและประหยัด Bandwidth
   return data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/');
 }
 
@@ -335,7 +326,6 @@ if (btnOpenProductModal) {
 if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
 if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
 
-// ฟังก์ชันบันทึกสินค้า (อัปโหลดรูปขึ้น Cloudinary แล้วส่งลิงก์เข้าหลังบ้าน)
 async function handleSaveProduct(e) {
   if (e) e.preventDefault();
   if (isSavingProduct) return;
@@ -368,14 +358,12 @@ async function handleSaveProduct(e) {
   }
 
   try {
-    // 1. อัปโหลดรูปไป Cloudinary และรับลิงก์ URL
     const cloudinaryImageUrl = await uploadToCloudinary(file);
 
     if (submitBtn) {
       submitBtn.textContent = '💾 กำลังบันทึกข้อมูล...';
     }
 
-    // 2. ส่งลิงก์รูป + ชื่อ + ราคา ไปบันทึกในระบบหลังบ้าน (JSONBin.io)
     const res = await fetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -396,7 +384,6 @@ async function handleSaveProduct(e) {
       showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
       closeProductModal();
     } else {
-      // สำรองผ่าน Socket กรณี API ตอบกลับผิดพลาด
       socket.emit('admin_add_product', {
         image: cloudinaryImageUrl,
         name: name,
