@@ -18,6 +18,8 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414';
 const BIN_ID = process.env.BIN_ID || '6ae61279ffd5d160539b90b5';
 const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
 
+const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้ทั่วไป';
+
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -48,9 +50,9 @@ app.get('/api/data', (req, res) => {
   });
 });
 
-// เพิ่มสินค้าใหม่ผ่าน HTTP
+// ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
 app.post('/api/products', async (req, res) => {
-  const { password, image, name, price } = req.body || {};
+  const { password, category, image, name, price } = req.body || {};
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -60,37 +62,11 @@ app.post('/api/products', async (req, res) => {
 
   products.unshift({
     id: 'prod-' + Date.now(),
+    category: String(category || DEFAULT_PRODUCT_CATEGORY).trim(),
     image: String(image),
     name: String(name).trim(),
     price: String(price).trim()
   });
-
-  await saveDataToCloud();
-  io.emit('update_products', products);
-  res.json({ success: true, products });
-});
-
-// แก้ไขสินค้าเดิมผ่าน HTTP
-app.put('/api/products/:id', async (req, res) => {
-  const { password, image, name, price } = req.body || {};
-  if (password !== ADMIN_PASSWORD) {
-    return res.status(403).json({ error: 'Unauthorized' });
-  }
-  if (!name || !price) {
-    return res.status(400).json({ error: 'Missing fields' });
-  }
-
-  const index = products.findIndex(p => p.id === req.params.id);
-  if (index === -1) {
-    return res.status(404).json({ error: 'Product not found' });
-  }
-
-  products[index] = {
-    ...products[index],
-    image: image ? String(image) : products[index].image,
-    name: String(name).trim(),
-    price: String(price).trim()
-  };
 
   await saveDataToCloud();
   io.emit('update_products', products);
@@ -125,7 +101,10 @@ async function loadDataFromCloud() {
 
     const productRecord = records.find(item => item && item.id === '__PRODUCTS__');
     if (productRecord && Array.isArray(productRecord.items)) {
-      products = productRecord.items;
+      products = productRecord.items.map(item => ({
+        ...item,
+        category: item.category || DEFAULT_PRODUCT_CATEGORY
+      }));
     }
 
     const visitRecord = records.find(item => item && item.id === '__VISITOR_COUNT__');
@@ -221,28 +200,13 @@ io.on('connection', (socket) => {
     if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
     products.unshift({
       id: 'prod-' + Date.now(),
+      category: String(newProduct.category || DEFAULT_PRODUCT_CATEGORY).trim(),
       image: String(newProduct.image),
       name: String(newProduct.name).trim(),
       price: String(newProduct.price).trim()
     });
     await saveDataToCloud();
     io.emit('update_products', products);
-  });
-
-  socket.on('admin_update_product', async (updatedProduct) => {
-    if (!socket.data.isAdmin) return;
-    if (!updatedProduct || !updatedProduct.id || !updatedProduct.name || !updatedProduct.price) return;
-    const index = products.findIndex(p => p.id === updatedProduct.id);
-    if (index !== -1) {
-      products[index] = {
-        ...products[index],
-        image: updatedProduct.image ? String(updatedProduct.image) : products[index].image,
-        name: String(updatedProduct.name).trim(),
-        price: String(updatedProduct.price).trim()
-      };
-      await saveDataToCloud();
-      io.emit('update_products', products);
-    }
   });
 
   socket.on('admin_delete_product', async (productId) => {
