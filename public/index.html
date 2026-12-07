@@ -212,7 +212,7 @@
       box-shadow: var(--glass-glow);
       border-radius: 16px;
     }
-    .product-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .product-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .product-header h2 {
       margin: 0; font-size: 1rem; font-weight: 600; color: #ffffff;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
@@ -223,6 +223,52 @@
       color: #ffffff; font-size: 0.85rem; font-weight: 500; cursor: pointer;
       box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
     }
+
+    /* แถบแท็บหมวดหมู่สินค้า 4 หมวด */
+    .product-cat-tabs {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .product-cat-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .cat-tab-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.52);
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .cat-tab-btn:hover {
+      border-color: rgba(125, 211, 252, 0.6);
+      color: #ffffff;
+    }
+    .cat-tab-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(37, 99, 235, 0.9));
+      border-color: #7dd3fc;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+    .cat-count {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
     .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
     .product-card {
       position: relative;
@@ -241,6 +287,25 @@
       transform: translateY(-2px);
       border-color: rgba(56, 189, 248, 0.68);
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    }
+    .product-cat-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      z-index: 2;
+      max-width: calc(100% - 54px);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      font-size: 0.65rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
     }
     .product-img-box {
       position: relative;
@@ -283,15 +348,9 @@
       font-size: 0.95rem; font-weight: 700; color: #7dd3fc;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
     }
-    .btn-edit-product {
-      position: absolute; top: 6px; left: 6px; z-index: 2; padding: 4px 8px; border-radius: 7px; border: none;
-      background: rgba(245, 158, 11, 0.95); color: #0f172a; font-size: 0.75rem; font-weight: 600; cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-    }
     .btn-del-product {
       position: absolute; top: 6px; right: 6px; z-index: 2; padding: 4px 8px; border-radius: 7px; border: none;
       background: rgba(220, 38, 38, 0.92); color: #ffffff; font-size: 0.75rem; font-weight: 600; cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
     .product-empty {
       grid-column: 1 / -1; text-align: center; color: #e2e8f0; font-size: 0.85rem; padding: 14px 0;
@@ -302,6 +361,16 @@
       border-radius: 8px; padding: 6px; text-align: center;
     }
     .preview-wrapper img { max-width: 100%; max-height: 140px; border-radius: 6px; object-fit: contain; }
+
+    #productCategoryInput {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
 
     /* Lightbox ขยายรูปสินค้าเต็มจอ */
     .lightbox-overlay {
@@ -504,7 +573,7 @@
       padding: 13px; background: var(--glass-item); border: 1px solid var(--glass-border);
       border-radius: 12px; display: flex; flex-direction: column; gap: 7px;
     }
-    .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
+        .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
     .monthly-stat b { font-size: 1.35rem; color: #ffffff; }
     .monthly-stat.monthly-income b { color: #7dd3fc; }
 
@@ -663,6 +732,16 @@
         <h2>🛒 หมวดสินค้า</h2>
         <button type="button" class="btn-add-product admin-only" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
       </div>
+
+      <!-- แถบเลือกดูตามหมวดหมู่ -->
+      <div class="product-cat-tabs" id="productCatTabs">
+        <button type="button" class="cat-tab-btn active" data-cat="all">ทั้งหมด <span class="cat-count" id="count-all">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Skin Rob">Skin Rob <span class="cat-count" id="count-Skin Rob">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Glider">Glider <span class="cat-count" id="count-Glider">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Boats">Boats <span class="cat-count" id="count-Boats">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป <span class="cat-count" id="count-Lanterns / Bobbers / Halo / ของใช้ทั่วไป">0</span></button>
+      </div>
+
       <div class="product-grid" id="productGrid">
         <div class="product-empty">ยังไม่มีรายการสินค้า</div>
       </div>
@@ -708,7 +787,7 @@
   </header>
 
   <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
-        <div class="monthly-heading">
+    <div class="monthly-heading">
       <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
       <div class="monthly-actions">
         <label for="monthPicker">เลือกเดือน</label>
@@ -782,6 +861,15 @@
       </div>
       <form id="productForm">
         <div class="form-group">
+          <label for="productCategoryInput">หมวดหมู่สินค้า *</label>
+          <select id="productCategoryInput" required>
+                        <option value="Skin Rob">Skin Rob</option>
+            <option value="Glider">Glider</option>
+            <option value="Boats">Boats</option>
+            <option value="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label for="productFile">เลือกรูปสินค้าจากเครื่อง *</label>
           <input type="file" id="productFile" accept="image/*" required>
           <div class="preview-wrapper" id="productPreviewBox">
@@ -790,11 +878,11 @@
         </div>
         <div class="form-group">
           <label for="productNameInput">ชื่อสินค้า *</label>
-          <input type="text" id="productNameInput" required placeholder="เช่น ไอดีไก่ตัน, ผลถาวร">
+          <input type="text" id="productNameInput" required placeholder="เช่น Polarstar Glider, Lady Unicorn">
         </div>
         <div class="form-group">
           <label for="productPriceInput">ราคาสินค้า *</label>
-          <input type="text" id="productPriceInput" required placeholder="เช่น 150 บาท หรือ ฿290">
+          <input type="text" id="productPriceInput" required placeholder="เช่น 80 หรือ 100 บาท">
         </div>
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
@@ -858,7 +946,7 @@
       function walkLoop() {
         const contactBtn = document.getElementById('btnToggleContact');
         const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
-                const maxRight = window.innerWidth - btnWidth - 80;
+        const maxRight = window.innerWidth - btnWidth - 80;
         posX += speed * direction;
 
         if (posX >= maxRight) {
