@@ -10,6 +10,7 @@ let searchQuery = '';
 const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้ทั่วไป';
 const PRODUCT_CATEGORIES = [
   'Skin Rob',
+  'Companions Skin',
   'Glider',
   'Boats',
   'Lanterns / Bobbers / Halo / ของใช้ทั่วไป'
@@ -607,7 +608,8 @@ queueForm.onsubmit = e => {
     date: document.getElementById('date').value,
     time: document.getElementById('time').value,
     jobTitle: document.getElementById('jobTitle').value.trim(),
-    notes: document.getElementById('notes').value.trim()  };
+        notes: document.getElementById('notes').value.trim()
+  };
 
   if (id) {
     socket.emit('update_queue', { id, ...data });
