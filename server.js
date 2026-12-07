@@ -1,0 +1,261 @@
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const path = require('path');
+const cors = require('cors');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: "*" },
+  maxHttpBufferSize: 1e7
+});
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'KB14121414';
+
+// รหัสจาก JSONBin.io
+const BIN_ID = process.env.BIN_ID || '6ae61279ffd5d160539b90b5';
+const MASTER_KEY = process.env.MASTER_KEY || '$2a$10$uv1IidlkVb0.JjJwB0dd8eu1ir..lJ3sZx/9AqcxOmmxHwi4CnURO';
+
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+let queues = [];
+let currentCoin = '0';
+let products = [];
+let totalVisitors = 0;
+
+function sanitizeForViewer(item) {
+  return {
+    id: item.id,
+    queueNo: item.queueNo,
+    date: item.date,
+    time: item.time,
+    jobTitle: item.jobTitle,
+    status: item.status
+  };
+}
+
+app.get('/api/data', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.json({
+    queues: queues.map(sanitizeForViewer),
+    coin: currentCoin,
+    products: products,
+    visitors: totalVisitors
+  });
+});
+
+// ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
+app.post('/api/products', async (req, res) => {
+  const { password, image, name, price } = req.body || {};
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!image || !name || !price) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+
+  products.unshift({
+    id: 'prod-' + Date.now(),
+    image: String(image),
+    name: String(name).trim(),
+    price: String(price).trim()
+  });
+
+  await saveDataToCloud();
+  io.emit('update_products', products);
+  res.json({ success: true, products });
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+async function loadDataFromCloud() {
+  try {
+    const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: {
+        'X-Master-Key': MASTER_KEY
+      }
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error(`[โหลดข้อมูลล้มเหลว] Status: ${response.status} | ข้อความ: ${errText}`);
+      return;
+    }
+
+    const result = await response.json();
+    const records = Array.isArray(result.record) ? result.record : [];
+
+    const coinRecord = records.find(item => item && item.id === '__COIN_STOCK__');
+    if (coinRecord && coinRecord.value !== undefined) {
+      currentCoin = String(coinRecord.value);
+    }
+
+    const productRecord = records.find(item => item && item.id === '__PRODUCTS__');
+    if (productRecord && Array.isArray(productRecord.items)) {
+      products = productRecord.items;
+    }
+
+    const visitRecord = records.find(item => item && item.id === '__VISITOR_COUNT__');
+    if (visitRecord && visitRecord.value !== undefined) {
+      totalVisitors = Number(visitRecord.value) || 0;
+    }
+
+    queues = records.filter(
+      item =>
+        item &&
+        item.id !== '__COIN_STOCK__' &&
+        item.id !== '__PRODUCTS__' &&
+        item.id !== '__VISITOR_COUNT__'
+    );
+  } catch (err) {
+    console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
+  }
+}
+
+async function saveDataToCloud() {
+  try {
+    const payload = [
+      { id: '__COIN_STOCK__', value: currentCoin },
+      { id: '__PRODUCTS__', items: products },
+      { id: '__VISITOR_COUNT__', value: totalVisitors },
+      ...queues
+    ];
+
+    const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Master-Key': MASTER_KEY
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error(`[บันทึกข้อมูลล้มเหลว] Status: ${response.status} | ข้อความ: ${errText}`);
+    } else {
+      console.log(`[บันทึกข้อมูลสำเร็จ] คิว: ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} | เข้าชม: ${totalVisitors}`);
+    }
+  } catch (err) {
+    console.error('[Network Error ตอนบันทึกข้อมูล]:', err.message);
+  }
+}
+
+io.on('connection', (socket) => {
+  socket.data.isAdmin = false;
+  socket.join('viewers');
+  socket.emit('init_data', queues.map(sanitizeForViewer));
+  socket.emit('update_coin', currentCoin);
+  socket.emit('update_products', products);
+  socket.emit('visitor_count', totalVisitors);
+
+  socket.on('register_visit', async () => {
+    totalVisitors += 1;
+    await saveDataToCloud();
+    io.emit('visitor_count', totalVisitors);
+  });
+
+  socket.on('admin_login', (password, callback) => {
+    if (password === ADMIN_PASSWORD) {
+      socket.data.isAdmin = true;
+      socket.leave('viewers');
+      socket.join('admins');
+      socket.emit('init_data', queues);
+      socket.emit('update_coin', currentCoin);
+      socket.emit('update_products', products);
+      if (typeof callback === 'function') callback({ success: true });
+    } else {
+      if (typeof callback === 'function') callback({ success: false });
+    }
+  });
+
+  socket.on('admin_logout', () => {
+    socket.data.isAdmin = false;
+    socket.leave('admins');
+    socket.join('viewers');
+    socket.emit('init_data', queues.map(sanitizeForViewer));
+  });
+
+  socket.on('admin_update_coin', async (newCoin) => {
+    if (!socket.data.isAdmin) return;
+    currentCoin = String(newCoin).trim() || '0';
+    await saveDataToCloud();
+    io.emit('update_coin', currentCoin);
+  });
+
+  socket.on('admin_add_product', async (newProduct) => {
+    if (!socket.data.isAdmin) return;
+    if (!newProduct || !newProduct.name || !newProduct.price || !newProduct.image) return;
+    products.unshift({
+      id: 'prod-' + Date.now(),
+      image: String(newProduct.image),
+      name: String(newProduct.name).trim(),
+      price: String(newProduct.price).trim()
+    });
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  socket.on('admin_delete_product', async (productId) => {
+    if (!socket.data.isAdmin) return;
+    products = products.filter(p => p.id !== productId);
+    await saveDataToCloud();
+    io.emit('update_products', products);
+  });
+
+  socket.on('add_queue', async (newQueue) => {
+    if (!socket.data.isAdmin) return;
+    queues.unshift(newQueue);
+    await saveDataToCloud();
+
+    io.to('admins').emit('queue_added', newQueue);
+    io.to('viewers').emit('queue_added', sanitizeForViewer(newQueue));
+  });
+
+  socket.on('toggle_status', async (id) => {
+    if (!socket.data.isAdmin) return;
+    const queue = queues.find(q => q.id === id);
+    if (queue) {
+      queue.status = queue.status === 'completed' ? 'pending' : 'completed';
+      await saveDataToCloud();
+      io.emit('status_updated', { id: queue.id, status: queue.status });
+    }
+  });
+
+  socket.on('update_queue', async (updatedData) => {
+    if (!socket.data.isAdmin) return;
+    const index = queues.findIndex(q => q.id === updatedData.id);
+    if (index !== -1) {
+      queues[index] = { ...queues[index], ...updatedData };
+      await saveDataToCloud();
+
+      io.to('admins').emit('queue_updated', queues[index]);
+      io.to('viewers').emit('queue_updated', sanitizeForViewer(queues[index]));
+    }
+  });
+
+  socket.on('delete_queue', async (id) => {
+    if (!socket.data.isAdmin) return;
+    queues = queues.filter(q => q.id !== id);
+    await saveDataToCloud();
+    io.emit('queue_deleted', id);
+  });
+});
+
+async function startServer() {
+  console.log('--- กำลังเชื่อมต่อ JSONBin.io ---');
+  await loadDataFromCloud();
+  console.log(`--- โหลดข้อมูลสำเร็จ: คิว ${queues.length} | Coin: ${currentCoin} | สินค้า: ${products.length} | เข้าชม: ${totalVisitors} ---`);
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`เซิร์ฟเวอร์เปิดทำงานแล้วที่ Port ${PORT}`);
+  });
+}
+
+startServer();
