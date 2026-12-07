@@ -4,7 +4,16 @@ let isAdmin = false;
 let queues = [];
 let products = [];
 let currentFilter = 'all';
+let currentProductCategory = 'all';
 let searchQuery = '';
+
+const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้ทั่วไป';
+const PRODUCT_CATEGORIES = [
+  'Skin Rob',
+  'Glider',
+  'Boats',
+  'Lanterns / Bobbers / Halo / ของใช้ทั่วไป'
+];
 
 const queueListEl = document.getElementById('queueList');
 const emptyStateEl = document.getElementById('emptyState');
@@ -17,6 +26,7 @@ const btnToggleRole = document.getElementById('btnToggleRole');
 const editIdInput = document.getElementById('editId');
 const searchInput = document.getElementById('searchInput');
 const tabButtons = document.querySelectorAll('.tab-btn');
+const catTabButtons = document.querySelectorAll('.cat-tab-btn');
 const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
 const monthPicker = document.getElementById('monthPicker');
@@ -34,9 +44,6 @@ const productForm = document.getElementById('productForm');
 const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
-const editProductIdInput = document.getElementById('editProductId');
-const productModalTitle = document.getElementById('productModalTitle');
-const productFileLabel = document.getElementById('productFileLabel');
 
 const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
@@ -223,29 +230,63 @@ function render() {
   }).join('');
 }
 
+function getNormalizedCategory(cat) {
+  return PRODUCT_CATEGORIES.includes(cat) ? cat : DEFAULT_PRODUCT_CATEGORY;
+}
+
+function updateProductCategoryCounts() {
+  const allCountEl = document.getElementById('count-all');
+  if (allCountEl) allCountEl.textContent = products.length;
+
+  PRODUCT_CATEGORIES.forEach(cat => {
+    const countEl = document.getElementById(`count-${cat}`);
+    if (countEl) {
+      const count = products.filter(p => getNormalizedCategory(p.category) === cat).length;
+      countEl.textContent = count;
+    }
+  });
+}
+
 function renderProducts() {
   if (!productGridEl) return;
-  if (!products || products.length === 0) {
-    productGridEl.innerHTML = '<div class="product-empty">ยังไม่มีรายการสินค้า</div>';
+  updateProductCategoryCounts();
+
+  const filteredProducts = currentProductCategory === 'all'
+    ? products
+    : products.filter(p => getNormalizedCategory(p.category) === currentProductCategory);
+
+  if (!filteredProducts || filteredProducts.length === 0) {
+    productGridEl.innerHTML = `<div class="product-empty">ยังไม่มีรายการสินค้าในหมวดนี้</div>`;
     return;
   }
 
-  productGridEl.innerHTML = products.map(p => `
-    <div class="product-card">
-      ${isAdmin ? `
-        <button type="button" class="btn-edit-product" onclick="openEditProduct('${escapeHtml(p.id)}')">✏️ แก้ไข</button>
-        <button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>
-      ` : ''}
-      <div class="product-img-box">
-        <img src="${p.image}" alt="${escapeHtml(p.name)}">
+  productGridEl.innerHTML = filteredProducts.map(p => {
+    const catName = getNormalizedCategory(p.category);
+    const shortCat = catName.startsWith('Lanterns') ? 'ของใช้ทั่วไป' : catName;
+    return `
+      <div class="product-card">
+        <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
+        ${isAdmin ? `<button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>` : ''}
+        <div class="product-img-box">
+          <img src="${p.image}" alt="${escapeHtml(p.name)}">
+        </div>
+        <div class="product-info">
+          <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+          <div class="product-price">${escapeHtml(p.price)}</div>
+        </div>
       </div>
-      <div class="product-info">
-        <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
-        <div class="product-price">${escapeHtml(p.price)}</div>
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
+
+catTabButtons.forEach(btn => {
+  btn.onclick = () => {
+    catTabButtons.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentProductCategory = btn.dataset.cat;
+    renderProducts();
+  };
+});
 
 function resizeImageForUpload(file, maxWidth = 800) {
   return new Promise((resolve, reject) => {
@@ -312,9 +353,13 @@ if (productFileInput) {
 
 function resetProductForm() {
   if (productForm) productForm.reset();
-  if (editProductIdInput) editProductIdInput.value = '';
   if (productPreviewBox) productPreviewBox.style.display = 'none';
   if (productPreviewImg) productPreviewImg.src = '';
+
+  const categorySelect = document.getElementById('productCategoryInput');
+  if (categorySelect && currentProductCategory !== 'all') {
+    categorySelect.value = currentProductCategory;
+  }
 }
 
 function closeProductModal() {
@@ -327,39 +372,9 @@ if (btnOpenProductModal) {
   btnOpenProductModal.onclick = () => {
     if (!isAdmin) return;
     resetProductForm();
-    if (productModalTitle) productModalTitle.textContent = 'เพิ่มสินค้าใหม่';
-    if (productFileLabel) productFileLabel.textContent = 'เลือกรูปสินค้าจากเครื่อง *';
-    const submitBtn = document.getElementById('btnSaveProduct');
-    if (submitBtn) submitBtn.textContent = 'บันทึกสินค้า';
     productModalBackdrop.classList.add('open');
   };
 }
-
-window.openEditProduct = function(id) {
-  if (!isAdmin) return;
-  const p = products.find(item => item.id === id);
-  if (!p) return;
-
-  resetProductForm();
-  if (editProductIdInput) editProductIdInput.value = p.id;
-  if (productModalTitle) productModalTitle.textContent = 'แก้ไขข้อมูลสินค้า';
-  if (productFileLabel) productFileLabel.textContent = 'เปลี่ยนรูปสินค้าใหม่ (ปล่อยว่างถ้าใช้รูปเดิม)';
-
-  const nameInput = document.getElementById('productNameInput');
-  const priceInput = document.getElementById('productPriceInput');
-  if (nameInput) nameInput.value = p.name || '';
-  if (priceInput) priceInput.value = p.price || '';
-
-  if (p.image && productPreviewImg && productPreviewBox) {
-    productPreviewImg.src = p.image;
-    productPreviewBox.style.display = 'block';
-  }
-
-  const submitBtn = document.getElementById('btnSaveProduct');
-  if (submitBtn) submitBtn.textContent = 'บันทึกการแก้ไข';
-  if (productModalBackdrop) productModalBackdrop.classList.add('open');
-};
-
 if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
 if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
 
@@ -368,18 +383,19 @@ async function handleSaveProduct(e) {
   if (isSavingProduct) return;
 
   if (!isAdmin) {
-    alert('กรุณาเข้าสู่ระบบแอดมินก่อนจัดการสินค้า');
+    alert('กรุณาเข้าสู่ระบบแอดมินก่อนเพิ่มสินค้า');
     return;
   }
 
-  const editId = editProductIdInput ? editProductIdInput.value.trim() : '';
   const file = productFileInput && productFileInput.files ? productFileInput.files[0] : null;
+  const categoryInput = document.getElementById('productCategoryInput');
   const nameInput = document.getElementById('productNameInput');
   const priceInput = document.getElementById('productPriceInput');
+  const category = categoryInput ? categoryInput.value : DEFAULT_PRODUCT_CATEGORY;
   const name = nameInput ? nameInput.value.trim() : '';
   const price = priceInput ? priceInput.value.trim() : '';
 
-  if (!editId && !file) {
+  if (!file) {
     alert('กรุณาเลือกรูปสินค้าจากเครื่องก่อนกดบันทึก');
     return;
   }
@@ -389,84 +405,48 @@ async function handleSaveProduct(e) {
   }
 
   isSavingProduct = true;
-  const submitBtn = document.getElementById('btnSaveProduct');
+  const submitBtn = productForm ? productForm.querySelector('button[type="submit"]') : null;
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.textContent = file ? '⏳ กำลังอัปโหลดรูป...' : '💾 กำลังบันทึกข้อมูล...';
+    submitBtn.textContent = '⏳ กำลังอัปโหลดรูป...';
   }
 
   try {
-    let imageUrl = '';
-    if (file) {
-      imageUrl = await uploadToCloudinary(file);
-    } else if (editId) {
-      const existing = products.find(p => p.id === editId);
-      imageUrl = existing ? existing.image : '';
-    }
+    const cloudinaryImageUrl = await uploadToCloudinary(file);
 
     if (submitBtn) {
       submitBtn.textContent = '💾 กำลังบันทึกข้อมูล...';
     }
 
-    if (editId) {
-      const res = await fetch(`/api/products/${encodeURIComponent(editId)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: sessionStorage.getItem('queue_admin_pass') || '',
-          image: imageUrl,
-          name: name,
-          price: price
-        })
-      });
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        password: sessionStorage.getItem('queue_admin_pass') || '',
+        category: category,
+        image: cloudinaryImageUrl,
+        name: name,
+        price: price
+      })
+    });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.products)) {
-          products = data.products;
-          renderProducts();
-        }
-        showToast('✏️ แก้ไขข้อมูลสินค้าเรียบร้อยแล้ว');
-        closeProductModal();
-      } else {
-        socket.emit('admin_update_product', {
-          id: editId,
-          image: imageUrl,
-          name: name,
-          price: price
-        });
-        showToast('✏️ ส่งข้อมูลแก้ไขสินค้าแล้ว');
-        closeProductModal();
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.products)) {
+        products = data.products;
+        renderProducts();
       }
+      showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
+      closeProductModal();
     } else {
-      const res = await fetch('/api/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: sessionStorage.getItem('queue_admin_pass') || '',
-          image: imageUrl,
-          name: name,
-          price: price
-        })
+      socket.emit('admin_add_product', {
+        category: category,
+        image: cloudinaryImageUrl,
+        name: name,
+        price: price
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.products)) {
-          products = data.products;
-          renderProducts();
-        }
-        showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
-        closeProductModal();
-      } else {
-        socket.emit('admin_add_product', {
-          image: imageUrl,
-          name: name,
-          price: price
-        });
-        showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
-        closeProductModal();
-      }
+      showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
+      closeProductModal();
     }
   } catch (err) {
     alert('❌ เกิดข้อผิดพลาด: ' + err.message);
@@ -474,14 +454,14 @@ async function handleSaveProduct(e) {
     isSavingProduct = false;
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.textContent = editId ? 'บันทึกการแก้ไข' : 'บันทึกสินค้า';
+      submitBtn.textContent = 'บันทึกสินค้า';
     }
   }
 }
 
 if (productForm) {
   productForm.onsubmit = handleSaveProduct;
-  const productSubmitBtn = document.getElementById('btnSaveProduct');
+  const productSubmitBtn = productForm.querySelector('button[type="submit"]');
   if (productSubmitBtn) {
     productSubmitBtn.onclick = handleSaveProduct;
   }
@@ -627,8 +607,7 @@ queueForm.onsubmit = e => {
     date: document.getElementById('date').value,
     time: document.getElementById('time').value,
     jobTitle: document.getElementById('jobTitle').value.trim(),
-    notes: document.getElementById('notes').value.trim()
-  };
+    notes: document.getElementById('notes').value.trim()  };
 
   if (id) {
     socket.emit('update_queue', { id, ...data });
