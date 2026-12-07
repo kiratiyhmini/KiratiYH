@@ -224,7 +224,7 @@
       box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
     }
 
-    /* แถบแท็บหมวดหมู่สินค้า 4 หมวด */
+    /* แถบแท็บหมวดหมู่สินค้า */
     .product-cat-tabs {
       display: flex;
       gap: 7px;
@@ -737,6 +737,7 @@
       <div class="product-cat-tabs" id="productCatTabs">
         <button type="button" class="cat-tab-btn active" data-cat="all">ทั้งหมด <span class="cat-count" id="count-all">0</span></button>
         <button type="button" class="cat-tab-btn" data-cat="Skin Rob">Skin Rob <span class="cat-count" id="count-Skin Rob">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Companions Skin">Companions Skin <span class="cat-count" id="count-Companions Skin">0</span></button>
         <button type="button" class="cat-tab-btn" data-cat="Glider">Glider <span class="cat-count" id="count-Glider">0</span></button>
         <button type="button" class="cat-tab-btn" data-cat="Boats">Boats <span class="cat-count" id="count-Boats">0</span></button>
         <button type="button" class="cat-tab-btn" data-cat="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป <span class="cat-count" id="count-Lanterns / Bobbers / Halo / ของใช้ทั่วไป">0</span></button>
@@ -863,7 +864,8 @@
         <div class="form-group">
           <label for="productCategoryInput">หมวดหมู่สินค้า *</label>
           <select id="productCategoryInput" required>
-                        <option value="Skin Rob">Skin Rob</option>
+            <option value="Skin Rob">Skin Rob</option>
+            <option value="Companions Skin">Companions Skin</option>
             <option value="Glider">Glider</option>
             <option value="Boats">Boats</option>
             <option value="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป</option>
@@ -942,8 +944,8 @@
       let posX = 20;
       let direction = 1;
       const speed = 1.2;
-
-      function walkLoop() {
+      
+            function walkLoop() {
         const contactBtn = document.getElementById('btnToggleContact');
         const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
         const maxRight = window.innerWidth - btnWidth - 80;
