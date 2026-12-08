@@ -10,41 +10,39 @@
   <link rel="stylesheet" href="style.css">
   <script src="/socket.io/socket.io.js"></script>
   <style>
-    /* ธีมคลื่นน้ำทะเลสดใส Fisch Aqua Theme (แทรกในไฟล์เดียวใช้งานได้ทันที) */
+    /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
     body {
-      background: linear-gradient(180deg, #062846 0%, #0a4673 35%, #0e6396 75%, #093d64 100%) !important;
-      color: #f0f9ff;
       position: relative;
       overflow-x: hidden;
     }
 
-    /* แสงแดดส่องผิวน้ำด้านบน (Sunbeams / Caustics) */
+    /* แสงแดดอ่อนๆ ส่องผิวน้ำด้านบนแบบโปร่งใส ไม่บังรูปพื้นหลัง */
     body::before {
       content: "";
       position: fixed;
-      top: -15%;
+      top: -10%;
       left: -10%;
       width: 120%;
-      height: 55vh;
-      background: radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.35) 0%, rgba(34, 211, 238, 0.14) 45%, transparent 75%);
+      height: 50vh;
+      background: radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.24) 0%, rgba(34, 211, 238, 0.1) 45%, transparent 75%);
       pointer-events: none;
       z-index: 0;
       animation: waterSunlight 7s ease-in-out infinite alternate;
     }
 
     @keyframes waterSunlight {
-      0% { transform: scale(1) translateY(0px); opacity: 0.85; }
-      100% { transform: scale(1.06) translateY(8px); opacity: 1; }
+      0% { transform: scale(1) translateY(0px); opacity: 0.8; }
+      100% { transform: scale(1.05) translateY(6px); opacity: 1; }
     }
 
-    /* คลื่นน้ำด้านบน (Top Header Waves) */
+    /* คลื่นน้ำด้านบนใต้แถบวิ่ง */
     .aqua-top-waves {
       position: relative;
       width: 100%;
-      height: 44px;
+      height: 40px;
       overflow: hidden;
       line-height: 0;
-      margin-top: -4px;
+      margin-top: -2px;
       pointer-events: none;
       z-index: 1;
     }
@@ -52,7 +50,7 @@
       position: relative;
       display: block;
       width: calc(160% + 1.3px);
-      height: 44px;
+      height: 40px;
       animation: waveSlideLeft 10s linear infinite;
     }
     .aqua-top-waves .wave-back {
@@ -63,24 +61,24 @@
       animation: waveSlideRight 14s linear infinite;
     }
 
-    /* คลื่นน้ำด้านล่างหน้าจอ (Bottom Ocean Waves) */
+    /* คลื่นน้ำด้านล่างสุดของหน้าจอ (โปร่งแสงเห็นพื้นหลังทะลุผ่านได้) */
     .aqua-bottom-waves {
       position: fixed;
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 68px;
+      height: 64px;
       overflow: hidden;
       line-height: 0;
       pointer-events: none;
-      z-index: 0;
+      z-index: 1;
     }
     .aqua-bottom-waves svg {
       position: absolute;
       bottom: 0;
       left: 0;
       width: 200%;
-      height: 68px;
+      height: 64px;
     }
     .aqua-bottom-waves .wave-layer-1 {
       animation: bottomWaveMove 12s linear infinite;
@@ -88,7 +86,7 @@
     }
     .aqua-bottom-waves .wave-layer-2 {
       animation: bottomWaveMoveReverse 9s linear infinite;
-      opacity: 0.45;
+      opacity: 0.42;
     }
     .aqua-bottom-waves .wave-layer-3 {
       animation: bottomWaveMove 7s linear infinite;
@@ -114,16 +112,16 @@
       100% { transform: translateX(0); }
     }
 
-    /* ปรับแถบวิ่งด้านบนให้สดใสโทนฟ้า-เทอร์ควอยซ์ */
+    /* แถบวิ่งด้านบนโทนฟ้า-เทอร์ควอยซ์สดใส */
     .promo-marquee-bar {
       background: linear-gradient(90deg, #0284c7, #06b6d4, #0ea5e9, #0284c7) !important;
-      border-bottom: 1px solid rgba(186, 230, 253, 0.45) !important;
+      border-bottom: 1px solid rgba(186, 230, 253, 0.5) !important;
       box-shadow: 0 4px 16px rgba(6, 182, 212, 0.35);
       position: relative;
       z-index: 2;
     }
 
-    /* ปรับการ์ดและกล่องต่างๆ ให้โปร่งใสแบบกระจกน้ำทะเลสว่างสดใส */
+    /* ปรับกล่องและการ์ดให้โปร่งใสแบบกระจกน้ำทะเลสว่างสดใส มองเห็นรูปพื้นหลังด้านหลังได้ */
     .app-header,
     .sheen-card,
     .product-section,
@@ -131,17 +129,17 @@
     .stat-card,
     .monthly-panel,
     .queue-card {
-      background: rgba(12, 74, 110, 0.55) !important;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(125, 211, 252, 0.35) !important;
-      box-shadow: 0 8px 24px rgba(3, 37, 65, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+      background: rgba(12, 74, 110, 0.48) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.42) !important;
+      box-shadow: 0 8px 24px rgba(3, 37, 65, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
     }
 
     .sheen-card:hover,
     .stat-card:hover {
-      border-color: rgba(56, 189, 248, 0.75) !important;
-      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+      border-color: rgba(56, 189, 248, 0.85) !important;
+      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
       transform: translateY(-2px);
       transition: all 0.25s ease;
     }
@@ -151,10 +149,10 @@
       background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 35%, #67e8f9 65%, #ffffff 100%) !important;
       -webkit-background-clip: text !important;
       -webkit-text-fill-color: transparent !important;
-      filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.45));
+      filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.5));
     }
 
-    /* ปุ่มและแท็บให้ดูสดใสขึ้น */
+    /* ปุ่มและแท็บโทนฟ้าครามสดใส */
     .cat-tab-btn.active,
     .tab-btn.active,
     .btn-primary,
@@ -167,15 +165,15 @@
 
     .cat-tab-btn,
     .tab-btn {
-      background: rgba(7, 89, 133, 0.55) !important;
-      border: 1px solid rgba(125, 211, 252, 0.3) !important;
+      background: rgba(7, 89, 133, 0.52) !important;
+      border: 1px solid rgba(125, 211, 252, 0.35) !important;
       color: #e0f2fe !important;
     }
 
     /* หลอดความคืบหน้าสีฟ้าครามสดใส */
     .progress-track {
-      background: rgba(7, 47, 73, 0.75) !important;
-      border: 1px solid rgba(125, 211, 252, 0.3);
+      background: rgba(7, 47, 73, 0.65) !important;
+      border: 1px solid rgba(125, 211, 252, 0.35);
     }
     .progress-fill {
       background: linear-gradient(90deg, #06b6d4, #38bdf8, #34d399) !important;
@@ -188,9 +186,9 @@
       bottom: -30px;
       border-radius: 50%;
       background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85), rgba(125, 211, 252, 0.25) 60%, rgba(56, 189, 248, 0.05) 100%);
-      border: 1px solid rgba(224, 242, 254, 0.5);
+      border: 1px solid rgba(224, 242, 254, 0.55);
       pointer-events: none;
-      z-index: 0;
+      z-index: 1;
       animation: floatBubbleUp linear infinite;
     }
 
@@ -214,7 +212,7 @@
       }
     }
 
-    /* ให้เนื้อหาหลักอยู่เหนือคลื่นพื้นหลัง */
+    /* ให้เนื้อหาหลักอยู่เหนือคลื่นตกแต่ง */
     .app-header,
     .monthly-panel,
     .queue-container {
