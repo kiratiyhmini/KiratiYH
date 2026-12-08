@@ -30,6 +30,7 @@ const tabButtons = document.querySelectorAll('.tab-btn');
 const catTabButtons = document.querySelectorAll('.cat-tab-btn');
 const toastEl = document.getElementById('toast');
 const liveStatus = document.getElementById('liveStatus');
+const liveStatusText = document.getElementById('liveStatusText');
 const monthPicker = document.getElementById('monthPicker');
 
 const coinDisplay = document.getElementById('coinDisplay');
@@ -50,13 +51,109 @@ const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
 let isSavingProduct = false;
 
+// ==========================================
+// 1. เอฟเฟกต์ฟองน้ำ / ละอองแสงใต้น้ำลอยพลิ้ว
+// ==========================================
+(function initAmbientBubbles() {
+  const container = document.getElementById('ambientParticles');
+  if (!container) return;
+  const bubbleCount = window.innerWidth < 600 ? 14 : 24;
+
+  for (let i = 0; i < bubbleCount; i++) {
+    const b = document.createElement('span');
+    b.className = 'bubble-particle';
+    const size = Math.floor(Math.random() * 14) + 6;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = (Math.random() * 100) + '%';
+    b.style.animationDuration = (Math.random() * 10 + 9) + 's';
+    b.style.animationDelay = (Math.random() * 10) + 's';
+    container.appendChild(b);
+  }
+})();
+
+// ==========================================
+// 2. เอฟเฟกต์ประกายดาว (Sparkle Burst)
+// ==========================================
+const sparkleCanvas = document.getElementById('sparkleCanvas');
+const sparkleCtx = sparkleCanvas ? sparkleCanvas.getContext('2d') : null;
+let sparkles = [];
+let sparkleAnimId = null;
+
+function resizeSparkleCanvas() {
+  if (!sparkleCanvas) return;
+  sparkleCanvas.width = window.innerWidth;
+  sparkleCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeSparkleCanvas);
+resizeSparkleCanvas();
+
+function launchSparkles(x, y) {
+  if (!sparkleCtx) return;
+  const colors = ['#34d399', '#38bdf8', '#facc15', '#ffffff', '#a78bfa'];
+  for (let i = 0; i < 28; i++) {
+    const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.4;
+    const speed = Math.random() * 4.5 + 2;
+    sparkles.push({
+      x: x || window.innerWidth / 2,
+      y: y || window.innerHeight / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1.5,
+      size: Math.random() * 4 + 2,
+      alpha: 1,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    });
+  }
+  if (!sparkleAnimId) {
+    animateSparkles();
+  }
+}
+
+function animateSparkles() {
+  if (!sparkleCtx) return;
+  sparkleCtx.clearRect(0, 0, sparkleCanvas.width, sparkleCanvas.height);
+
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const p = sparkles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.12;
+    p.alpha -= 0.024;
+
+    if (p.alpha <= 0) {
+      sparkles.splice(i, 1);
+      continue;
+    }
+
+    sparkleCtx.save();
+    sparkleCtx.globalAlpha = p.alpha;
+    sparkleCtx.fillStyle = p.color;
+    sparkleCtx.shadowBlur = 10;
+    sparkleCtx.shadowColor = p.color;
+    sparkleCtx.beginPath();
+    sparkleCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    sparkleCtx.fill();
+    sparkleCtx.restore();
+  }
+
+  if (sparkles.length > 0) {
+    sparkleAnimId = requestAnimationFrame(animateSparkles);
+  } else {
+    sparkleAnimId = null;
+  }
+}
+
+// ==========================================
+// 3. ระบบอัปเดต Coin & สถานะแอดมิน
+// ==========================================
 if (btnUpdateCoin) {
   btnUpdateCoin.onclick = () => {
     if (!isAdmin) return;
     const newCoin = coinInput.value.trim();
     if (!newCoin) return;
     socket.emit('admin_update_coin', newCoin);
-    showToast('อัพเดทยอด Coin เรียบร้อยแล้ว');
+    launchSparkles(window.innerWidth * 0.3, 140);
+    showToast('🪙 อัพเดทยอด Coin เรียบร้อยแล้ว');
   };
 }
 
@@ -85,7 +182,10 @@ function loginToServer(password, silent = false) {
     if (res && res.success) {
       isAdmin = true;
       sessionStorage.setItem('queue_admin_pass', password);
-      if (!silent) showToast('เข้าสู่ระบบแอดมินสำเร็จ');
+      if (!silent) {
+        launchSparkles(window.innerWidth / 2, 100);
+        showToast('🔓 เข้าสู่ระบบแอดมินสำเร็จ');
+      }
       applyRoleUI();
     } else {
       isAdmin = false;
@@ -101,7 +201,7 @@ btnToggleRole.onclick = () => {
     isAdmin = false;
     sessionStorage.removeItem('queue_admin_pass');
     socket.emit('admin_logout');
-    showToast('ออกจากโหมดแอดมินแล้ว (โหมดดูข้อมูล)');
+    showToast('🔒 ออกจากโหมดแอดมินแล้ว (โหมดดูข้อมูล)');
     applyRoleUI();
   } else {
     const inputPass = prompt('กรุณากรอกรหัสผ่านแอดมิน:');
@@ -135,10 +235,12 @@ if (monthPicker) {
   monthPicker.addEventListener('change', updateMonthlySummary);
 }
 
+let toastTimer = null;
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
-  setTimeout(() => toastEl.classList.remove('show'), 2500);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
 }
 
 function updateStats() {
@@ -188,12 +290,13 @@ function render() {
 
   emptyStateEl.style.display = 'none';
 
-  queueListEl.innerHTML = filtered.map(q => {
+  queueListEl.innerHTML = filtered.map((q, index) => {
     const isDone = q.status === 'completed';
+    const animDelay = Math.min(index * 0.045, 0.45);
 
     if (isAdmin) {
       return `
-        <div class="queue-card ${isDone ? 'completed' : 'pending'}">
+        <div class="queue-card ${isDone ? 'completed' : 'pending'}" style="animation-delay: ${animDelay}s">
           <div class="card-top">
             <span class="card-badge">${escapeHtml(q.queueNo)}</span>
             <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
@@ -202,7 +305,7 @@ function render() {
           ${q.notes ? `<div class="card-notes">📝 ${escapeHtml(q.notes)}</div>` : ''}
           <div class="card-bottom">
             <div class="amount">฿${(parseFloat(q.amount) || 0).toLocaleString('th-TH')}</div>
-            <button class="btn-toggle ${isDone ? 'completed' : 'pending'}" onclick="toggleStatus('${q.id}')">
+            <button class="btn-toggle ${isDone ? 'completed' : 'pending'}" onclick="toggleStatus('${q.id}', event)">
               ${isDone ? '🟢 เสร็จแล้ว' : '🔴 ยังไม่เสร็จ'}
             </button>
             <div class="card-actions">
@@ -215,7 +318,7 @@ function render() {
     }
 
     return `
-      <div class="queue-card ${isDone ? 'completed' : 'pending'}">
+      <div class="queue-card ${isDone ? 'completed' : 'pending'}" style="animation-delay: ${animDelay}s">
         <div class="card-top">
           <span class="card-badge">${escapeHtml(q.queueNo)}</span>
           <span class="card-datetime">📅 ${escapeHtml(q.date)} ⏰ ${escapeHtml(q.time)} น.</span>
@@ -261,15 +364,16 @@ function renderProducts() {
     return;
   }
 
-  productGridEl.innerHTML = filteredProducts.map(p => {
+  productGridEl.innerHTML = filteredProducts.map((p, idx) => {
     const catName = getNormalizedCategory(p.category);
     const shortCat = catName.startsWith('Lanterns') ? 'ของใช้ทั่วไป' : catName;
+    const animDelay = Math.min(idx * 0.04, 0.4);
     return `
-      <div class="product-card">
+      <div class="product-card" style="animation-delay: ${animDelay}s">
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
         ${isAdmin ? `<button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>` : ''}
         <div class="product-img-box">
-          <img src="${p.image}" alt="${escapeHtml(p.name)}">
+          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
         </div>
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
@@ -437,6 +541,7 @@ async function handleSaveProduct(e) {
         products = data.products;
         renderProducts();
       }
+      launchSparkles(window.innerWidth / 2, window.innerHeight * 0.35);
       showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
       closeProductModal();
     } else {
@@ -483,8 +588,8 @@ function escapeHtml(str) {
 }
 
 socket.on('connect', () => {
-  liveStatus.textContent = '● เชื่อมต่อ Real-Time แล้ว';
-  liveStatus.style.color = '#10b981';
+  if (liveStatus) liveStatus.classList.remove('disconnected');
+  if (liveStatusText) liveStatusText.textContent = 'เชื่อมต่อ Real-Time แล้ว';
 
   if (!sessionStorage.getItem('visited_counted')) {
     sessionStorage.setItem('visited_counted', '1');
@@ -505,8 +610,8 @@ socket.on('visitor_count', (count) => {
 });
 
 socket.on('disconnect', () => {
-  liveStatus.textContent = '● ขาดการเชื่อมต่อ';
-  liveStatus.style.color = '#ef4444';
+  if (liveStatus) liveStatus.classList.add('disconnected');
+  if (liveStatusText) liveStatusText.textContent = 'ขาดการเชื่อมต่อ';
 });
 
 socket.on('init_data', data => {
@@ -524,6 +629,7 @@ socket.on('queue_added', item => {
   queues.unshift(item);
   updateStats();
   render();
+  launchSparkles(window.innerWidth / 2, 160);
   showToast(`⚡ มีคิวใหม่: ${item.queueNo}`);
 });
 
@@ -533,6 +639,9 @@ socket.on('status_updated', ({ id, status }) => {
     item.status = status;
     updateStats();
     render();
+    if (status === 'completed') {
+      launchSparkles(window.innerWidth / 2, window.innerHeight * 0.45);
+    }
     showToast(`🔄 คิว ${item.queueNo} เปลี่ยนสถานะแล้ว`);
   }
 });
@@ -554,9 +663,12 @@ socket.on('queue_deleted', id => {
   showToast('🗑️ ลบคิวเรียบร้อย');
 });
 
-window.toggleStatus = function(id) {
+window.toggleStatus = function(id, event) {
   if (!isAdmin) return;
   if (navigator.vibrate) navigator.vibrate(40);
+  if (event && event.clientX) {
+    launchSparkles(event.clientX, event.clientY);
+  }
   socket.emit('toggle_status', id);
 };
 
@@ -608,7 +720,7 @@ queueForm.onsubmit = e => {
     date: document.getElementById('date').value,
     time: document.getElementById('time').value,
     jobTitle: document.getElementById('jobTitle').value.trim(),
-        notes: document.getElementById('notes').value.trim()
+    notes: document.getElementById('notes').value.trim()
   };
 
   if (id) {
@@ -636,5 +748,163 @@ tabButtons.forEach(btn => {
     render();
   };
 });
+
+// ==========================================
+// 4. สัตว์เลี้ยงเดินเล่นด้านล่าง (Giftie)
+// ==========================================
+(function() {
+  const pet = document.getElementById('web-pet-container');
+  const petDir = document.getElementById('web-pet-direction');
+  if (!pet || !petDir) return;
+
+  let posX = 20;
+  let direction = 1;
+  const speed = 1.2;
+
+  function walkLoop() {
+    const contactBtn = document.getElementById('btnToggleContact');
+    const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
+    const maxRight = window.innerWidth - btnWidth - 80;
+    posX += speed * direction;
+
+    if (posX >= maxRight) {
+      posX = maxRight;
+      direction = -1;
+      petDir.style.transform = 'scaleX(-1)';
+    } else if (posX <= 10) {
+      posX = 10;
+      direction = 1;
+      petDir.style.transform = 'scaleX(1)';
+    }
+
+    pet.style.left = posX + 'px';
+    requestAnimationFrame(walkLoop);
+  }
+
+  requestAnimationFrame(walkLoop);
+})();
+
+// ==========================================
+// 5. ปุ่มติดต่อร้านลอย & คัดลอก Discord
+// ==========================================
+(function() {
+  const wrap = document.getElementById('floatingContact');
+  const toggleBtn = document.getElementById('btnToggleContact');
+  const discordBtn = document.getElementById('btnCopyDiscord');
+
+  if (toggleBtn && wrap) {
+    toggleBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      wrap.classList.toggle('open');
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!wrap.contains(e.target)) {
+        wrap.classList.remove('open');
+      }
+    });
+  }
+
+  if (discordBtn) {
+    discordBtn.addEventListener('click', function() {
+      const discordId = '10_kirati';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(discordId);
+      } else {
+        const temp = document.createElement('input');
+        temp.value = discordId;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      showToast('📋 คัดลอก Discord: ' + discordId + ' แล้ว!');
+    });
+  }
+})();
+
+// ==========================================
+// 6. ระบบ Lightbox กดดูรูปสินค้าขนาดใหญ่
+// ==========================================
+(function() {
+  const productGrid = document.getElementById('productGrid');
+  const lightbox = document.getElementById('productLightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxTitle = document.getElementById('lightboxTitle');
+  const lightboxPrice = document.getElementById('lightboxPrice');
+  const lightboxCaption = document.getElementById('lightboxCaption');
+  const closeBtn = document.getElementById('btnCloseLightbox');
+
+  if (!productGrid || !lightbox || !lightboxImg) return;
+
+  function openLightbox(imgSrc, title, price) {
+    lightboxImg.src = imgSrc;
+    lightboxTitle.textContent = title || '';
+    lightboxPrice.textContent = price || '';
+    lightboxCaption.style.display = (title || price) ? 'block' : 'none';
+    lightbox.classList.add('active');
+    lightbox.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    lightbox.classList.remove('active');
+    lightbox.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  productGrid.addEventListener('click', function(e) {
+    if (e.target.closest('.btn-del-product')) return;
+    const card = e.target.closest('.product-card');
+    if (!card) return;
+
+    const img = card.querySelector('.product-img-box img, img');
+    if (!img || !img.src) return;
+
+    const titleEl = card.querySelector('.product-title');
+    const priceEl = card.querySelector('.product-price');
+    openLightbox(
+      img.src,
+      titleEl ? titleEl.textContent.trim() : '',
+      priceEl ? priceEl.textContent.trim() : ''
+    );
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closeLightbox);
+  }
+
+  lightbox.addEventListener('click', function(e) {
+    if (e.target === lightbox) {
+      closeLightbox();
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && lightbox.classList.contains('active')) {
+      closeLightbox();
+    }
+  });
+})();
+
+// ==========================================
+// 7. ปุ่มเลื่อนขึ้นด้านบนสุด
+// ==========================================
+(function() {
+  const scrollBtn = document.getElementById('btnScrollTop');
+  if (!scrollBtn) return;
+
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 280) {
+      scrollBtn.classList.add('visible');
+    } else {
+      scrollBtn.classList.remove('visible');
+    }
+  });
+
+  scrollBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+})();
 
 applyRoleUI();
