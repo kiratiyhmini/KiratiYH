@@ -622,7 +622,7 @@ body.admin-mode .coin-admin-form {
   top: 6px;
   left: 6px;
   z-index: 2;
-  max-width: calc(100% - 54px);
+  max-width: calc(100% - 12px);
   padding: 2px 7px;
   border-radius: 6px;
   background: rgba(15, 23, 42, 0.8);
@@ -696,19 +696,45 @@ body.admin-mode .coin-admin-form {
   text-shadow: 0 0 8px rgba(56, 189, 248, 0.4), 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
+/* กลุ่มปุ่มแอดมินในการ์ดสินค้า (แก้ไข / ลบ) */
+.product-admin-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.btn-edit-product,
 .btn-del-product {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-  padding: 4px 8px;
-  border-radius: 7px;
-  border: none;
-  background: rgba(220, 38, 38, 0.92);
+  flex: 1;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #ffffff;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: transform 0.14s ease, filter 0.18s ease;
+}
+
+.btn-edit-product {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.92));
+  border-color: rgba(253, 224, 71, 0.55);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+}
+
+.btn-del-product {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.92), rgba(185, 28, 28, 0.92));
+  border-color: rgba(252, 165, 165, 0.5);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+}
+
+.btn-edit-product:active,
+.btn-del-product:active {
+  transform: scale(0.95);
 }
 
 .product-empty {

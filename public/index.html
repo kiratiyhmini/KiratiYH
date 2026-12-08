@@ -463,10 +463,11 @@
   <div class="modal-backdrop" id="productModalBackdrop">
     <div class="modal-content modal-pop">
       <div class="modal-header">
-        <h2>เพิ่มสินค้าใหม่</h2>
+        <h2 id="productModalTitle">เพิ่มสินค้าใหม่</h2>
         <button class="btn-close" id="btnCloseProductModal">&times;</button>
       </div>
       <form id="productForm">
+        <input type="hidden" id="editProductId">
         <div class="form-group">
           <label for="productCategoryInput">หมวดหมู่สินค้า *</label>
           <select id="productCategoryInput" required>
@@ -478,7 +479,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="productFile">เลือกรูปสินค้าจากเครื่อง *</label>
+          <label for="productFile" id="productFileLabel">เลือกรูปสินค้าจากเครื่อง *</label>
           <input type="file" id="productFile" accept="image/*" required>
           <div class="preview-wrapper" id="productPreviewBox">
             <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
@@ -494,7 +495,7 @@
         </div>
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
-          <button type="submit" class="btn-primary glow-btn">บันทึกสินค้า</button>
+          <button type="submit" class="btn-primary glow-btn" id="btnSaveProduct">บันทึกสินค้า</button>
         </div>
       </form>
     </div>

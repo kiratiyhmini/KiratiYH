@@ -39,13 +39,17 @@ const btnUpdateCoin = document.getElementById('btnUpdateCoin');
 
 const productGridEl = document.getElementById('productGrid');
 const productModalBackdrop = document.getElementById('productModalBackdrop');
+const productModalTitle = document.getElementById('productModalTitle');
 const btnOpenProductModal = document.getElementById('btnOpenProductModal');
 const btnCloseProductModal = document.getElementById('btnCloseProductModal');
 const btnCancelProductModal = document.getElementById('btnCancelProductModal');
 const productForm = document.getElementById('productForm');
+const editProductIdInput = document.getElementById('editProductId');
+const productFileLabel = document.getElementById('productFileLabel');
 const productFileInput = document.getElementById('productFile');
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
+const btnSaveProduct = document.getElementById('btnSaveProduct');
 
 const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
@@ -371,7 +375,6 @@ function renderProducts() {
     return `
       <div class="product-card" style="animation-delay: ${animDelay}s">
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
-        ${isAdmin ? `<button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>` : ''}
         <div class="product-img-box">
           <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
         </div>
@@ -379,6 +382,12 @@ function renderProducts() {
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
         </div>
+        ${isAdmin ? `
+          <div class="product-admin-actions">
+            <button type="button" class="btn-edit-product" onclick="openEditProduct('${escapeHtml(p.id)}')">✏️ แก้ไข</button>
+            <button type="button" class="btn-del-product" onclick="deleteProduct('${escapeHtml(p.id)}')">🗑️ ลบ</button>
+          </div>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -458,6 +467,11 @@ if (productFileInput) {
 
 function resetProductForm() {
   if (productForm) productForm.reset();
+  if (editProductIdInput) editProductIdInput.value = '';
+  if (productModalTitle) productModalTitle.textContent = 'เพิ่มสินค้าใหม่';
+  if (productFileLabel) productFileLabel.textContent = 'เลือกรูปสินค้าจากเครื่อง *';
+  if (productFileInput) productFileInput.required = true;
+  if (btnSaveProduct) btnSaveProduct.textContent = 'บันทึกสินค้า';
   if (productPreviewBox) productPreviewBox.style.display = 'none';
   if (productPreviewImg) productPreviewImg.src = '';
 
@@ -483,14 +497,48 @@ if (btnOpenProductModal) {
 if (btnCloseProductModal) btnCloseProductModal.onclick = closeProductModal;
 if (btnCancelProductModal) btnCancelProductModal.onclick = closeProductModal;
 
+// เปิดหน้าต่างแก้ไขสินค้า พร้อมดึงข้อมูลเดิมมาแสดง
+window.openEditProduct = function(id) {
+  if (!isAdmin) return;
+  const prod = products.find(item => item.id === id);
+  if (!prod) return;
+
+  resetProductForm();
+
+  if (editProductIdInput) editProductIdInput.value = prod.id;
+  if (productModalTitle) productModalTitle.textContent = `แก้ไขสินค้า: ${prod.name}`;
+  if (productFileLabel) productFileLabel.textContent = 'เปลี่ยนรูปสินค้า (เว้นว่างไว้หากใช้รูปเดิม)';
+  if (productFileInput) productFileInput.required = false;
+  if (btnSaveProduct) btnSaveProduct.textContent = 'บันทึกการแก้ไข';
+
+  const categorySelect = document.getElementById('productCategoryInput');
+  const nameInput = document.getElementById('productNameInput');
+  const priceInput = document.getElementById('productPriceInput');
+
+  if (categorySelect) categorySelect.value = getNormalizedCategory(prod.category);
+  if (nameInput) nameInput.value = prod.name || '';
+  if (priceInput) priceInput.value = prod.price || '';
+
+  if (prod.image && productPreviewImg && productPreviewBox) {
+    productPreviewImg.src = prod.image;
+    productPreviewBox.style.display = 'block';
+  }
+
+  productModalBackdrop.classList.add('open');
+};
+
 async function handleSaveProduct(e) {
   if (e) e.preventDefault();
   if (isSavingProduct) return;
 
   if (!isAdmin) {
-    alert('กรุณาเข้าสู่ระบบแอดมินก่อนเพิ่มสินค้า');
+    alert('กรุณาเข้าสู่ระบบแอดมินก่อนจัดการสินค้า');
     return;
   }
+
+  const editingId = editProductIdInput ? editProductIdInput.value.trim() : '';
+  const isEditing = Boolean(editingId);
+  const existingProduct = isEditing ? products.find(p => p.id === editingId) : null;
 
   const file = productFileInput && productFileInput.files ? productFileInput.files[0] : null;
   const categoryInput = document.getElementById('productCategoryInput');
@@ -500,7 +548,7 @@ async function handleSaveProduct(e) {
   const name = nameInput ? nameInput.value.trim() : '';
   const price = priceInput ? priceInput.value.trim() : '';
 
-  if (!file) {
+  if (!isEditing && !file) {
     alert('กรุณาเลือกรูปสินค้าจากเครื่องก่อนกดบันทึก');
     return;
   }
@@ -510,26 +558,35 @@ async function handleSaveProduct(e) {
   }
 
   isSavingProduct = true;
-  const submitBtn = productForm ? productForm.querySelector('button[type="submit"]') : null;
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = '⏳ กำลังอัปโหลดรูป...';
+  if (btnSaveProduct) {
+    btnSaveProduct.disabled = true;
+    btnSaveProduct.textContent = file ? '⏳ กำลังอัปโหลดรูป...' : '💾 กำลังบันทึกข้อมูล...';
   }
 
   try {
-    const cloudinaryImageUrl = await uploadToCloudinary(file);
-
-    if (submitBtn) {
-      submitBtn.textContent = '💾 กำลังบันทึกข้อมูล...';
+    let finalImageUrl = existingProduct ? existingProduct.image : '';
+    if (file) {
+      finalImageUrl = await uploadToCloudinary(file);
     }
 
-    const res = await fetch('/api/products', {
-      method: 'POST',
+    if (!finalImageUrl) {
+      throw new Error('ไม่พบรูปภาพสินค้า');
+    }
+
+    if (btnSaveProduct) {
+      btnSaveProduct.textContent = '💾 กำลังบันทึกข้อมูล...';
+    }
+
+    const endpoint = isEditing ? `/api/products/${encodeURIComponent(editingId)}` : '/api/products';
+    const method = isEditing ? 'PUT' : 'POST';
+
+    const res = await fetch(endpoint, {
+      method: method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         password: sessionStorage.getItem('queue_admin_pass') || '',
         category: category,
-        image: cloudinaryImageUrl,
+        image: finalImageUrl,
         name: name,
         price: price
       })
@@ -542,35 +599,42 @@ async function handleSaveProduct(e) {
         renderProducts();
       }
       launchSparkles(window.innerWidth / 2, window.innerHeight * 0.35);
-      showToast('✅ บันทึกสินค้าเรียบร้อยแล้ว');
+      showToast(isEditing ? '✏️ แก้ไขสินค้าเรียบร้อยแล้ว' : '✅ บันทึกสินค้าเรียบร้อยแล้ว');
       closeProductModal();
     } else {
-      socket.emit('admin_add_product', {
-        category: category,
-        image: cloudinaryImageUrl,
-        name: name,
-        price: price
-      });
-      showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
+      if (isEditing) {
+        socket.emit('admin_edit_product', {
+          id: editingId,
+          category: category,
+          image: finalImageUrl,
+          name: name,
+          price: price
+        });
+        showToast('✏️ ส่งข้อมูลแก้ไขสินค้าแล้ว');
+      } else {
+        socket.emit('admin_add_product', {
+          category: category,
+          image: finalImageUrl,
+          name: name,
+          price: price
+        });
+        showToast('✅ ส่งข้อมูลเพิ่มสินค้าแล้ว');
+      }
       closeProductModal();
     }
   } catch (err) {
     alert('❌ เกิดข้อผิดพลาด: ' + err.message);
   } finally {
     isSavingProduct = false;
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'บันทึกสินค้า';
+    if (btnSaveProduct) {
+      btnSaveProduct.disabled = false;
+      btnSaveProduct.textContent = isEditing ? 'บันทึกการแก้ไข' : 'บันทึกสินค้า';
     }
   }
 }
 
 if (productForm) {
   productForm.onsubmit = handleSaveProduct;
-  const productSubmitBtn = productForm.querySelector('button[type="submit"]');
-  if (productSubmitBtn) {
-    productSubmitBtn.onclick = handleSaveProduct;
-  }
 }
 
 window.deleteProduct = function(id) {
@@ -854,7 +918,7 @@ tabButtons.forEach(btn => {
   }
 
   productGrid.addEventListener('click', function(e) {
-    if (e.target.closest('.btn-del-product')) return;
+    if (e.target.closest('.btn-del-product') || e.target.closest('.btn-edit-product') || e.target.closest('.product-admin-actions')) return;
     const card = e.target.closest('.product-card');
     if (!card) return;
 
