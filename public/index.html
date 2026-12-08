@@ -12,14 +12,12 @@
 
   <style>
     :root {
-      --glass-bg: rgba(12, 22, 34, 0.58);
-      --glass-card: rgba(16, 28, 42, 0.62);
-      --glass-item: rgba(14, 24, 38, 0.68);
-      --glass-border: rgba(255, 255, 255, 0.35);
-      --xmas-red: #ef4444;
-      --xmas-dark-red: #991b1b;
-      --xmas-green: #22c55e;
-      --xmas-dark-green: #14532d;
+      --glass-bg: rgba(15, 23, 42, 0.36);
+      --glass-card: rgba(15, 23, 42, 0.38);
+      --glass-item: rgba(15, 23, 42, 0.44);
+      --glass-border: rgba(255, 255, 255, 0.28);
+      --glass-glow: 0 0 18px rgba(56, 189, 248, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+      --accent-blue: #38bdf8;
       --accent-gold: #facc15;
     }
 
@@ -29,221 +27,47 @@
     }
 
     body {
-      background:
-        radial-gradient(ellipse at top, rgba(220, 38, 38, 0.22), transparent 55%),
-        radial-gradient(ellipse at bottom, rgba(22, 163, 74, 0.18), transparent 55%),
-        linear-gradient(180deg, rgba(10, 20, 32, 0.28) 0%, rgba(10, 20, 32, 0.62) 100%),
+      background: 
+        linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, rgba(15, 23, 42, 0.50) 100%),
         url('BG.png') no-repeat center center fixed;
       background-size: cover;
       min-height: 100vh;
       color: #f8fafc;
-      overflow-x: hidden;
     }
 
-    /* เอฟเฟกต์หิมะตกโปรยปรายแบบมีมิติ (ตื้น-ลึก) */
-    #snow-canvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 9998;
-    }
-
-    /* แถบประกาศพื้นสีทึบไล่เฉดเรียบหรู อ่านง่ายชัดเจน ไม่ลายตา */
     .promo-marquee-bar {
       width: 100%;
-      background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 50%, #7f1d1d 100%);
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.78), rgba(59, 130, 246, 0.78));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       color: #ffffff;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 500;
-      padding: 7px 0;
+      padding: 6px 0;
       overflow: hidden;
       white-space: nowrap;
-      border-bottom: 2px solid #facc15;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-      position: relative;
-      z-index: 25;
+      border-bottom: 1px solid var(--glass-border);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
     }
     .marquee-track {
       display: inline-block;
       padding-left: 100%;
-      animation: marqueeScroll 20s linear infinite;
+      animation: marqueeScroll 18s linear infinite;
     }
     @keyframes marqueeScroll {
       0% { transform: translateX(0); }
       100% { transform: translateX(-100%); }
     }
 
-    /* สายไฟประดับคริสต์มาสกะพริบสลับสีด้านบน */
-    .xmas-lights {
-      display: flex;
-      justify-content: space-around;
-      align-items: flex-start;
-      width: 100%;
-      height: 18px;
-      padding: 0 6px;
-      pointer-events: none;
-      overflow: hidden;
-      margin-bottom: -6px;
-      position: relative;
-      z-index: 20;
-    }
-    .xmas-bulb {
-      width: 9px;
-      height: 13px;
-      border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
-      position: relative;
-      animation: bulbTwinkle 1.6s infinite alternate ease-in-out;
-    }
-    .xmas-bulb::before {
-      content: "";
-      position: absolute;
-      top: -3px;
-      left: 2px;
-      width: 5px;
-      height: 4px;
-      background: #1e293b;
-      border-radius: 2px;
-    }
-    .xmas-bulb:nth-child(4n+1) {
-      background: #ff4d4d;
-      box-shadow: 0 2px 10px #ff4d4d, 0 0 16px rgba(255, 77, 77, 0.8);
-      animation-delay: 0s;
-    }
-    .xmas-bulb:nth-child(4n+2) {
-      background: #4ade80;
-      box-shadow: 0 2px 10px #4ade80, 0 0 16px rgba(74, 222, 128, 0.8);
-      animation-delay: 0.4s;
-    }
-    .xmas-bulb:nth-child(4n+3) {
-      background: #facc15;
-      box-shadow: 0 2px 10px #facc15, 0 0 16px rgba(250, 204, 21, 0.8);
-      animation-delay: 0.8s;
-    }
-    .xmas-bulb:nth-child(4n+4) {
-      background: #38bdf8;
-      box-shadow: 0 2px 10px #38bdf8, 0 0 16px rgba(56, 189, 248, 0.8);
-      animation-delay: 1.2s;
-    }
-    @keyframes bulbTwinkle {
-      0% { opacity: 0.45; transform: scale(0.92); }
-      100% { opacity: 1; transform: scale(1.08); }
-    }
-
-    /* กรอบหิมะเกาะรอบกล่อง (ขอบบนหิมะหนาฟู + ขอบซ้าย/ขวา/ล่างเคลือบน้ำแข็งและเกล็ดหิมะ) */
-    .snow-cap {
-      position: relative;
-      border-top: 6px solid #ffffff !important;
-      border-left: 2.5px solid rgba(255, 255, 255, 0.88) !important;
-      border-right: 2.5px solid rgba(255, 255, 255, 0.88) !important;
-      border-bottom: 3.5px solid rgba(224, 242, 254, 0.92) !important;
-      box-shadow:
-        0 -5px 15px rgba(255, 255, 255, 0.65),
-        0 4px 12px rgba(224, 242, 254, 0.35),
-        inset 0 10px 14px -4px rgba(224, 242, 254, 0.92),
-        inset 0 -6px 10px -4px rgba(255, 255, 255, 0.65),
-        inset 4px 0 8px -4px rgba(255, 255, 255, 0.6),
-        inset -4px 0 8px -4px rgba(255, 255, 255, 0.6),
-        0 10px 26px rgba(0, 0, 0, 0.35) !important;
-    }
-    /* ก้อนหิมะปุยเกาะขอบบนกล่อง */
-    .snow-cap::before {
-      content: "";
-      position: absolute;
-      top: -10px;
-      left: 6px;
-      right: 6px;
-      height: 17px;
-      background:
-        radial-gradient(circle at 12px 5px, #ffffff 10px, #e0f2fe 11px, transparent 11.5px),
-        radial-gradient(circle at 38px 4px, #ffffff 12px, #e0f2fe 13px, transparent 13.5px),
-        radial-gradient(circle at 70px 6px, #ffffff 9px, #e0f2fe 10px, transparent 10.5px),
-        radial-gradient(circle at 105px 4px, #ffffff 11px, #e0f2fe 12px, transparent 12.5px),
-        radial-gradient(circle at 144px 5px, #ffffff 10px, #e0f2fe 11px, transparent 11.5px),
-        radial-gradient(circle at 184px 4px, #ffffff 12px, #e0f2fe 13px, transparent 13.5px),
-        radial-gradient(circle at 224px 6px, #ffffff 9px, #e0f2fe 10px, transparent 10.5px),
-        radial-gradient(circle at 262px 4px, #ffffff 11px, #e0f2fe 12px, transparent 12.5px);
-      background-size: 290px 20px;
-      background-repeat: repeat-x;
-      filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.42));
-      pointer-events: none;
-      z-index: 6;
-    }
-    /* ก้อนหิมะเกาะขอบล่างกล่อง */
-    .snow-cap::after {
-      content: "";
-      position: absolute;
-      bottom: -6px;
-      left: 14px;
-      right: 14px;
-      height: 9px;
-      background:
-        radial-gradient(circle at 18px 4px, #ffffff 5px, #e0f2fe 6px, transparent 6.5px),
-        radial-gradient(circle at 65px 4px, #ffffff 6px, #e0f2fe 7px, transparent 7.5px),
-        radial-gradient(circle at 125px 4px, #ffffff 5px, #e0f2fe 6px, transparent 6.5px),
-        radial-gradient(circle at 190px 4px, #ffffff 6px, #e0f2fe 7px, transparent 7.5px),
-        radial-gradient(circle at 245px 4px, #ffffff 5px, #e0f2fe 6px, transparent 6.5px);
-      background-size: 270px 10px;
-      background-repeat: repeat-x;
-      filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.35));
-      pointer-events: none;
-      z-index: 6;
-    }
-
-    /* ตัวการ์ตูนตกแต่งลุงซานต้า & สโนว์แมน */
-    .xmas-deco-character {
-      position: absolute;
-      pointer-events: none;
-      user-select: none;
-      z-index: 12;
-      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
-    }
-    .santa-peeking {
-      top: -28px;
-      right: 14px;
-      width: 48px;
-      height: 44px;
-      animation: santaPeek 3.2s infinite ease-in-out;
-    }
-    @keyframes santaPeek {
-      0%, 100% { transform: translateY(0) rotate(-3deg); }
-      50% { transform: translateY(-4px) rotate(3deg); }
-    }
-    .snowman-standing {
-      top: -34px;
-      right: 12px;
-      width: 44px;
-      height: 50px;
-      animation: snowmanWobble 2.8s infinite ease-in-out;
-    }
-    @keyframes snowmanWobble {
-      0%, 100% { transform: rotate(-4deg); }
-      50% { transform: rotate(4deg); }
-    }
-    .snowman-mini {
-      top: -24px;
-      left: 14px;
-      width: 34px;
-      height: 38px;
-      animation: snowmanWobble 3.4s infinite ease-in-out reverse;
-    }
-    body.admin-mode .snowman-standing {
-      right: auto;
-      left: 145px;
-    }
-
     .app-header {
       position: static !important;
       top: auto !important;
       background: var(--glass-bg) !important;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 3px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 -5px 10px -4px rgba(224, 242, 254, 0.7);
-      border-radius: 0 0 24px 24px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--glass-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+      border-radius: 0 0 22px 22px;
       padding-bottom: 18px;
     }
 
@@ -254,30 +78,15 @@
       gap: 10px;
     }
 
-    .header-title-wrap {
-      position: relative;
-      display: inline-block;
-    }
-    .santa-hat-badge {
-      display: inline-block;
-      margin-right: 4px;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
-      animation: hatBounce 2.4s infinite ease-in-out;
-    }
-    @keyframes hatBounce {
-      0%, 100% { transform: rotate(-6deg); }
-      50% { transform: rotate(6deg); }
-    }
-
     .header-top h1 {
       font-size: 1.4rem;
       font-weight: 700;
       margin: 0;
       line-height: 1.25;
-      background: linear-gradient(90deg, #ffffff, #fef08a, #bae6fd);
+      background: linear-gradient(90deg, #ffffff, #bae6fd);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
     }
 
     .status-row {
@@ -291,28 +100,28 @@
     .live-status {
       font-size: 0.8rem;
       font-weight: 500;
-      background: rgba(22, 163, 74, 0.28);
+      background: rgba(16, 185, 129, 0.22);
       backdrop-filter: blur(6px);
-      border: 1px solid rgba(74, 222, 128, 0.55);
-      box-shadow: 0 0 12px rgba(34, 197, 94, 0.3);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
       padding: 2px 10px;
       border-radius: 999px;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
     }
 
     .visitor-badge {
       font-size: 0.78rem;
       font-weight: 500;
-      color: #fef9c3;
-      background: rgba(153, 27, 27, 0.55);
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(6px);
-      border: 1px solid rgba(250, 204, 21, 0.45);
+      border: 1px solid var(--glass-border);
       padding: 2px 10px;
       border-radius: 999px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
     }
 
     .header-actions {
@@ -326,11 +135,11 @@
 
     .btn-role {
       padding: 8px 13px;
-      border-radius: 11px;
-      border: 1px solid rgba(250, 204, 21, 0.55);
-      background: linear-gradient(135deg, rgba(185, 28, 28, 0.85), rgba(127, 29, 29, 0.9));
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(15, 23, 42, 0.52);
       backdrop-filter: blur(8px);
-      color: #ffffff;
+      color: #f8fafc;
       cursor: pointer;
       font-size: .82rem;
       font-weight: 500;
@@ -338,13 +147,13 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     }
     .btn-role.is-admin {
-      background: linear-gradient(135deg, rgba(22, 163, 74, 0.88), rgba(20, 83, 45, 0.92));
-      border-color: #86efac;
-      box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.85), rgba(6, 95, 70, 0.85));
+      border-color: #34d399;
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
       color: #ecfdf5;
     }
 
@@ -354,37 +163,38 @@
     body.admin-mode .monthly-stat.admin-only { display: flex !important; }
     body.admin-mode .stat-card.admin-only { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; }
 
-    /* กล่องสต็อก Coin */
     .coin-stock-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-      margin: 28px 0 16px;
-      padding: 15px 16px;
-      background: linear-gradient(135deg, rgba(127, 29, 29, 0.52), rgba(20, 83, 45, 0.52));
+      margin: 14px 0;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.38), rgba(15, 23, 42, 0.46));
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(250, 204, 21, 0.48);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.28);
       border-radius: 16px;
     }
     .coin-info { display: flex; align-items: center; gap: 14px; }
     .coin-icon-box {
       width: 48px; height: 48px; border-radius: 12px;
-      background: radial-gradient(circle, rgba(250, 204, 21, 0.35) 0%, rgba(220, 38, 38, 0.15) 100%);
-      border: 1px solid rgba(250, 204, 21, 0.7);
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
+      background: radial-gradient(circle, rgba(250, 204, 21, 0.28) 0%, rgba(250, 204, 21, 0.08) 100%);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .coin-icon-box img { width: 34px; height: 34px; object-fit: contain; }
     .coin-text { display: flex; flex-direction: column; }
-    .coin-label { font-size: 0.78rem; color: #fef08a; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-    .coin-amount { font-size: 1.35rem; font-weight: 700; color: var(--accent-gold); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75); }
+    .coin-label { font-size: 0.78rem; color: #e2e8f0; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
+    .coin-amount { font-size: 1.35rem; font-weight: 700; color: var(--accent-gold); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
     .coin-admin-form { display: none; align-items: center; gap: 8px; }
     body.admin-mode .coin-admin-form { display: flex; }
     .coin-admin-form input {
       width: 125px; padding: 7px 10px; border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(15, 23, 42, 0.7); color: #f8fafc; font-size: 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(15, 23, 42, 0.65); color: #f8fafc; font-size: 0.9rem;
     }
     .btn-update-coin {
       padding: 7px 14px; border-radius: 9px; border: none;
@@ -392,25 +202,26 @@
       color: #0f172a; font-size: 0.88rem; font-weight: 600; cursor: pointer;
     }
 
-    /* กล่องหมวดสินค้า */
     .product-section {
-      margin: 28px 0 16px;
-      padding: 16px 16px 14px;
+      margin: 14px 0;
+      padding: 14px 16px;
       background: var(--glass-card);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(125, 211, 252, 0.36);
+      box-shadow: var(--glass-glow);
       border-radius: 16px;
     }
     .product-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .product-header h2 {
       margin: 0; font-size: 1rem; font-weight: 600; color: #ffffff;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
     }
     .btn-add-product {
-      padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(250, 204, 21, 0.55);
-      background: linear-gradient(135deg, #dc2626, #16a34a);
+      padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(147, 197, 253, 0.45);
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.85), rgba(37, 99, 235, 0.85));
       color: #ffffff; font-size: 0.85rem; font-weight: 500; cursor: pointer;
-      box-shadow: 0 0 12px rgba(220, 38, 38, 0.35);
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
     }
 
     /* แถบแท็บหมวดหมู่สินค้า */
@@ -429,9 +240,9 @@
       flex-shrink: 0;
       padding: 6px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(15, 23, 42, 0.6);
-      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.52);
+      color: #e2e8f0;
       font-size: 0.8rem;
       font-weight: 500;
       cursor: pointer;
@@ -439,15 +250,15 @@
       white-space: nowrap;
     }
     .cat-tab-btn:hover {
-      border-color: #facc15;
+      border-color: rgba(125, 211, 252, 0.6);
       color: #ffffff;
     }
     .cat-tab-btn.active {
-      background: linear-gradient(135deg, #dc2626, #991b1b);
-      border-color: #facc15;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(37, 99, 235, 0.9));
+      border-color: #7dd3fc;
       color: #ffffff;
       font-weight: 600;
-      box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
     }
     .cat-count {
       display: inline-block;
@@ -455,7 +266,7 @@
       padding: 0 6px;
       border-radius: 999px;
       font-size: 0.72rem;
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.18);
     }
 
     .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
@@ -464,10 +275,8 @@
       background: var(--glass-item);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1.5px solid rgba(255, 255, 255, 0.72);
-      border-top: 4px solid #ffffff;
-      border-bottom: 2.5px solid rgba(224, 242, 254, 0.85);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 4px 8px -2px rgba(224, 242, 254, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.25);
       border-radius: 12px;
       overflow: hidden;
       display: flex;
@@ -476,8 +285,8 @@
     }
     .product-card:hover {
       transform: translateY(-2px);
-      border-color: #facc15;
-      box-shadow: 0 0 18px rgba(239, 68, 68, 0.4), inset 0 4px 8px -2px rgba(255, 255, 255, 0.9);
+      border-color: rgba(56, 189, 248, 0.68);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
     }
     .product-cat-badge {
       position: absolute;
@@ -487,10 +296,10 @@
       max-width: calc(100% - 54px);
       padding: 2px 7px;
       border-radius: 6px;
-      background: rgba(153, 27, 27, 0.85);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(4px);
-      border: 1px solid rgba(250, 204, 21, 0.6);
-      color: #fef9c3;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
       font-size: 0.65rem;
       font-weight: 500;
       white-space: nowrap;
@@ -502,7 +311,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.4);
       overflow: hidden;
       cursor: zoom-in;
     }
@@ -522,7 +331,7 @@
       bottom: 6px;
       right: 6px;
       font-size: 0.75rem;
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.72);
       backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.25);
       padding: 3px 6px;
@@ -533,19 +342,19 @@
     .product-title {
       font-size: 0.88rem; font-weight: 600; color: #ffffff;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
     }
     .product-price {
-      font-size: 0.95rem; font-weight: 700; color: #fde047;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      font-size: 0.95rem; font-weight: 700; color: #7dd3fc;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
     }
     .btn-del-product {
       position: absolute; top: 6px; right: 6px; z-index: 2; padding: 4px 8px; border-radius: 7px; border: none;
       background: rgba(220, 38, 38, 0.92); color: #ffffff; font-size: 0.75rem; font-weight: 600; cursor: pointer;
     }
     .product-empty {
-      grid-column: 1 / -1; text-align: center; color: #f1f5f9; font-size: 0.85rem; padding: 14px 0;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+      grid-column: 1 / -1; text-align: center; color: #e2e8f0; font-size: 0.85rem; padding: 14px 0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
     }
     .preview-wrapper {
       margin-top: 8px; display: none; background: #0f172a; border: 1px solid #475569;
@@ -592,7 +401,7 @@
       height: 42px;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.35);
-      background: rgba(185, 28, 28, 0.85);
+      background: rgba(15, 23, 42, 0.75);
       color: #ffffff;
       font-size: 1.4rem;
       line-height: 1;
@@ -622,14 +431,14 @@
       height: auto;
       object-fit: contain;
       border-radius: 16px;
-      border: 2px solid #facc15;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.35);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.25);
       background: rgba(15, 23, 42, 0.6);
     }
     .lightbox-caption {
       text-align: center;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(250, 204, 21, 0.5);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       padding: 8px 18px;
       border-radius: 999px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
@@ -644,133 +453,86 @@
       margin: 2px 0 0;
       font-size: 0.9rem;
       font-weight: 700;
-      color: #fde047;
+      color: #7dd3fc;
     }
 
-    /* กล่องความคืบหน้าคิวงาน */
     .queue-progress-box {
-      margin: 26px 0 16px;
-      padding: 15px 16px;
+      margin: 14px 0;
+      padding: 12px 16px;
       background: var(--glass-card);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.25);
       border-radius: 14px;
     }
     .progress-header {
       display: flex; align-items: center; justify-content: space-between;
       font-size: 0.85rem; font-weight: 600; color: #ffffff; margin-bottom: 8px;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
     }
     .progress-track {
-      width: 100%; height: 11px; background: rgba(15, 23, 42, 0.65);
+      width: 100%; height: 10px; background: rgba(15, 23, 42, 0.55);
       border-radius: 999px; overflow: hidden; border: 1px solid var(--glass-border);
     }
     .progress-fill {
       height: 100%; width: 0%;
-      background: linear-gradient(90deg, #dc2626, #facc15, #22c55e);
-      box-shadow: 0 0 10px rgba(74, 222, 128, 0.6);
+      background: linear-gradient(90deg, #10b981, #34d399, #38bdf8);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
       border-radius: 999px; transition: width 0.4s ease;
     }
 
-    /* การ์ดสถิติมีกรอบหิมะเกาะรอบกล่อง */
     .stat-card {
       background: var(--glass-card) !important;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 2px solid rgba(255, 255, 255, 0.82) !important;
-      border-top: 4.5px solid #ffffff !important;
-      border-bottom: 3px solid rgba(224, 242, 254, 0.88) !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 6px 10px -3px rgba(224, 242, 254, 0.85), inset 0 -4px 8px -3px rgba(255, 255, 255, 0.6) !important;
+      border: 1px solid var(--glass-border) !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.24) !important;
       border-radius: 14px !important;
     }
     .stat-card .label {
-      color: #f8fafc !important;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+      color: #f1f5f9 !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
     }
     .stat-card b {
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
     }
 
     #searchInput {
-      background: rgba(15, 23, 42, 0.62) !important;
+      background: rgba(15, 23, 42, 0.48) !important;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 2px solid rgba(255, 255, 255, 0.8) !important;
-      border-top: 4px solid #ffffff !important;
-      box-shadow: inset 0 4px 7px rgba(224, 242, 254, 0.55);
+      border: 1px solid var(--glass-border) !important;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
       border-radius: 12px !important;
       color: #ffffff !important;
     }
-    #searchInput::placeholder { color: #e2e8f0 !important; }
+    #searchInput::placeholder { color: #cbd5e1 !important; }
     .tab-btn {
       border-radius: 10px !important;
       font-weight: 500 !important;
       backdrop-filter: blur(8px);
     }
 
-    /* กล่องข้อความคิวงานแต่ละรายการ (กรอบหิมะเกาะรอบกล่องทั้ง 4 ด้าน!) */
     .queue-card {
-      position: relative;
-      margin-top: 18px !important;
       background: var(--glass-card) !important;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 2.5px solid rgba(255, 255, 255, 0.88) !important;
-      border-top: 6px solid #ffffff !important;
-      border-bottom: 3.5px solid rgba(224, 242, 254, 0.92) !important;
+      border: 1px solid rgba(255, 255, 255, 0.32) !important;
       border-radius: 16px !important;
-      box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.3),
-        0 -4px 12px rgba(255, 255, 255, 0.5),
-        inset 0 9px 13px -4px rgba(224, 242, 254, 0.9),
-        inset 0 -5px 9px -4px rgba(255, 255, 255, 0.65) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(56, 189, 248, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .queue-card::before {
-      content: "";
-      position: absolute;
-      top: -9px;
-      left: 8px;
-      right: 8px;
-      height: 15px;
-      background:
-        radial-gradient(circle at 14px 4px, #ffffff 9px, #e0f2fe 10px, transparent 10.5px),
-        radial-gradient(circle at 42px 3px, #ffffff 11px, #e0f2fe 12px, transparent 12.5px),
-        radial-gradient(circle at 74px 5px, #ffffff 8px, #e0f2fe 9px, transparent 9.5px),
-        radial-gradient(circle at 108px 3px, #ffffff 10px, #e0f2fe 11px, transparent 11.5px),
-        radial-gradient(circle at 146px 4px, #ffffff 9px, #e0f2fe 10px, transparent 10.5px),
-        radial-gradient(circle at 184px 3px, #ffffff 11px, #e0f2fe 12px, transparent 12.5px);
-      background-size: 215px 17px;
-      background-repeat: repeat-x;
-      filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.38));
-      pointer-events: none;
-      z-index: 4;
-    }
-    .queue-card::after {
-      content: "";
-      position: absolute;
-      bottom: -5px;
-      left: 16px;
-      right: 16px;
-      height: 8px;
-      background:
-        radial-gradient(circle at 20px 3px, #ffffff 4.5px, #e0f2fe 5.5px, transparent 6px),
-        radial-gradient(circle at 75px 3px, #ffffff 5.5px, #e0f2fe 6.5px, transparent 7px),
-        radial-gradient(circle at 140px 3px, #ffffff 4.5px, #e0f2fe 5.5px, transparent 6px),
-        radial-gradient(circle at 195px 3px, #ffffff 5.5px, #e0f2fe 6.5px, transparent 7px);
-      background-size: 220px 9px;
-      background-repeat: repeat-x;
-      pointer-events: none;
-      z-index: 4;
     }
     .queue-card:hover {
       transform: translateY(-2px);
     }
     .queue-card.pending {
-      border-left: 6px solid #ef4444 !important;
+      border-left: 5px solid #ef4444 !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(239, 68, 68, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
     }
     .queue-card.completed {
-      border-left: 6px solid #22c55e !important;
+      border-left: 5px solid #10b981 !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(16, 185, 129, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
     }
     .card-job {
       color: #ffffff !important;
@@ -778,25 +540,24 @@
       text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
     }
     .card-datetime, .card-notes {
-      color: #f8fafc !important;
+      color: #f1f5f9 !important;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
     }
     .card-badge { border-radius: 8px !important; font-weight: 600 !important; }
     .status-badge-readonly {
       font-size: .85rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.32);
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
       display: inline-block;
     }
 
-    /* กล่องสรุปยอดประจำเดือน */
     .monthly-panel {
-      margin: 26px auto 0; padding: 18px; max-width: 1100px;
+      margin: 18px auto 0; padding: 18px; max-width: 1100px;
       background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      color: #f8fafc;
-      border-radius: 18px;
+      color: #f8fafc; border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-glow); border-radius: 18px;
     }
     .monthly-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
     .monthly-heading h2 { margin: 0 0 5px; font-size: 1.15rem; color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.65); }
@@ -809,20 +570,12 @@
     }
     .monthly-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0 12px; }
     .monthly-stat {
-      padding: 13px; background: var(--glass-item); border: 1.5px solid rgba(255, 255, 255, 0.78);
-      border-top: 4px solid #ffffff;
+      padding: 13px; background: var(--glass-item); border: 1px solid var(--glass-border);
       border-radius: 12px; display: flex; flex-direction: column; gap: 7px;
     }
-    .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
+        .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
     .monthly-stat b { font-size: 1.35rem; color: #ffffff; }
-    .monthly-stat.monthly-income b { color: #fde047; }
-
-    /* กล่อง Modal เพิ่มคิว / เพิ่มสินค้า มีหิมะเกาะรอบกล่อง */
-    .modal-content {
-      border: 2.5px solid rgba(255, 255, 255, 0.85) !important;
-      border-top: 6px solid #ffffff !important;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 9px 13px -4px rgba(224, 242, 254, 0.9) !important;
-    }
+    .monthly-stat.monthly-income b { color: #7dd3fc; }
 
     #web-pet-container {
       position: fixed;
@@ -875,11 +628,11 @@
       color: #ffffff;
       font-size: 0.85rem;
       font-weight: 500;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.32);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       cursor: pointer;
       white-space: nowrap;
       transition: transform 0.2s ease, border-color 0.2s ease;
@@ -887,9 +640,9 @@
     .contact-item:hover {
       transform: translateX(-4px);
     }
-    .contact-item.fb { border-color: rgba(59, 130, 246, 0.7); }
-    .contact-item.tt { border-color: rgba(244, 63, 94, 0.7); }
-    .contact-item.dc { border-color: rgba(99, 102, 241, 0.7); }
+    .contact-item.fb { border-color: rgba(59, 130, 246, 0.65); }
+    .contact-item.tt { border-color: rgba(244, 63, 94, 0.65); }
+    .contact-item.dc { border-color: rgba(99, 102, 241, 0.65); }
     .contact-dot {
       width: 10px;
       height: 10px;
@@ -900,22 +653,20 @@
     .tt .contact-dot { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
     .dc .contact-dot { background: #6366f1; box-shadow: 0 0 8px #6366f1; }
 
-    /* ปุ่มทักแชทธีมคริสต์มาสมีหิมะเกาะบนปุ่ม */
     .btn-contact-main {
       display: flex;
       align-items: center;
       gap: 8px;
       padding: 12px 18px;
       border-radius: 999px;
-      border: 1.5px solid #ffffff;
-      border-top: 4px solid #ffffff;
-      background: linear-gradient(135deg, #dc2626, #991b1b);
+      border: 1px solid rgba(125, 211, 252, 0.6);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(37, 99, 235, 0.92));
       backdrop-filter: blur(10px);
       color: #ffffff;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 6px 22px rgba(220, 38, 38, 0.55), inset 0 4px 7px rgba(224, 242, 254, 0.8);
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
       transition: transform 0.2s ease;
     }
     .btn-contact-main:active {
@@ -929,7 +680,7 @@
       body.admin-mode .header-actions { justify-content: flex-start; margin-top: 6px; }
     }
     @media(max-width:650px){
-      .monthly-panel { margin: 16px 12px 0; padding: 14px; }
+      .monthly-panel { margin: 12px; padding: 14px; }
       .monthly-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .monthly-actions { width: 100%; }
       .monthly-actions label { width: 100%; }
@@ -939,27 +690,16 @@
   </style>
 </head>
 <body>
-  <!-- หิมะตกโปรยปรายทั่วหน้าเว็บ -->
-  <canvas id="snow-canvas"></canvas>
-
   <div class="promo-marquee-bar">
     <div class="marquee-track">
       📢 ยินดีต้อนรับสู่ระบบเช็กคิวงาน Real-Time • เคลียร์งานไว อัปเดตสถานะตลอด 24 ชม. • สนใจสั่งซื้อสินค้าหรือสอบถามคิวงานทักแชทได้เลย! ✨
     </div>
   </div>
 
-  <!-- สายไฟประดับคริสต์มาส -->
-  <div class="xmas-lights" aria-hidden="true">
-    <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
-    <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
-    <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
-    <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
-  </div>
-
   <header class="app-header">
     <div class="header-top">
-      <div class="header-title-wrap">
-        <h1><span class="santa-hat-badge">🎅</span>ระบบจัดการคิวงาน</h1>
+      <div>
+        <h1>ระบบจัดการคิวงาน</h1>
         <div class="status-row">
           <div class="live-status" id="liveStatus">● กำลังเชื่อมต่อ Real-Time...</div>
           <span class="visitor-badge" id="visitorBadge">👁️ เข้าชม <b id="visitorCount">0</b></span>
@@ -971,26 +711,7 @@
       </div>
     </div>
 
-    <div class="coin-stock-bar snow-cap">
-      <!-- ลุงซานตาคลอสแอบโผล่บนกล่อง Coin -->
-      <svg class="xmas-deco-character santa-peeking" viewBox="0 0 64 58" aria-hidden="true">
-        <!-- หมวกซานต้า -->
-        <path d="M16 24 C18 8, 42 6, 48 20 L54 26 L14 26 Z" fill="#dc2626"/>
-        <circle cx="54" cy="26" r="5" fill="#ffffff"/>
-        <rect x="13" y="21" width="38" height="7" rx="3.5" fill="#ffffff"/>
-        <!-- ใบหน้า -->
-        <circle cx="32" cy="34" r="11" fill="#fed7aa"/>
-        <!-- ตา & จมูก -->
-        <circle cx="28" cy="32" r="1.5" fill="#1e293b"/>
-        <circle cx="36" cy="32" r="1.5" fill="#1e293b"/>
-        <circle cx="32" cy="35" r="2.2" fill="#f87171"/>
-        <!-- หนวดเคราขาวฟู -->
-        <path d="M20 36 C19 48, 45 48, 44 36 C39 39, 25 39, 20 36 Z" fill="#ffffff"/>
-        <!-- มือเกาะขอบกล่อง -->
-        <circle cx="19" cy="46" r="4.5" fill="#dc2626"/>
-        <circle cx="45" cy="46" r="4.5" fill="#dc2626"/>
-      </svg>
-
+    <div class="coin-stock-bar">
       <div class="coin-info">
         <div class="coin-icon-box">
           <img src="coin.png" alt="Coin">
@@ -1006,32 +727,7 @@
       </div>
     </div>
 
-    <div class="product-section snow-cap">
-      <!-- สโนว์แมนน่ารักยืนบนกล่องหมวดสินค้า -->
-      <svg class="xmas-deco-character snowman-standing" viewBox="0 0 60 68" aria-hidden="true">
-        <!-- ลำตัว -->
-        <circle cx="30" cy="48" r="14" fill="#ffffff" stroke="#bae6fd" stroke-width="1.5"/>
-        <!-- หัว -->
-        <circle cx="30" cy="27" r="10.5" fill="#ffffff" stroke="#bae6fd" stroke-width="1.5"/>
-        <!-- หมวกทรงสูง -->
-        <rect x="20" y="16" width="20" height="3" rx="1.5" fill="#1e293b"/>
-        <rect x="23" y="7" width="14" height="10" rx="2" fill="#1e293b"/>
-        <rect x="23" y="13" width="14" height="2.5" fill="#dc2626"/>
-        <!-- ตา & จมูกแครอท -->
-        <circle cx="26.5" cy="25" r="1.4" fill="#0f172a"/>
-        <circle cx="33.5" cy="25" r="1.4" fill="#0f172a"/>
-        <polygon points="30,27 38,29 30,30.5" fill="#f97316"/>
-        <!-- ผ้าพันคอสีแดง -->
-        <rect x="21" y="35" width="18" height="4.5" rx="2" fill="#dc2626"/>
-        <path d="M33 39 L37 48 L32 48 Z" fill="#dc2626"/>
-        <!-- กระดุม -->
-        <circle cx="30" cy="45" r="1.5" fill="#1e293b"/>
-        <circle cx="30" cy="51" r="1.5" fill="#1e293b"/>
-        <!-- แขนกิ่งไม้ -->
-        <path d="M17 44 L8 38 M11 40 L9 35" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
-        <path d="M43 44 L52 38 M49 40 L51 35" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-
+    <div class="product-section">
       <div class="product-header">
         <h2>🛒 หมวดสินค้า</h2>
         <button type="button" class="btn-add-product admin-only" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
@@ -1052,10 +748,10 @@
       </div>
     </div>
 
-    <div class="queue-progress-box snow-cap">
+    <div class="queue-progress-box">
       <div class="progress-header">
         <span>⚡ ความคืบหน้าคิวงานทั้งหมด</span>
-        <span id="progressText" style="color:#86efac;">เสร็จแล้ว 0/0 คิว (0%)</span>
+        <span id="progressText" style="color:#34d399;">เสร็จแล้ว 0/0 คิว (0%)</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill" id="progressBarFill"></div>
@@ -1091,7 +787,7 @@
     </div>
   </header>
 
-  <section class="monthly-panel snow-cap admin-only" aria-label="สรุปยอดประจำเดือน">
+  <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
     <div class="monthly-heading">
       <div><h2>สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
       <div class="monthly-actions">
@@ -1219,19 +915,6 @@
   <div id="toast" class="toast"></div>
 
   <div class="floating-contact-wrap" id="floatingContact">
-    <!-- สโนว์แมนตัวจิ๋วเกาะบนปุ่มแชท -->
-    <svg class="xmas-deco-character snowman-mini" viewBox="0 0 60 68" aria-hidden="true">
-      <circle cx="30" cy="48" r="14" fill="#ffffff" stroke="#bae6fd" stroke-width="1.5"/>
-      <circle cx="30" cy="27" r="10.5" fill="#ffffff" stroke="#bae6fd" stroke-width="1.5"/>
-      <path d="M21 20 C23 9, 37 9, 39 20 Z" fill="#dc2626"/>
-      <circle cx="30" cy="9" r="3.5" fill="#ffffff"/>
-      <rect x="20" y="18" width="20" height="4" rx="2" fill="#ffffff"/>
-      <circle cx="26.5" cy="25" r="1.4" fill="#0f172a"/>
-      <circle cx="33.5" cy="25" r="1.4" fill="#0f172a"/>
-      <polygon points="30,27 38,29 30,30.5" fill="#f97316"/>
-      <rect x="21" y="35" width="18" height="4.5" rx="2" fill="#16a34a"/>
-    </svg>
-
     <div class="contact-menu">
       <a href="https://www.facebook.com/share/1ESbi5S3KM/" target="_blank" rel="noopener noreferrer" class="contact-item fb">
         <span class="contact-dot"></span>
@@ -1253,59 +936,6 @@
 
   <script src="app.js"></script>
   <script>
-    // ระบบหิมะตกทั่วหน้าจอแบบมีมิติ (เกล็ดใหญ่ + เกล็ดเล็ก)
-    (function() {
-      const canvas = document.getElementById('snow-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      let width = canvas.width = window.innerWidth;
-      let height = canvas.height = window.innerHeight;
-
-      window.addEventListener('resize', () => {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
-      });
-
-      const flakeCount = Math.min(85, Math.floor(width / 5));
-      const flakes = Array.from({ length: flakeCount }, () => {
-        const isBig = Math.random() > 0.78;
-        return {
-          x: Math.random() * width,
-          y: Math.random() * height,
-          r: isBig ? (Math.random() * 2.5 + 3) : (Math.random() * 1.8 + 1),
-          speedY: isBig ? (Math.random() * 1.1 + 0.6) : (Math.random() * 0.7 + 0.35),
-          speedX: (Math.random() - 0.5) * 0.45,
-          opacity: isBig ? (Math.random() * 0.35 + 0.45) : (Math.random() * 0.5 + 0.3),
-          sway: Math.random() * Math.PI * 2
-        };
-      });
-
-      function drawSnow() {
-        ctx.clearRect(0, 0, width, height);
-        for (let i = 0; i < flakes.length; i++) {
-          const f = flakes[i];
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
-          ctx.fill();
-
-          f.sway += 0.02;
-          f.y += f.speedY;
-          f.x += f.speedX + Math.sin(f.sway) * 0.35;
-
-          if (f.y > height + 5) {
-            f.y = -6;
-            f.x = Math.random() * width;
-          }
-          if (f.x > width + 5) f.x = -5;
-          if (f.x < -5) f.x = width + 5;
-        }
-        requestAnimationFrame(drawSnow);
-      }
-
-      drawSnow();
-    })();
-
     (function() {
       const pet = document.getElementById('web-pet-container');
       const petDir = document.getElementById('web-pet-direction');
@@ -1315,7 +945,7 @@
       let direction = 1;
       const speed = 1.2;
       
-      function walkLoop() {
+            function walkLoop() {
         const contactBtn = document.getElementById('btnToggleContact');
         const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
         const maxRight = window.innerWidth - btnWidth - 80;
