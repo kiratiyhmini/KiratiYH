@@ -12,11 +12,11 @@
 
   <style>
     :root {
-      --glass-bg: rgba(15, 23, 42, 0.38);
-      --glass-card: rgba(15, 23, 42, 0.42);
-      --glass-item: rgba(15, 23, 42, 0.48);
+      --glass-bg: rgba(15, 23, 42, 0.36);
+      --glass-card: rgba(15, 23, 42, 0.38);
+      --glass-item: rgba(15, 23, 42, 0.44);
       --glass-border: rgba(255, 255, 255, 0.28);
-      --glass-glow: 0 8px 32px rgba(2, 132, 199, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+      --glass-glow: 0 0 18px rgba(56, 189, 248, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.32);
       --accent-blue: #38bdf8;
       --accent-gold: #facc15;
     }
@@ -24,59 +24,20 @@
     * {
       font-family: 'Prompt', sans-serif !important;
       box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       background: 
-        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.16), transparent 45%),
-        radial-gradient(circle at 85% 80%, rgba(250, 204, 21, 0.12), transparent 45%),
-        linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, rgba(15, 23, 42, 0.54) 100%),
+        linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, rgba(15, 23, 42, 0.50) 100%),
         url('BG.png') no-repeat center center fixed;
       background-size: cover;
       min-height: 100vh;
       color: #f8fafc;
-      overflow-x: hidden;
-      position: relative;
     }
 
-    /* ฟองอากาศใต้น้ำลอยพื้นหลัง */
-    .ambient-bubbles {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
-    }
-    .ambient-bubbles span {
-      position: absolute;
-      bottom: -40px;
-      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.65), rgba(125, 211, 252, 0.15));
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 50%;
-      animation: riseBubble linear infinite;
-      opacity: 0;
-    }
-    @keyframes riseBubble {
-      0% { transform: translateY(0) translateX(0) scale(0.7); opacity: 0; }
-      15% { opacity: 0.55; }
-      50% { transform: translateY(-50vh) translateX(14px) scale(1); }
-      85% { opacity: 0.35; }
-      100% { transform: translateY(-110vh) translateX(-12px) scale(1.15); opacity: 0; }
-    }
-
-    /* ยกเลเยอร์เนื้อหาให้อยู่เหนือฟองอากาศ */
-    .promo-marquee-bar, .app-header, .monthly-panel, .queue-container {
-      position: relative;
-      z-index: 2;
-    }
-
-    /* แถบข้อความวิ่งด้านบน */
     .promo-marquee-bar {
       width: 100%;
-      background: linear-gradient(90deg, rgba(2, 132, 199, 0.85), rgba(37, 99, 235, 0.85), rgba(14, 165, 233, 0.85));
-      background-size: 200% 100%;
-      animation: gradientShift 8s ease infinite;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.78), rgba(59, 130, 246, 0.78));
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       color: #ffffff;
@@ -85,43 +46,29 @@
       padding: 6px 0;
       overflow: hidden;
       white-space: nowrap;
-      border-bottom: 1px solid rgba(186, 230, 253, 0.45);
-      box-shadow: 0 2px 12px rgba(14, 165, 233, 0.3);
+      border-bottom: 1px solid var(--glass-border);
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-    }
-    @keyframes gradientShift {
-      0%, 100% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
     }
     .marquee-track {
       display: inline-block;
       padding-left: 100%;
       animation: marqueeScroll 18s linear infinite;
     }
-    .promo-marquee-bar:hover .marquee-track {
-      animation-play-state: paused;
-    }
     @keyframes marqueeScroll {
       0% { transform: translateX(0); }
       100% { transform: translateX(-100%); }
     }
 
-    /* Header */
     .app-header {
-      position: relative !important;
+      position: static !important;
       top: auto !important;
       background: var(--glass-bg) !important;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--glass-border);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.22);
-      border-radius: 0 0 24px 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+      border-radius: 0 0 22px 22px;
       padding-bottom: 18px;
-      animation: fadeSlideDown 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes fadeSlideDown {
-      from { opacity: 0; transform: translateY(-14px); }
-      to { opacity: 1; transform: translateY(0); }
     }
 
     .header-top {
@@ -132,19 +79,14 @@
     }
 
     .header-top h1 {
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 700;
       margin: 0;
       line-height: 1.25;
-      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 45%, #fde047 80%, #ffffff 100%);
-      background-size: 200% auto;
+      background: linear-gradient(90deg, #ffffff, #bae6fd);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      animation: titleShine 5s linear infinite;
       filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
-    }
-    @keyframes titleShine {
-      to { background-position: 200% center; }
     }
 
     .status-row {
@@ -158,28 +100,23 @@
     .live-status {
       font-size: 0.8rem;
       font-weight: 500;
-      background: rgba(16, 185, 129, 0.24);
+      background: rgba(16, 185, 129, 0.22);
       backdrop-filter: blur(6px);
-      border: 1px solid rgba(52, 211, 153, 0.55);
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
-      padding: 2px 11px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+      padding: 2px 10px;
       border-radius: 999px;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-      animation: softPulse 2.4s infinite;
-    }
-    @keyframes softPulse {
-      0%, 100% { box-shadow: 0 0 10px rgba(16, 185, 129, 0.25); }
-      50% { box-shadow: 0 0 18px rgba(52, 211, 153, 0.55); }
     }
 
     .visitor-badge {
       font-size: 0.78rem;
       font-weight: 500;
       color: #f8fafc;
-      background: rgba(15, 23, 42, 0.48);
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(6px);
       border: 1px solid var(--glass-border);
-      padding: 2px 11px;
+      padding: 2px 10px;
       border-radius: 999px;
       display: inline-flex;
       align-items: center;
@@ -198,9 +135,9 @@
 
     .btn-role {
       padding: 8px 13px;
-      border-radius: 11px;
-      border: 1px solid rgba(255, 255, 255, 0.32);
-      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(15, 23, 42, 0.52);
       backdrop-filter: blur(8px);
       color: #f8fafc;
       cursor: pointer;
@@ -210,22 +147,13 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-    }
-    .btn-role:hover {
-      transform: translateY(-1px);
-      border-color: #7dd3fc;
-      box-shadow: 0 6px 16px rgba(56, 189, 248, 0.28);
-    }
-    .btn-role:active {
-      transform: scale(0.96);
     }
     .btn-role.is-admin {
-      background: linear-gradient(135deg, rgba(5, 150, 105, 0.88), rgba(6, 95, 70, 0.88));
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.85), rgba(6, 95, 70, 0.85));
       border-color: #34d399;
-      box-shadow: 0 0 16px rgba(52, 211, 153, 0.4);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.35);
       color: #ecfdf5;
     }
 
@@ -235,106 +163,33 @@
     body.admin-mode .monthly-stat.admin-only { display: flex !important; }
     body.admin-mode .stat-card.admin-only { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; }
 
-    /* การ์ด สต็อก Coin & รับจ้างทำทุกเบ็ด พร้อมแสง Shimmer */
-    .top-info-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin: 14px 0;
-    }
-    .coin-stock-bar, .rod-service-bar {
-      position: relative;
-      overflow: hidden;
+    .coin-stock-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin: 0;
+      flex-wrap: wrap;
+      margin: 14px 0;
       padding: 12px 16px;
-      background: linear-gradient(135deg, rgba(30, 41, 59, 0.44), rgba(15, 23, 42, 0.54));
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.38), rgba(15, 23, 42, 0.46));
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(250, 204, 21, 0.48);
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.28);
       border-radius: 16px;
-      transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
-    .coin-stock-bar {
-      flex-wrap: wrap;
-      border: 1px solid rgba(250, 204, 21, 0.52);
-      box-shadow: 0 6px 20px rgba(250, 204, 21, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-    }
-    .rod-service-bar {
-      border: 1px solid rgba(56, 189, 248, 0.52);
-      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-    }
-    .coin-stock-bar:hover, .rod-service-bar:hover {
-      transform: translateY(-2px);
-    }
-    /* แสงวิ่งผ่านการ์ด */
-    .coin-stock-bar::before, .rod-service-bar::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: -120%;
-      width: 65%;
-      height: 100%;
-      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.16), transparent);
-      transform: skewX(-22deg);
-      animation: cardSheen 5.5s infinite;
-      pointer-events: none;
-    }
-    .rod-service-bar::before {
-      animation-delay: 2.2s;
-    }
-    @keyframes cardSheen {
-      0%, 65% { left: -120%; }
-      100% { left: 160%; }
-    }
-
-    .coin-info { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .coin-info { display: flex; align-items: center; gap: 14px; }
     .coin-icon-box {
-      width: 48px; height: 48px; border-radius: 13px;
-      background: radial-gradient(circle, rgba(250, 204, 21, 0.32) 0%, rgba(250, 204, 21, 0.08) 100%);
-      border: 1px solid rgba(250, 204, 21, 0.6);
-      box-shadow: 0 0 15px rgba(250, 204, 21, 0.28);
+      width: 48px; height: 48px; border-radius: 12px;
+      background: radial-gradient(circle, rgba(250, 204, 21, 0.28) 0%, rgba(250, 204, 21, 0.08) 100%);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .coin-icon-box img {
-      width: 34px; height: 34px; object-fit: contain;
-      animation: floatIcon 3.2s ease-in-out infinite;
-    }
-    .rod-icon-box {
-      width: 60px; height: 60px;
-      background: transparent;
-      border: none;
-      box-shadow: none;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .rod-icon-box img {
-      width: 60px; height: 60px;
-      object-fit: contain;
-      border-radius: 50%;
-      filter: drop-shadow(0 3px 10px rgba(56, 189, 248, 0.45));
-      animation: floatIcon 3.6s ease-in-out infinite reverse;
-    }
-    @keyframes floatIcon {
-      0%, 100% { transform: translateY(0) rotate(0deg); }
-      50% { transform: translateY(-4px) rotate(3deg); }
-    }
-
-    .coin-text { display: flex; flex-direction: column; min-width: 0; }
+    .coin-icon-box img { width: 34px; height: 34px; object-fit: contain; }
+    .coin-text { display: flex; flex-direction: column; }
     .coin-label { font-size: 0.78rem; color: #e2e8f0; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-    .coin-amount {
-      font-size: 1.38rem; font-weight: 700; color: var(--accent-gold);
-      text-shadow: 0 2px 10px rgba(250, 204, 21, 0.4), 0 2px 6px rgba(0, 0, 0, 0.75);
-      transition: transform 0.25s ease;
-    }
-    .rod-service-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: #7dd3fc;
-      line-height: 1.3;
-      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.35), 0 2px 6px rgba(0, 0, 0, 0.75);
-    }
+    .coin-amount { font-size: 1.35rem; font-weight: 700; color: var(--accent-gold); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
     .coin-admin-form { display: none; align-items: center; gap: 8px; }
     body.admin-mode .coin-admin-form { display: flex; }
     .coin-admin-form input {
@@ -345,35 +200,29 @@
       padding: 7px 14px; border-radius: 9px; border: none;
       background: linear-gradient(135deg, #facc15, #eab308);
       color: #0f172a; font-size: 0.88rem; font-weight: 600; cursor: pointer;
-      box-shadow: 0 2px 10px rgba(250, 204, 21, 0.35);
-      transition: transform 0.15s ease;
     }
-    .btn-update-coin:active { transform: scale(0.95); }
 
-    /* หมวดสินค้า */
     .product-section {
       margin: 14px 0;
-      padding: 15px 16px;
+      padding: 14px 16px;
       background: var(--glass-card);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(125, 211, 252, 0.38);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(125, 211, 252, 0.36);
       box-shadow: var(--glass-glow);
-      border-radius: 18px;
+      border-radius: 16px;
     }
     .product-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .product-header h2 {
-      margin: 0; font-size: 1.02rem; font-weight: 600; color: #ffffff;
+      margin: 0; font-size: 1rem; font-weight: 600; color: #ffffff;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
     }
     .btn-add-product {
       padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(147, 197, 253, 0.45);
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.9), rgba(37, 99, 235, 0.9));
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.85), rgba(37, 99, 235, 0.85));
       color: #ffffff; font-size: 0.85rem; font-weight: 500; cursor: pointer;
-      box-shadow: 0 0 14px rgba(59, 130, 246, 0.4);
-      transition: transform 0.15s ease;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
     }
-    .btn-add-product:active { transform: scale(0.95); }
 
     /* แถบแท็บหมวดหมู่สินค้า */
     .product-cat-tabs {
@@ -389,28 +238,27 @@
     }
     .cat-tab-btn {
       flex-shrink: 0;
-      padding: 6px 13px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(15, 23, 42, 0.54);
+      background: rgba(15, 23, 42, 0.52);
       color: #e2e8f0;
       font-size: 0.8rem;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: all 0.2s ease;
       white-space: nowrap;
     }
     .cat-tab-btn:hover {
-      border-color: rgba(125, 211, 252, 0.65);
+      border-color: rgba(125, 211, 252, 0.6);
       color: #ffffff;
-      transform: translateY(-1px);
     }
     .cat-tab-btn.active {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.95), rgba(37, 99, 235, 0.95));
-      border-color: #bae6fd;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(37, 99, 235, 0.9));
+      border-color: #7dd3fc;
       color: #ffffff;
       font-weight: 600;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
     }
     .cat-count {
       display: inline-block;
@@ -418,33 +266,27 @@
       padding: 0 6px;
       border-radius: 999px;
       font-size: 0.72rem;
-      background: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.18);
     }
 
-    .product-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 12px;
-      perspective: 900px;
-    }
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
     .product-card {
       position: relative;
       background: var(--glass-item);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
-      transform-style: preserve-3d;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .product-card:hover {
-      transform: translateY(-4px) scale(1.015);
-      border-color: rgba(125, 211, 252, 0.8);
-      box-shadow: 0 12px 26px rgba(14, 165, 233, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.68);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
     }
     .product-cat-badge {
       position: absolute;
@@ -454,7 +296,7 @@
       max-width: calc(100% - 54px);
       padding: 2px 7px;
       border-radius: 6px;
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(4px);
       border: 1px solid rgba(125, 211, 252, 0.45);
       color: #bae6fd;
@@ -469,7 +311,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.4);
       overflow: hidden;
       cursor: zoom-in;
     }
@@ -478,10 +320,10 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.25s ease;
     }
     .product-card:hover .product-img-box img {
-      transform: scale(1.07);
+      transform: scale(1.04);
     }
     .product-img-box::after {
       content: "🔍";
@@ -489,16 +331,12 @@
       bottom: 6px;
       right: 6px;
       font-size: 0.75rem;
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.72);
       backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.25);
       padding: 3px 6px;
       border-radius: 7px;
       pointer-events: none;
-      transition: transform 0.2s ease;
-    }
-    .product-card:hover .product-img-box::after {
-      transform: scale(1.12);
     }
     .product-info { padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; }
     .product-title {
@@ -540,8 +378,8 @@
       inset: 0;
       z-index: 20000;
       background: rgba(5, 10, 22, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -549,7 +387,7 @@
       padding: 20px;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.24s ease, visibility 0.24s ease;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
     }
     .lightbox-overlay.active {
       opacity: 1;
@@ -572,11 +410,6 @@
       justify-content: center;
       cursor: pointer;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-      transition: transform 0.2s ease, background 0.2s ease;
-    }
-    .lightbox-close:hover {
-      transform: rotate(90deg);
-      background: rgba(239, 68, 68, 0.85);
     }
     .lightbox-box {
       max-width: 94vw;
@@ -585,11 +418,11 @@
       flex-direction: column;
       align-items: center;
       gap: 12px;
-      transform: scale(0.9) translateY(10px);
-      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: scale(0.92);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .lightbox-overlay.active .lightbox-box {
-      transform: scale(1) translateY(0);
+      transform: scale(1);
     }
     .lightbox-box img {
       max-width: 92vw;
@@ -598,15 +431,15 @@
       height: auto;
       object-fit: contain;
       border-radius: 16px;
-      border: 1px solid rgba(125, 211, 252, 0.55);
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7), 0 0 28px rgba(56, 189, 248, 0.35);
-      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.25);
+      background: rgba(15, 23, 42, 0.6);
     }
     .lightbox-caption {
       text-align: center;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.28);
-      padding: 8px 20px;
+      padding: 8px 18px;
       border-radius: 999px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
     }
@@ -623,16 +456,15 @@
       color: #7dd3fc;
     }
 
-    /* หลอดความคืบหน้าพร้อมแสงคลื่นวิ่ง */
     .queue-progress-box {
       margin: 14px 0;
       padding: 12px 16px;
       background: var(--glass-card);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(52, 211, 153, 0.38);
-      box-shadow: 0 0 18px rgba(16, 185, 129, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-      border-radius: 15px;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      border-radius: 14px;
     }
     .progress-header {
       display: flex; align-items: center; justify-content: space-between;
@@ -640,44 +472,23 @@
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
     }
     .progress-track {
-      width: 100%; height: 11px; background: rgba(15, 23, 42, 0.6);
+      width: 100%; height: 10px; background: rgba(15, 23, 42, 0.55);
       border-radius: 999px; overflow: hidden; border: 1px solid var(--glass-border);
-      position: relative;
     }
     .progress-fill {
-      position: relative;
       height: 100%; width: 0%;
       background: linear-gradient(90deg, #10b981, #34d399, #38bdf8);
-      box-shadow: 0 0 12px rgba(52, 211, 153, 0.65);
-      border-radius: 999px;
-      transition: width 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-      overflow: hidden;
-    }
-    .progress-fill::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
-      animation: progressGlow 2s linear infinite;
-    }
-    @keyframes progressGlow {
-      from { transform: translateX(-100%); }
-      to { transform: translateX(100%); }
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+      border-radius: 999px; transition: width 0.4s ease;
     }
 
-    /* การ์ดสถิติ */
     .stat-card {
       background: var(--glass-card) !important;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--glass-border) !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.24) !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.24) !important;
       border-radius: 14px !important;
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    .stat-card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(125, 211, 252, 0.55) !important;
     }
     .stat-card .label {
       color: #f1f5f9 !important;
@@ -688,54 +499,40 @@
     }
 
     #searchInput {
-      background: rgba(15, 23, 42, 0.52) !important;
+      background: rgba(15, 23, 42, 0.48) !important;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--glass-border) !important;
       box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
       border-radius: 12px !important;
       color: #ffffff !important;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    #searchInput:focus {
-      outline: none;
-      border-color: #38bdf8 !important;
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.25);
     }
     #searchInput::placeholder { color: #cbd5e1 !important; }
     .tab-btn {
       border-radius: 10px !important;
       font-weight: 500 !important;
       backdrop-filter: blur(8px);
-      transition: transform 0.15s ease, box-shadow 0.2s ease;
     }
-    .tab-btn:active { transform: scale(0.96); }
 
-    /* การ์ดรายการคิว */
     .queue-card {
       background: var(--glass-card) !important;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.32) !important;
       border-radius: 16px !important;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 0 16px rgba(56, 189, 248, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
-      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
-      animation: cardPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes cardPopIn {
-      from { opacity: 0; transform: translateY(10px) scale(0.98); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(56, 189, 248, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .queue-card:hover {
-      transform: translateY(-3px);
+      transform: translateY(-2px);
     }
     .queue-card.pending {
       border-left: 5px solid #ef4444 !important;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 18px rgba(239, 68, 68, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(239, 68, 68, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
     }
     .queue-card.completed {
       border-left: 5px solid #10b981 !important;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 18px rgba(16, 185, 129, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 16px rgba(16, 185, 129, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.3) !important;
     }
     .card-job {
       color: #ffffff !important;
@@ -749,14 +546,13 @@
     .card-badge { border-radius: 8px !important; font-weight: 600 !important; }
     .status-badge-readonly {
       font-size: .85rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.48);
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(6px);
       border: 1px solid rgba(255, 255, 255, 0.32);
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
       display: inline-block;
     }
 
-    /* สรุปยอดประจำเดือน */
     .monthly-panel {
       margin: 18px auto 0; padding: 18px; max-width: 1100px;
       background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -777,11 +573,10 @@
       padding: 13px; background: var(--glass-item); border: 1px solid var(--glass-border);
       border-radius: 12px; display: flex; flex-direction: column; gap: 7px;
     }
-    .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
+        .monthly-stat span { font-size: .82rem; color: #e2e8f0; }
     .monthly-stat b { font-size: 1.35rem; color: #ffffff; }
     .monthly-stat.monthly-income b { color: #7dd3fc; }
 
-    /* สัตว์เลี้ยงเดินด้านล่าง */
     #web-pet-container {
       position: fixed;
       bottom: 8px;
@@ -799,7 +594,6 @@
       mix-blend-mode: screen;
     }
 
-    /* ปุ่มติดต่อลอยตัวพร้อมคลื่น Pulse */
     .floating-contact-wrap {
       position: fixed;
       bottom: 22px;
@@ -834,11 +628,11 @@
       color: #ffffff;
       font-size: 0.85rem;
       font-weight: 500;
-      background: rgba(15, 23, 42, 0.84);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       cursor: pointer;
       white-space: nowrap;
       transition: transform 0.2s ease, border-color 0.2s ease;
@@ -846,9 +640,9 @@
     .contact-item:hover {
       transform: translateX(-4px);
     }
-    .contact-item.fb { border-color: rgba(59, 130, 246, 0.7); }
-    .contact-item.tt { border-color: rgba(244, 63, 94, 0.7); }
-    .contact-item.dc { border-color: rgba(99, 102, 241, 0.7); }
+    .contact-item.fb { border-color: rgba(59, 130, 246, 0.65); }
+    .contact-item.tt { border-color: rgba(244, 63, 94, 0.65); }
+    .contact-item.dc { border-color: rgba(99, 102, 241, 0.65); }
     .contact-dot {
       width: 10px;
       height: 10px;
@@ -860,60 +654,23 @@
     .dc .contact-dot { background: #6366f1; box-shadow: 0 0 8px #6366f1; }
 
     .btn-contact-main {
-      position: relative;
       display: flex;
       align-items: center;
       gap: 8px;
       padding: 12px 18px;
       border-radius: 999px;
-      border: 1px solid rgba(186, 230, 253, 0.75);
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.95), rgba(37, 99, 235, 0.95));
+      border: 1px solid rgba(125, 211, 252, 0.6);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(37, 99, 235, 0.92));
       backdrop-filter: blur(10px);
       color: #ffffff;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
       transition: transform 0.2s ease;
-    }
-    .btn-contact-main::before {
-      content: "";
-      position: absolute;
-      inset: -3px;
-      border-radius: 999px;
-      border: 2px solid rgba(56, 189, 248, 0.65);
-      animation: contactPulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-      pointer-events: none;
-    }
-    @keyframes contactPulse {
-      0% { transform: scale(1); opacity: 0.85; }
-      100% { transform: scale(1.16, 1.35); opacity: 0; }
     }
     .btn-contact-main:active {
       transform: scale(0.95);
-    }
-
-    /* Ripple เอฟเฟกต์เวลาแตะปุ่ม */
-    .ripple-wave {
-      position: absolute;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.42);
-      transform: scale(0);
-      animation: rippleAnim 0.55s ease-out forwards;
-      pointer-events: none;
-    }
-    @keyframes rippleAnim {
-      to { transform: scale(3.5); opacity: 0; }
-    }
-
-    /* เด้งตัวเลขเมื่ออัปเดต */
-    .num-pop {
-      animation: numPop 0.38s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes numPop {
-      0% { transform: scale(1); }
-      45% { transform: scale(1.22); color: #fde047; }
-      100% { transform: scale(1); }
     }
 
     @media(max-width:480px){
@@ -921,16 +678,6 @@
       .btn-role { padding: 7px 10px; font-size: 0.78rem; }
       body.admin-mode .header-top { flex-direction: column; align-items: stretch; }
       body.admin-mode .header-actions { justify-content: flex-start; margin-top: 6px; }
-      .top-info-row { gap: 8px; }
-      .coin-stock-bar, .rod-service-bar { padding: 10px 10px; }
-      .coin-info { gap: 8px; }
-      .coin-icon-box { width: 40px; height: 40px; }
-      .coin-icon-box img { width: 28px; height: 28px; }
-      .rod-icon-box { width: 52px; height: 52px; }
-      .rod-icon-box img { width: 52px; height: 52px; }
-      .coin-label { font-size: 0.7rem; }
-      .coin-amount { font-size: 1.05rem; }
-      .rod-service-title { font-size: 0.85rem; }
     }
     @media(max-width:650px){
       .monthly-panel { margin: 12px; padding: 14px; }
@@ -943,9 +690,6 @@
   </style>
 </head>
 <body>
-  <!-- ฟองอากาศใต้น้ำลอยพื้นหลัง -->
-  <div class="ambient-bubbles" id="ambientBubbles" aria-hidden="true"></div>
-
   <div class="promo-marquee-bar">
     <div class="marquee-track">
       📢 ยินดีต้อนรับสู่ระบบเช็กคิวงาน Real-Time • เคลียร์งานไว อัปเดตสถานะตลอด 24 ชม. • สนใจสั่งซื้อสินค้าหรือสอบถามคิวงานทักแชทได้เลย! ✨
@@ -967,33 +711,19 @@
       </div>
     </div>
 
-    <div class="top-info-row">
-      <div class="coin-stock-bar">
-        <div class="coin-info">
-          <div class="coin-icon-box">
-            <img src="coin.png" alt="Coin">
-          </div>
-          <div class="coin-text">
-            <span class="coin-label">สต็อก Coin คงเหลือ</span>
-            <b class="coin-amount" id="coinDisplay">0</b>
-          </div>
+    <div class="coin-stock-bar">
+      <div class="coin-info">
+        <div class="coin-icon-box">
+          <img src="coin.png" alt="Coin">
         </div>
-        <div class="coin-admin-form">
-          <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
-          <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
+        <div class="coin-text">
+          <span class="coin-label">สต็อก Coin คงเหลือ</span>
+          <b class="coin-amount" id="coinDisplay">0</b>
         </div>
       </div>
-
-      <div class="rod-service-bar">
-        <div class="coin-info">
-          <div class="rod-icon-box">
-            <img src="rod.png" alt="รับจ้างทำทุกเบ็ดในเกม">
-          </div>
-          <div class="coin-text">
-            <span class="coin-label">บริการฟาร์ม &amp; ปลดล็อก</span>
-            <b class="rod-service-title">รับจ้างทำทุกเบ็ดในเกม</b>
-          </div>
-        </div>
+      <div class="coin-admin-form">
+        <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
+        <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
       </div>
     </div>
 
@@ -1206,73 +936,6 @@
 
   <script src="app.js"></script>
   <script>
-    // 1. สร้างฟองอากาศใต้น้ำลอยพื้นหลัง
-    (function() {
-      const container = document.getElementById('ambientBubbles');
-      if (!container) return;
-      const bubbleCount = 14;
-      for (let i = 0; i < bubbleCount; i++) {
-        const b = document.createElement('span');
-        const size = Math.floor(Math.random() * 14) + 6;
-        b.style.width = size + 'px';
-        b.style.height = size + 'px';
-        b.style.left = (Math.random() * 100) + '%';
-        b.style.animationDuration = (Math.random() * 10 + 9) + 's';
-        b.style.animationDelay = (Math.random() * 8) + 's';
-        container.appendChild(b);
-      }
-    })();
-
-    // 2. เอฟเฟกต์ Ripple เวลาแตะปุ่ม + 3D Tilt บนการ์ดสินค้า
-    (function() {
-      document.addEventListener('click', function(e) {
-        const btn = e.target.closest('button, .cat-tab-btn, .tab-btn');
-        if (!btn) return;
-        const rect = btn.getBoundingClientRect();
-        const circle = document.createElement('span');
-        const diameter = Math.max(rect.width, rect.height);
-        circle.style.width = circle.style.height = diameter + 'px';
-        circle.style.left = (e.clientX - rect.left - diameter / 2) + 'px';
-        circle.style.top = (e.clientY - rect.top - diameter / 2) + 'px';
-        circle.className = 'ripple-wave';
-
-        const prevPos = getComputedStyle(btn).position;
-        if (prevPos === 'static') btn.style.position = 'relative';
-        btn.style.overflow = 'hidden';
-        btn.appendChild(circle);
-        setTimeout(() => circle.remove(), 550);
-      });
-
-      const grid = document.getElementById('productGrid');
-      if (grid) {
-        grid.addEventListener('mousemove', function(e) {
-          const card = e.target.closest('.product-card');
-          if (!card) return;
-          const rect = card.getBoundingClientRect();
-          const x = (e.clientX - rect.left) / rect.width - 0.5;
-          const y = (e.clientY - rect.top) / rect.height - 0.5;
-          card.style.transform = `translateY(-4px) rotateX(${(-y * 8).toFixed(1)}deg) rotateY(${(x * 8).toFixed(1)}deg) scale(1.02)`;
-        });
-        grid.addEventListener('mouseout', function(e) {
-          const card = e.target.closest('.product-card');
-          if (card) card.style.transform = '';
-        });
-      }
-
-      // เด้งตัวเลขเบาๆ เมื่อค่าเปลี่ยน
-      ['coinDisplay', 'statTotal', 'statPending', 'statCompleted'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const obs = new MutationObserver(() => {
-          el.classList.remove('num-pop');
-          void el.offsetWidth;
-          el.classList.add('num-pop');
-        });
-        obs.observe(el, { childList: true, characterData: true, subtree: true });
-      });
-    })();
-
-    // 3. สัตว์เลี้ยงเดินด้านล่าง
     (function() {
       const pet = document.getElementById('web-pet-container');
       const petDir = document.getElementById('web-pet-direction');
@@ -1282,7 +945,7 @@
       let direction = 1;
       const speed = 1.2;
       
-      function walkLoop() {
+            function walkLoop() {
         const contactBtn = document.getElementById('btnToggleContact');
         const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
         const maxRight = window.innerWidth - btnWidth - 80;
@@ -1305,7 +968,6 @@
       requestAnimationFrame(walkLoop);
     })();
 
-    // 4. ปุ่มเมนูแชทลอยตัว & คัดลอก Discord
     (function() {
       const wrap = document.getElementById('floatingContact');
       const toggleBtn = document.getElementById('btnToggleContact');
@@ -1342,7 +1004,7 @@
       }
     })();
 
-    // 5. ระบบ Lightbox กดดูรูปสินค้าขนาดใหญ่
+    // ระบบ Lightbox กดดูรูปสินค้าขนาดใหญ่
     (function() {
       const productGrid = document.getElementById('productGrid');
       const lightbox = document.getElementById('productLightbox');
