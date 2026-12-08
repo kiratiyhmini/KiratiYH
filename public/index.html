@@ -6,255 +6,494 @@
   <title>ระบบจัดการคิวงาน Real-Time</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- ฟอนต์ 8-Bit ภาษาไทย & อังกฤษ สุดน่ารัก (Pixelify Sans + Charmonman/Prompt เสริมให้อ่านง่าย) -->
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="/socket.io/socket.io.js"></script>
   <style>
-    /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
+    /* =====================================================================
+       🎮 8-BIT CARTOON KAWAII THEME (ยังคงรูปพื้นหลังเดิม & คลาส/ID เดิม 100%)
+       ===================================================================== */
+    :root {
+      --px-border: #1e293b;
+      --px-sky: #38bdf8;
+      --px-sky-light: #e0f2fe;
+      --px-pink: #ff7eb6;
+      --px-yellow: #fde047;
+      --px-mint: #6ee7b7;
+      --px-purple: #c4b5fd;
+      --px-card-bg: rgba(255, 253, 245, 0.90);
+      --px-shadow: 4px 4px 0px #1e293b;
+      --px-shadow-sm: 3px 3px 0px #1e293b;
+      --px-shadow-lg: 6px 6px 0px #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       position: relative;
       overflow-x: hidden;
+      font-family: 'Pixelify Sans', 'Prompt', sans-serif !important;
+      color: #1e293b !important;
+      image-rendering: pixelated;
     }
 
-    /* แสงแดดอ่อนๆ ส่องผิวน้ำด้านบนแบบโปร่งใส ไม่บังรูปพื้นหลัง */
+    /* ฟิลเตอร์แสงพาสเทลสดใสบางๆ ทับพื้นหลังเดิมให้ดูเป็นการ์ตูนสว่างขึ้น */
     body::before {
       content: "";
       position: fixed;
-      top: -10%;
-      left: -10%;
-      width: 120%;
-      height: 50vh;
-      background: radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.24) 0%, rgba(34, 211, 238, 0.1) 45%, transparent 75%);
+      inset: 0;
+      background: linear-gradient(180deg, rgba(186, 230, 253, 0.22) 0%, rgba(254, 240, 138, 0.12) 50%, rgba(167, 243, 208, 0.22) 100%);
       pointer-events: none;
       z-index: 0;
-      animation: waterSunlight 7s ease-in-out infinite alternate;
     }
 
-    @keyframes waterSunlight {
-      0% { transform: scale(1) translateY(0px); opacity: 0.8; }
-      100% { transform: scale(1.05) translateY(6px); opacity: 1; }
+    /* ซ่อนลูกเล่นเดิมที่เป็นเส้นโค้งมน แล้วแทนที่ด้วยแบบ 8-Bit */
+    .ambient-particles {
+      opacity: 0.45;
     }
 
-    /* คลื่นน้ำด้านบนใต้แถบวิ่ง */
-    .aqua-top-waves {
-      position: relative;
+    /* =========================================
+       ☁️ ก้อนเมฆ 8-Bit ลอยดุ๊กดิ๊กด้านบน
+       ========================================= */
+    .pixel-clouds-layer {
+      position: fixed;
+      top: 44px;
+      left: 0;
       width: 100%;
-      height: 40px;
-      overflow: hidden;
-      line-height: 0;
-      margin-top: -2px;
+      height: 110px;
       pointer-events: none;
       z-index: 1;
-    }
-    .aqua-top-waves svg {
-      position: relative;
-      display: block;
-      width: calc(160% + 1.3px);
-      height: 40px;
-      animation: waveSlideLeft 10s linear infinite;
-    }
-    .aqua-top-waves .wave-back {
-      position: absolute;
-      top: 0;
-      left: 0;
-      opacity: 0.45;
-      animation: waveSlideRight 14s linear infinite;
+      overflow: hidden;
     }
 
-    /* คลื่นน้ำด้านล่างสุดของหน้าจอ (โปร่งแสงเห็นพื้นหลังทะลุผ่านได้) */
-    .aqua-bottom-waves {
+    .px-cloud {
+      position: absolute;
+      width: 64px;
+      height: 20px;
+      background: #ffffff;
+      box-shadow:
+        0 -8px 0 0 #ffffff,
+        8px -16px 0 0 #ffffff,
+        24px -16px 0 0 #ffffff,
+        32px -8px 0 0 #ffffff,
+        -8px 0 0 0 #ffffff,
+        40px 0 0 0 #ffffff,
+        0 8px 0 0 #bae6fd,
+        32px 8px 0 0 #bae6fd;
+      opacity: 0.85;
+      animation: cloudDrift linear infinite;
+    }
+
+    .px-cloud.c1 { top: 22px; left: -100px; transform: scale(0.9); animation-duration: 28s; }
+    .px-cloud.c2 { top: 48px; left: -150px; transform: scale(0.65); animation-duration: 38s; animation-delay: 8s; }
+    .px-cloud.c3 { top: 18px; left: -120px; transform: scale(0.75); animation-duration: 33s; animation-delay: 16s; }
+
+    @keyframes cloudDrift {
+      0% { transform: translateX(-120px) scale(var(--s, 0.85)); }
+      100% { transform: translateX(calc(100vw + 160px)) scale(var(--s, 0.85)); }
+    }
+
+    /* =========================================
+       🌊 คลื่นน้ำ 8-Bit แบบขั้นบันไดพิกเซลด้านล่างจอ
+       ========================================= */
+    .pixel-waves-footer {
       position: fixed;
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 64px;
-      overflow: hidden;
-      line-height: 0;
+      height: 54px;
       pointer-events: none;
       z-index: 1;
+      overflow: hidden;
     }
-    .aqua-bottom-waves svg {
+
+    .px-wave-track {
       position: absolute;
       bottom: 0;
       left: 0;
       width: 200%;
-      height: 64px;
-    }
-    .aqua-bottom-waves .wave-layer-1 {
-      animation: bottomWaveMove 12s linear infinite;
-      opacity: 0.32;
-    }
-    .aqua-bottom-waves .wave-layer-2 {
-      animation: bottomWaveMoveReverse 9s linear infinite;
-      opacity: 0.42;
-    }
-    .aqua-bottom-waves .wave-layer-3 {
-      animation: bottomWaveMove 7s linear infinite;
-      opacity: 0.25;
+      height: 100%;
+      display: flex;
     }
 
-    @keyframes waveSlideLeft {
-      0% { transform: translateX(0); }
-      50% { transform: translateX(-25%); }
-      100% { transform: translateX(0); }
+    .px-wave-track.back {
+      height: 44px;
+      opacity: 0.65;
+      animation: pxWaveMove 10s steps(16) infinite;
     }
-    @keyframes waveSlideRight {
-      0% { transform: translateX(-25%); }
-      50% { transform: translateX(0); }
-      100% { transform: translateX(-25%); }
+
+    .px-wave-track.front {
+      height: 30px;
+      opacity: 0.82;
+      animation: pxWaveMoveReverse 7s steps(14) infinite;
     }
-    @keyframes bottomWaveMove {
+
+    .px-wave-svg {
+      width: 50%;
+      height: 100%;
+      display: block;
+    }
+
+    @keyframes pxWaveMove {
       0% { transform: translateX(0); }
       100% { transform: translateX(-50%); }
     }
-    @keyframes bottomWaveMoveReverse {
+    @keyframes pxWaveMoveReverse {
       0% { transform: translateX(-50%); }
       100% { transform: translateX(0); }
     }
 
-    /* แถบวิ่งด้านบนโทนฟ้า-เทอร์ควอยซ์สดใส */
-    .promo-marquee-bar {
-      background: linear-gradient(90deg, #0284c7, #06b6d4, #0ea5e9, #0284c7) !important;
-      border-bottom: 1px solid rgba(186, 230, 253, 0.5) !important;
-      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.35);
-      position: relative;
-      z-index: 2;
+    /* =========================================
+       ✨ ดาว & ฟองพิกเซลลอยขึ้น
+       ========================================= */
+    .px-float-item {
+      position: fixed;
+      bottom: -24px;
+      pointer-events: none;
+      z-index: 1;
+      animation: pxRise steps(18) infinite;
     }
 
-    /* ปรับกล่องและการ์ดให้โปร่งใสแบบกระจกน้ำทะเลสว่างสดใส มองเห็นรูปพื้นหลังด้านหลังได้ */
+    .px-bubble-box {
+      width: 12px;
+      height: 12px;
+      background: #e0f2fe;
+      border: 2px solid #0284c7;
+      box-shadow: inset 2px 2px 0 #ffffff;
+    }
+
+    .px-star-box {
+      width: 8px;
+      height: 8px;
+      background: #fde047;
+      box-shadow:
+        0 -8px 0 #fef08a,
+        0 8px 0 #fef08a,
+        -8px 0 0 #fef08a,
+        8px 0 0 #fef08a;
+    }
+
+    @keyframes pxRise {
+      0% { transform: translateY(0); opacity: 0; }
+      15% { opacity: 0.9; }
+      85% { opacity: 0.85; }
+      100% { transform: translateY(-105vh); opacity: 0; }
+    }
+
+    /* =========================================
+       📢 แถบวิ่งด้านบนสไตล์เกม Retro
+       ========================================= */
+    .promo-marquee-bar {
+      background: #ff7eb6 !important;
+      background-image: repeating-linear-gradient(
+        90deg,
+        #ff7eb6 0px,
+        #ff7eb6 24px,
+        #ff94c2 24px,
+        #ff94c2 48px
+      ) !important;
+      color: #1e293b !important;
+      font-weight: 700 !important;
+      border-bottom: 4px solid var(--px-border) !important;
+      box-shadow: 0 4px 0 rgba(30, 41, 59, 0.25) !important;
+      border-radius: 0 !important;
+      position: relative;
+      z-index: 3;
+    }
+
+    /* =========================================
+       📦 กล่อง & การ์ดสไตล์ 8-Bit (เหลี่ยมคม + ขอบหนา + เงาแข็ง)
+       ========================================= */
     .app-header,
     .sheen-card,
     .product-section,
     .queue-progress-box,
     .stat-card,
     .monthly-panel,
-    .queue-card {
-      background: rgba(12, 74, 110, 0.48) !important;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(125, 211, 252, 0.42) !important;
-      box-shadow: 0 8px 24px rgba(3, 37, 65, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    .queue-card,
+    .modal-content {
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      box-shadow: var(--px-shadow) !important;
+      background: var(--px-card-bg) !important;
+      backdrop-filter: none !important;
+      color: #1e293b !important;
     }
+
+    .app-header {
+      background: rgba(240, 249, 255, 0.88) !important;
+      box-shadow: var(--px-shadow-lg) !important;
+    }
+
+    /* ไล่สีการ์ดด้านบน 4 ใบให้ดูสดใสแบบตลับเกม */
+    .top-info-row .sheen-card:nth-child(1) { background: #fef9c3 !important; } /* เหลืองพาสเทล */
+    .top-info-row .sheen-card:nth-child(2) { background: #e0f2fe !important; } /* ฟ้าพาสเทล */
+    .top-info-row .sheen-card:nth-child(3) { background: #dcfce7 !important; } /* เขียวมิ้นต์พาสเทล */
+    .top-info-row .sheen-card:nth-child(4) { background: #fce7f3 !important; } /* ชมพูพาสเทล */
 
     .sheen-card:hover,
-    .stat-card:hover {
-      border-color: rgba(56, 189, 248, 0.85) !important;
-      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
-      transform: translateY(-2px);
-      transition: all 0.25s ease;
+    .stat-card:hover,
+    .queue-card:hover {
+      transform: translate(-2px, -2px) !important;
+      box-shadow: 6px 6px 0px var(--px-border) !important;
+      transition: transform 0.1s steps(2), box-shadow 0.1s steps(2) !important;
     }
 
-    /* หัวข้อไล่สีฟ้าสดใสประกายน้ำ */
+    /* หัวข้อหลักสไตล์ป้ายเกม Arcade */
     .shimmer-title {
-      background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 35%, #67e8f9 65%, #ffffff 100%) !important;
-      -webkit-background-clip: text !important;
-      -webkit-text-fill-color: transparent !important;
-      filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.5));
+      background: none !important;
+      -webkit-background-clip: unset !important;
+      -webkit-text-fill-color: #0284c7 !important;
+      color: #0284c7 !important;
+      text-shadow:
+        2px 2px 0px #ffffff,
+        4px 4px 0px #fde047,
+        5px 5px 0px #1e293b !important;
+      letter-spacing: 0.5px;
+      font-weight: 700 !important;
     }
 
-    /* ปุ่มและแท็บโทนฟ้าครามสดใส */
-    .cat-tab-btn.active,
-    .tab-btn.active,
+    /* ข้อความในกล่อง */
+    .coin-label,
+    .stat-card .label,
+    .monthly-heading p,
+    .monthly-stat span {
+      color: #475569 !important;
+      font-weight: 600 !important;
+    }
+
+    .coin-amount {
+      color: #d97706 !important;
+      text-shadow: 2px 2px 0px #fde047 !important;
+      font-size: 1.35rem !important;
+    }
+
+    .rod-service-title {
+      color: #0f172a !important;
+      font-weight: 700 !important;
+    }
+
+    /* กรอบไอคอนสี่เหลี่ยมพิกเซล */
+    .coin-icon-box,
+    .rod-icon-box {
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      background: #ffffff !important;
+      box-shadow: 3px 3px 0px var(--px-border) !important;
+    }
+
+    /* ป้ายสถานะ Live & ยอดเข้าชม */
+    .live-status,
+    .visitor-badge {
+      border-radius: 0px !important;
+      border: 2px solid var(--px-border) !important;
+      background: #ffffff !important;
+      color: #1e293b !important;
+      box-shadow: 2px 2px 0px var(--px-border) !important;
+      font-weight: 600 !important;
+    }
+
+    .pulse-dot {
+      border-radius: 0px !important;
+      background: #22c55e !important;
+      border: 1px solid #1e293b;
+    }
+
+    /* =========================================
+       🕹️ ปุ่มกดสไตล์จอยเกม 8-Bit (กดแล้วยุบ!)
+       ========================================= */
+    button,
+    .btn-role,
     .btn-primary,
-    .btn-update-coin {
-      background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%) !important;
-      border-color: #7dd3fc !important;
-      color: #ffffff !important;
-      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.45) !important;
+    .btn-secondary,
+    .btn-update-coin,
+    .btn-add-product,
+    .cat-tab-btn,
+    .tab-btn,
+    .btn-scroll-top,
+    .btn-contact-main,
+    .contact-item {
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      box-shadow: var(--px-shadow-sm) !important;
+      font-family: 'Pixelify Sans', 'Prompt', sans-serif !important;
+      font-weight: 700 !important;
+      transition: transform 0.08s steps(2), box-shadow 0.08s steps(2) !important;
+    }
+
+    button:active,
+    .cat-tab-btn:active,
+    .tab-btn:active,
+    .btn-contact-main:active {
+      transform: translate(3px, 3px) !important;
+      box-shadow: 0px 0px 0px var(--px-border) !important;
+    }
+
+    .btn-primary,
+    .btn-update-coin,
+    .btn-add-product {
+      background: #38bdf8 !important;
+      color: #1e293b !important;
+    }
+
+    .btn-role {
+      background: #fde047 !important;
+      color: #1e293b !important;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0 !important;
+      color: #1e293b !important;
     }
 
     .cat-tab-btn,
     .tab-btn {
-      background: rgba(7, 89, 133, 0.52) !important;
-      border: 1px solid rgba(125, 211, 252, 0.35) !important;
-      color: #e0f2fe !important;
+      background: #ffffff !important;
+      color: #334155 !important;
     }
 
-    /* หลอดความคืบหน้าสีฟ้าครามสดใส */
+    .cat-tab-btn.active,
+    .tab-btn.active {
+      background: #ff7eb6 !important;
+      color: #1e293b !important;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.15), var(--px-shadow-sm) !important;
+    }
+
+    .cat-count {
+      border-radius: 0px !important;
+      background: #fde047 !important;
+      color: #1e293b !important;
+      border: 2px solid var(--px-border) !important;
+      padding: 0 5px !important;
+    }
+
+    /* =========================================
+       📊 หลอดพลัง HP / EXP (Progress Bar 8-Bit)
+       ========================================= */
     .progress-track {
-      background: rgba(7, 47, 73, 0.65) !important;
-      border: 1px solid rgba(125, 211, 252, 0.35);
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      background: #e2e8f0 !important;
+      height: 22px !important;
+      padding: 2px !important;
+      box-shadow: inset 2px 2px 0px #94a3b8 !important;
     }
+
     .progress-fill {
-      background: linear-gradient(90deg, #06b6d4, #38bdf8, #34d399) !important;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      border-radius: 0px !important;
+      background: repeating-linear-gradient(
+        90deg,
+        #4ade80 0px,
+        #4ade80 14px,
+        #22c55e 14px,
+        #22c55e 28px
+      ) !important;
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5) !important;
     }
 
-    /* ฟองอากาศลอยขึ้นในน้ำ */
-    .aqua-bubble {
-      position: fixed;
-      bottom: -30px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85), rgba(125, 211, 252, 0.25) 60%, rgba(56, 189, 248, 0.05) 100%);
-      border: 1px solid rgba(224, 242, 254, 0.55);
-      pointer-events: none;
-      z-index: 1;
-      animation: floatBubbleUp linear infinite;
+    #progressText {
+      color: #16a34a !important;
+      font-weight: 700 !important;
     }
 
-    @keyframes floatBubbleUp {
-      0% {
-        transform: translateY(0) translateX(0) scale(0.8);
-        opacity: 0;
-      }
-      15% {
-        opacity: 0.75;
-      }
-      50% {
-        transform: translateY(-50vh) translateX(14px) scale(1);
-      }
-      85% {
-        opacity: 0.6;
-      }
-      100% {
-        transform: translateY(-110vh) translateX(-12px) scale(1.1);
-        opacity: 0;
-      }
+    /* การ์ดสถิติ 4 ช่อง */
+    .stat-card b {
+      font-size: 1.6rem !important;
+      text-shadow: 2px 2px 0px rgba(30, 41, 59, 0.15);
+    }
+    .stat-card.danger { background: #fee2e2 !important; }
+    .stat-card.success { background: #dcfce7 !important; }
+    .stat-card.income { background: #e0f2fe !important; }
+
+    /* ช่องกรอกข้อมูล Input / Select / Textarea */
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    input[type="month"],
+    input[type="file"],
+    select,
+    textarea {
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      background: #ffffff !important;
+      color: #1e293b !important;
+      font-family: 'Pixelify Sans', 'Prompt', sans-serif !important;
+      box-shadow: inset 3px 3px 0px #e2e8f0 !important;
     }
 
-    /* ให้เนื้อหาหลักอยู่เหนือคลื่นตกแต่ง */
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none !important;
+      background: #fefce8 !important;
+      border-color: #0284c7 !important;
+    }
+
+    /* การ์ดสินค้าใน Grid */
+    .product-card {
+      border-radius: 0px !important;
+      border: 3px solid var(--px-border) !important;
+      background: #ffffff !important;
+      box-shadow: var(--px-shadow-sm) !important;
+    }
+
+    /* ปุ่มติดต่อลอยมุมขวาล่าง */
+    .btn-contact-main {
+      background: #fde047 !important;
+      color: #1e293b !important;
+    }
+
+    .btn-scroll-top {
+      background: #38bdf8 !important;
+      color: #1e293b !important;
+    }
+
+    /* ยกเนื้อหาทั้งหมดให้อยู่เหนือคลื่นและเมฆ 8-Bit */
     .app-header,
     .monthly-panel,
-    .queue-container {
-      position: relative;
-      z-index: 2;
+    .queue-container,
+    .floating-contact-wrap,
+    .btn-scroll-top,
+    .modal-backdrop,
+    .lightbox-overlay {
+      z-index: 10;
     }
   </style>
 </head>
 <body>
-  <!-- เอฟเฟกต์ฟองน้ำ / ละอองแสงใต้น้ำลอยพลิ้ว -->
+  <!-- เอฟเฟกต์ฟองน้ำ / ละอองแสงเดิม -->
   <div class="ambient-particles" id="ambientParticles" aria-hidden="true"></div>
-  <!-- ฟองอากาศน้ำทะเลสดใส -->
-  <div id="aquaBubblesContainer" aria-hidden="true"></div>
+  <!-- ก้อนเมฆ 8-Bit ลอยน่ารักๆ -->
+  <div class="pixel-clouds-layer" aria-hidden="true">
+    <div class="px-cloud c1" style="--s:0.9;"></div>
+    <div class="px-cloud c2" style="--s:0.65;"></div>
+    <div class="px-cloud c3" style="--s:0.75;"></div>
+  </div>
+  <!-- ฟองอากาศ & ดาวพิกเซลลอยขึ้น -->
+  <div id="pixelFloatContainer" aria-hidden="true"></div>
   <!-- เอฟเฟกต์ประกายดาวเวลาทำคิวเสร็จ -->
   <canvas id="sparkleCanvas" aria-hidden="true"></canvas>
 
   <div class="promo-marquee-bar">
     <div class="marquee-track">
-      📢 ยินดีต้อนรับสู่ระบบเช็กคิวงาน Real-Time • เคลียร์งานไว อัปเดตสถานะตลอด 24 ชม. • สนใจสั่งซื้อสินค้าหรือสอบถามคิวงานทักแชทได้เลย! ✨ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🎣 บริการฟาร์ม Coin &amp; รับทำทุกเบ็ดในเกม รวดเร็ว ปลอดภัย ไว้ใจได้ 100% 💎
+      👾 ยินดีต้อนรับสู่ระบบเช็กคิวงาน Real-Time • เคลียร์งานไว อัปเดตสถานะตลอด 24 ชม. • สนใจสั่งซื้อสินค้าหรือสอบถามคิวงานทักแชทได้เลย! ⭐ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🎣 บริการฟาร์ม Coin &amp; รับทำทุกเบ็ดในเกม รวดเร็ว ปลอดภัย ไว้ใจได้ 100% 💎
     </div>
-  </div>
-
-  <!-- คลื่นน้ำตกแต่งใต้แถบวิ่งด้านบน -->
-  <div class="aqua-top-waves" aria-hidden="true">
-    <svg class="wave-back" viewBox="0 0 1200 120" preserveAspectRatio="none">
-      <path d="M0,32 C200,95 400,-15 600,45 C800,105 1000,5 1200,55 L1200,0 L0,0 Z" fill="#38bdf8"></path>
-    </svg>
-    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
-      <path d="M0,45 C250,10 450,95 700,35 C900,-10 1050,75 1200,30 L1200,0 L0,0 Z" fill="#0ea5e9" fill-opacity="0.65"></path>
-    </svg>
   </div>
 
   <header class="app-header">
     <div class="header-top">
       <div>
-        <h1 class="shimmer-title">🌊 ระบบจัดการคิวงาน</h1>
+        <h1 class="shimmer-title">🎮 ระบบจัดการคิวงาน</h1>
         <div class="status-row">
           <div class="live-status" id="liveStatus">
             <span class="pulse-dot"></span>
             <span id="liveStatusText">กำลังเชื่อมต่อ Real-Time...</span>
           </div>
-          <span class="visitor-badge" id="visitorBadge">👁️ เข้าชม <b id="visitorCount">0</b></span>
+          <span class="visitor-badge" id="visitorBadge">👾 เข้าชม <b id="visitorCount">0</b></span>
         </div>
       </div>
       <div class="header-actions">
@@ -270,7 +509,7 @@
             <img src="coin.png" alt="Coin">
           </div>
           <div class="coin-text">
-            <span class="coin-label">สต็อก Coin คงเหลือ</span>
+            <span class="coin-label">💰 สต็อก Coin คงเหลือ</span>
             <b class="coin-amount" id="coinDisplay">0</b>
           </div>
         </div>
@@ -286,7 +525,7 @@
             <img src="rod.png" alt="รับจ้างทำทุกเบ็ดในเกม" style="transform: scale(1.24);">
           </div>
           <div class="coin-text">
-            <span class="coin-label">บริการฟาร์ม &amp; ปลดล็อก</span>
+            <span class="coin-label">🎣 บริการฟาร์ม &amp; ปลดล็อก</span>
             <b class="rod-service-title">รับจ้างทำทุกเบ็ดในเกม</b>
           </div>
         </div>
@@ -298,7 +537,7 @@
             <img src="11348.png" alt="ทุกงานเล่นมือไม่ใช้โปร บอท">
           </div>
           <div class="coin-text">
-            <span class="coin-label">ปลอดภัย 100%</span>
+            <span class="coin-label">🛡️ ปลอดภัย 100%</span>
             <b class="rod-service-title">ทุกงานเล่นมือไม่ใช้โปร บอท</b>
           </div>
         </div>
@@ -310,7 +549,7 @@
             <img src="11379.png" alt="Live ทุกวัน 19.00 เป็นต้นไป">
           </div>
           <div class="coin-text">
-            <span class="coin-label">มาเล่นด้วยกันได้</span>
+            <span class="coin-label">📺 มาเล่นด้วยกันได้</span>
             <b class="rod-service-title">Live ทุกวัน 19.00 เป็นต้นไป</b>
           </div>
         </div>
@@ -341,7 +580,7 @@
     <div class="queue-progress-box">
       <div class="progress-header">
         <span>⚡ ความคืบหน้าคิวงานทั้งหมด</span>
-        <span id="progressText" style="color:#67e8f9;">เสร็จแล้ว 0/0 คิว (0%)</span>
+        <span id="progressText">เสร็จแล้ว 0/0 คิว (0%)</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill" id="progressBarFill"></div>
@@ -403,17 +642,30 @@
     </div>
   </main>
 
-  <!-- คลื่นน้ำทะเลพลิ้วไหวด้านล่างสุดของหน้าจอ -->
-  <div class="aqua-bottom-waves" aria-hidden="true">
-    <svg class="wave-layer-1" viewBox="0 0 1440 120" preserveAspectRatio="none">
-      <path d="M0,40 C240,110 480,-20 720,40 C960,100 1200,-10 1440,40 L1440,120 L0,120 Z" fill="#38bdf8"></path>
-    </svg>
-    <svg class="wave-layer-2" viewBox="0 0 1440 120" preserveAspectRatio="none">
-      <path d="M0,65 C280,10 520,115 720,60 C940,5 1180,105 1440,55 L1440,120 L0,120 Z" fill="#22d3ee"></path>
-    </svg>
-    <svg class="wave-layer-3" viewBox="0 0 1440 120" preserveAspectRatio="none">
-      <path d="M0,80 C320,125 460,25 720,75 C980,125 1160,30 1440,80 L1440,120 L0,120 Z" fill="#bae6fd"></path>
-    </svg>
+  <!-- คลื่นน้ำ 8-Bit แบบขั้นบันไดพิกเซลด้านล่างจอ -->
+  <div class="pixel-waves-footer" aria-hidden="true">
+    <!-- คลื่นชั้นหลัง -->
+    <div class="px-wave-track back">
+      <svg class="px-wave-svg" viewBox="0 0 160 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+        <path d="M0,12 H10 V8 H20 V4 H40 V8 H50 V12 H70 V16 H90 V12 H100 V8 H110 V4 H130 V8 H140 V12 H160 V24 H0 Z" fill="#0ea5e9"/>
+        <path d="M20,4 H40 V6 H20 Z M110,4 H130 V6 H110 Z" fill="#bae6fd"/>
+      </svg>
+      <svg class="px-wave-svg" viewBox="0 0 160 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+        <path d="M0,12 H10 V8 H20 V4 H40 V8 H50 V12 H70 V16 H90 V12 H100 V8 H110 V4 H130 V8 H140 V12 H160 V24 H0 Z" fill="#0ea5e9"/>
+        <path d="M20,4 H40 V6 H20 Z M110,4 H130 V6 H110 Z" fill="#bae6fd"/>
+      </svg>
+    </div>
+    <!-- คลื่นชั้นหน้า -->
+    <div class="px-wave-track front">
+      <svg class="px-wave-svg" viewBox="0 0 160 20" preserveAspectRatio="none" shape-rendering="crispEdges">
+        <path d="M0,10 H15 V6 H35 V10 H50 V14 H75 V10 H90 V6 H115 V10 H130 V14 H160 V20 H0 Z" fill="#38bdf8"/>
+        <path d="M15,6 H35 V8 H15 Z M90,6 H115 V8 H90 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="px-wave-svg" viewBox="0 0 160 20" preserveAspectRatio="none" shape-rendering="crispEdges">
+        <path d="M0,10 H15 V6 H35 V10 H50 V14 H75 V10 H90 V6 H115 V10 H130 V14 H160 V20 H0 Z" fill="#38bdf8"/>
+        <path d="M15,6 H35 V8 H15 Z M90,6 H115 V8 H90 Z" fill="#ffffff"/>
+      </svg>
+    </div>
   </div>
 
   <div class="modal-backdrop" id="modalBackdrop">
@@ -521,7 +773,7 @@
   <div id="toast" class="toast"></div>
 
   <!-- ปุ่มเลื่อนขึ้นด้านบนสุด -->
-  <button type="button" class="btn-scroll-top" id="btnScrollTop" title="เลื่อนขึ้นด้านบน" aria-label="เลื่อนขึ้นด้านบน">↑</button>
+  <button type="button" class="btn-scroll-top" id="btnScrollTop" title="เลื่อนขึ้นด้านบน" aria-label="เลื่อนขึ้นด้านบน">▲</button>
 
   <div class="floating-contact-wrap" id="floatingContact">
     <div class="contact-menu">
@@ -545,21 +797,17 @@
   </div>
 
   <script>
-    // สร้างฟองน้ำทะเลลอยขึ้นอัตโนมัติ (ไม่กระทบ app.js เดิม)
+    // สร้างฟองพิกเซล & ดาว 8-Bit ลอยขึ้น (ไม่กระทบ app.js เดิม)
     (function () {
-      const container = document.getElementById('aquaBubblesContainer');
+      const container = document.getElementById('pixelFloatContainer');
       if (!container) return;
-      const bubbleCount = 18;
-      for (let i = 0; i < bubbleCount; i++) {
-        const b = document.createElement('span');
-        b.className = 'aqua-bubble';
-        const size = Math.random() * 14 + 6;
-        b.style.width = size + 'px';
-        b.style.height = size + 'px';
-        b.style.left = (Math.random() * 98) + '%';
-        b.style.animationDuration = (Math.random() * 7 + 6) + 's';
-        b.style.animationDelay = (Math.random() * 6) + 's';
-        container.appendChild(b);
+      for (let i = 0; i < 16; i++) {
+        const el = document.createElement('div');
+        el.className = 'px-float-item ' + (i % 3 === 0 ? 'px-star-box' : 'px-bubble-box');
+        el.style.left = (Math.random() * 96 + 2) + '%';
+        el.style.animationDuration = (Math.random() * 7 + 7) + 's';
+        el.style.animationDelay = (Math.random() * 6) + 's';
+        container.appendChild(el);
       }
     })();
   </script>
