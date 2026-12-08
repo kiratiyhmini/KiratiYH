@@ -73,6 +73,36 @@ app.post('/api/products', async (req, res) => {
   res.json({ success: true, products });
 });
 
+// ช่องทางแก้ไขสินค้าผ่าน HTTP
+app.put('/api/products/:id', async (req, res) => {
+  const { password, category, image, name, price } = req.body || {};
+  const productId = req.params.id;
+
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!name || !price) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+
+  const index = products.findIndex(p => p.id === productId);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  products[index] = {
+    ...products[index],
+    category: String(category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
+    image: image ? String(image) : products[index].image,
+    name: String(name).trim(),
+    price: String(price).trim()
+  };
+
+  await saveDataToCloud();
+  io.emit('update_products', products);
+  res.json({ success: true, products });
+});
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -207,6 +237,23 @@ io.on('connection', (socket) => {
     });
     await saveDataToCloud();
     io.emit('update_products', products);
+  });
+
+  socket.on('admin_edit_product', async (updatedProduct) => {
+    if (!socket.data.isAdmin) return;
+    if (!updatedProduct || !updatedProduct.id || !updatedProduct.name || !updatedProduct.price) return;
+    const index = products.findIndex(p => p.id === updatedProduct.id);
+    if (index !== -1) {
+      products[index] = {
+        ...products[index],
+        category: String(updatedProduct.category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
+        image: updatedProduct.image ? String(updatedProduct.image) : products[index].image,
+        name: String(updatedProduct.name).trim(),
+        price: String(updatedProduct.price).trim()
+      };
+      await saveDataToCloud();
+      io.emit('update_products', products);
+    }
   });
 
   socket.on('admin_delete_product', async (productId) => {
