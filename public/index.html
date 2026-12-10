@@ -278,22 +278,6 @@
     }
     .product-grid > * { transition: box-shadow .25s ease, transform .25s ease; }
     .product-grid > *:hover { transform: translateY(-3px); }
-    .fantasy-theme-toggle {
-      position: fixed; right: 14px; top: 14px; z-index: 50;
-      border: 1px solid rgba(186,230,253,.7); border-radius: 999px;
-      padding: 9px 13px; color: #ecfeff; font: 600 13px Prompt, sans-serif;
-      background: rgba(8,47,73,.86); backdrop-filter: blur(10px);
-      box-shadow: 0 4px 18px rgba(6,182,212,.28); cursor: pointer;
-    }
-    .fantasy-mascot-bubble {
-      position: absolute; right: 76px; bottom: 54px; max-width: min(230px,62vw);
-      padding: 10px 13px; border-radius: 16px 16px 4px 16px;
-      color: #ecfeff; background: rgba(8,47,73,.94);
-      border: 1px solid rgba(165,243,252,.65); box-shadow: 0 0 18px rgba(34,211,238,.25);
-      font: 500 12px/1.5 Prompt,sans-serif; opacity: 0; transform: translateY(7px);
-      transition: .25s ease; pointer-events: none;
-    }
-    .fantasy-mascot-bubble.show { opacity: 1; transform: translateY(0); }
     #web-pet-container { z-index: 12; cursor: pointer; }
     .fantasy-spark {
       position: absolute; left: var(--x); top: var(--y); color: #cffafe;
@@ -305,27 +289,7 @@
       35% { opacity: 1; }
       100% { opacity: 0; transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.4) rotate(100deg); }
     }
-    body.fantasy-night { --fantasy-glow: rgba(129,140,248,.48); }
-    body.fantasy-night::before {
-      background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,.27), rgba(30,41,100,.13) 48%, transparent 78%);
-      animation-duration: 11s;
-    }
-    body.fantasy-night .promo-marquee-bar {
-      background: linear-gradient(90deg,#172554,#312e81,#164e63,#172554) !important;
-    }
-    body.fantasy-night .sheen-card, body.fantasy-night .stat-card,
-    body.fantasy-night .queue-card, body.fantasy-night .product-section,
-    body.fantasy-night .monthly-panel {
-      background: rgba(15,23,65,.72) !important;
-      border-color: rgba(165,180,252,.4) !important;
-    }
     @media (max-width: 600px) {
-      .fantasy-theme-toggle { top: auto; bottom: 82px; right: 12px; padding: 8px 11px; font-size: 12px; }
-      .fantasy-jelly { opacity: .46; }
-      .fantasy-fish { opacity: .4; }
-      .fantasy-mascot-bubble { right: 68px; bottom: 48px; font-size: 11px; }
-      .product-grid > *:hover, .sheen-card:hover, .stat-card:hover { transform: none; }
-    }
     @media (prefers-reduced-motion: reduce) {
       .fantasy-jelly, .fantasy-fish, .fantasy-spark { animation: none !important; }
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -711,42 +675,6 @@
       });
     }
 
-    // Day/night toggle changes visual styling only.
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'fantasy-theme-toggle';
-    toggle.textContent = '🌙 โหมดกลางคืน';
-    toggle.setAttribute('aria-pressed', 'false');
-    toggle.addEventListener('click', () => {
-      const night = document.body.classList.toggle('fantasy-night');
-      toggle.textContent = night ? '☀️ โหมดกลางวัน' : '🌙 โหมดกลางคืน';
-      toggle.setAttribute('aria-pressed', String(night));
-    });
-    document.body.appendChild(toggle);
-
-    // Speech bubble uses the existing mascot image/widget.
-    const pet = document.getElementById('web-pet-container');
-    if (pet) {
-      const bubble = document.createElement('div');
-      bubble.className = 'fantasy-mascot-bubble';
-      pet.appendChild(bubble);
-      const messages = [
-        'สวัสดีจ้า! 🌊 มีอะไรให้ช่วยเรียกเราได้เลย',
-        'อย่าลืมเช็กสถานะคิวงานนะ! ✨',
-        'ขอบคุณที่แวะมาเยี่ยมชมจ้า 🐠',
-        'กำลังมองหาสินค้าอยู่หรือเปล่า? 💎'
-      ];
-      let messageIndex = 0;
-      let hideTimer;
-      const speak = () => {
-        bubble.textContent = messages[messageIndex++ % messages.length];
-        bubble.classList.add('show');
-        window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => bubble.classList.remove('show'), 3600);
-      };
-      pet.addEventListener('click', speak);
-      window.setTimeout(speak, 1800);
-    }
 
     // Small click sparkles; ignore form controls to avoid visual clutter while typing.
     if (!reduceMotion) {
