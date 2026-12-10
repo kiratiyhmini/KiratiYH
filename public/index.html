@@ -219,6 +219,118 @@
       position: relative;
       z-index: 2;
     }
+
+    /* Fantasy Ocean: decorative layers stay behind content and never capture taps */
+    :root { --fantasy-glow: rgba(103,232,249,.55); }
+    body { isolation: isolate; }
+    #fantasyDecor, #fantasySparkles {
+      position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+      contain: layout paint;
+    }
+    #fantasyDecor { z-index: 1; }
+    #fantasySparkles { z-index: 40; }
+    .fantasy-jelly {
+      position: absolute; bottom: -120px; left: var(--left);
+      width: var(--size); height: calc(var(--size) * 1.2);
+      opacity: .7; filter: drop-shadow(0 0 12px rgba(103,232,249,.8));
+      animation: fantasyJellyRise var(--duration) linear var(--delay) infinite;
+    }
+    .fantasy-jelly .bell {
+      position: absolute; top: 0; left: 8%; width: 84%; height: 55%;
+      border-radius: 55% 55% 35% 35%;
+      background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.95), rgba(125,211,252,.72) 38%, rgba(129,140,248,.4) 78%);
+      border: 1px solid rgba(224,242,254,.8);
+      box-shadow: inset 0 0 13px rgba(255,255,255,.45), 0 0 18px rgba(34,211,238,.45);
+    }
+    .fantasy-jelly .tentacles {
+      position: absolute; top: 48%; left: 20%; width: 60%; height: 50%;
+      border-left: 2px solid rgba(165,243,252,.7);
+      border-right: 2px solid rgba(165,243,252,.7);
+      border-radius: 0 0 45% 45%;
+    }
+    @keyframes fantasyJellyRise {
+      0% { transform: translate3d(0,0,0) rotate(-7deg); opacity: 0; }
+      12% { opacity: .7; }
+      50% { transform: translate3d(22px,-55vh,0) rotate(8deg); }
+      88% { opacity: .55; }
+      100% { transform: translate3d(-12px,-115vh,0) rotate(-5deg); opacity: 0; }
+    }
+    .fantasy-fish {
+      position: absolute; left: -110px; top: var(--top);
+      white-space: nowrap; font-size: var(--size); opacity: .58;
+      filter: drop-shadow(0 0 7px rgba(103,232,249,.7));
+      animation: fantasyFishSwim var(--duration) linear var(--delay) infinite;
+    }
+    @keyframes fantasyFishSwim {
+      from { transform: translateX(-10vw); }
+      48% { transform: translateX(55vw) translateY(-13px); }
+      50% { transform: translateX(58vw) translateY(-13px) scaleX(-1); }
+      to { transform: translateX(115vw) translateY(8px) scaleX(-1); }
+    }
+    .sheen-card, .stat-card, .queue-card, .product-section, .monthly-panel {
+      transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+    }
+    .sheen-card:hover, .stat-card:hover, .queue-card:hover,
+    .product-grid > *:hover, .monthly-stat:hover {
+      border-color: rgba(165,243,252,.9) !important;
+      box-shadow: 0 0 0 1px rgba(103,232,249,.18), 0 0 22px var(--fantasy-glow),
+                  inset 0 1px 0 rgba(255,255,255,.25) !important;
+    }
+    .product-grid > * { transition: box-shadow .25s ease, transform .25s ease; }
+    .product-grid > *:hover { transform: translateY(-3px); }
+    .fantasy-theme-toggle {
+      position: fixed; right: 14px; top: 14px; z-index: 50;
+      border: 1px solid rgba(186,230,253,.7); border-radius: 999px;
+      padding: 9px 13px; color: #ecfeff; font: 600 13px Prompt, sans-serif;
+      background: rgba(8,47,73,.86); backdrop-filter: blur(10px);
+      box-shadow: 0 4px 18px rgba(6,182,212,.28); cursor: pointer;
+    }
+    .fantasy-mascot-bubble {
+      position: absolute; right: 76px; bottom: 54px; max-width: min(230px,62vw);
+      padding: 10px 13px; border-radius: 16px 16px 4px 16px;
+      color: #ecfeff; background: rgba(8,47,73,.94);
+      border: 1px solid rgba(165,243,252,.65); box-shadow: 0 0 18px rgba(34,211,238,.25);
+      font: 500 12px/1.5 Prompt,sans-serif; opacity: 0; transform: translateY(7px);
+      transition: .25s ease; pointer-events: none;
+    }
+    .fantasy-mascot-bubble.show { opacity: 1; transform: translateY(0); }
+    #web-pet-container { z-index: 12; cursor: pointer; }
+    .fantasy-spark {
+      position: absolute; left: var(--x); top: var(--y); color: #cffafe;
+      font-size: var(--size); text-shadow: 0 0 8px #67e8f9, 0 0 18px #fff;
+      animation: fantasySparkPop .75s ease-out forwards;
+    }
+    @keyframes fantasySparkPop {
+      0% { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(0); }
+      35% { opacity: 1; }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.4) rotate(100deg); }
+    }
+    body.fantasy-night { --fantasy-glow: rgba(129,140,248,.48); }
+    body.fantasy-night::before {
+      background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,.27), rgba(30,41,100,.13) 48%, transparent 78%);
+      animation-duration: 11s;
+    }
+    body.fantasy-night .promo-marquee-bar {
+      background: linear-gradient(90deg,#172554,#312e81,#164e63,#172554) !important;
+    }
+    body.fantasy-night .sheen-card, body.fantasy-night .stat-card,
+    body.fantasy-night .queue-card, body.fantasy-night .product-section,
+    body.fantasy-night .monthly-panel {
+      background: rgba(15,23,65,.72) !important;
+      border-color: rgba(165,180,252,.4) !important;
+    }
+    @media (max-width: 600px) {
+      .fantasy-theme-toggle { top: auto; bottom: 82px; right: 12px; padding: 8px 11px; font-size: 12px; }
+      .fantasy-jelly { opacity: .46; }
+      .fantasy-fish { opacity: .4; }
+      .fantasy-mascot-bubble { right: 68px; bottom: 48px; font-size: 11px; }
+      .product-grid > *:hover, .sheen-card:hover, .stat-card:hover { transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fantasy-jelly, .fantasy-fish, .fantasy-spark { animation: none !important; }
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+
   </style>
 </head>
 <body>
@@ -564,6 +676,103 @@
       }
     })();
   </script>
+
+  <script>
+  (() => {
+    // All additions are isolated from the existing queue, product and Socket.IO code.
+    const reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const decor = document.createElement('div');
+    decor.id = 'fantasyDecor';
+    decor.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(decor);
+
+    if (!reduceMotion) {
+      for (let i = 0; i < 4; i++) {
+        const jelly = document.createElement('div');
+        jelly.className = 'fantasy-jelly';
+        jelly.style.setProperty('--size', (34 + Math.random() * 28) + 'px');
+        jelly.style.setProperty('--left', (5 + Math.random() * 88) + '%');
+        jelly.style.setProperty('--duration', (19 + Math.random() * 13) + 's');
+        jelly.style.setProperty('--delay', (-Math.random() * 24) + 's');
+        jelly.innerHTML = '<span class="bell"></span><span class="tentacles"></span>';
+        decor.appendChild(jelly);
+      }
+      ['🐟 🐠', '🐠 🐟 🐟', '🐟 🐠'].forEach((school, i) => {
+        const fish = document.createElement('div');
+        fish.className = 'fantasy-fish';
+        fish.textContent = school;
+        fish.style.setProperty('--top', (18 + i * 25) + '%');
+        fish.style.setProperty('--size', (15 + i * 2) + 'px');
+        fish.style.setProperty('--duration', (30 + i * 9) + 's');
+        fish.style.setProperty('--delay', (-i * 8) + 's');
+        decor.appendChild(fish);
+      });
+    }
+
+    // Day/night toggle changes visual styling only.
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'fantasy-theme-toggle';
+    toggle.textContent = '🌙 โหมดกลางคืน';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.addEventListener('click', () => {
+      const night = document.body.classList.toggle('fantasy-night');
+      toggle.textContent = night ? '☀️ โหมดกลางวัน' : '🌙 โหมดกลางคืน';
+      toggle.setAttribute('aria-pressed', String(night));
+    });
+    document.body.appendChild(toggle);
+
+    // Speech bubble uses the existing mascot image/widget.
+    const pet = document.getElementById('web-pet-container');
+    if (pet) {
+      const bubble = document.createElement('div');
+      bubble.className = 'fantasy-mascot-bubble';
+      pet.appendChild(bubble);
+      const messages = [
+        'สวัสดีจ้า! 🌊 มีอะไรให้ช่วยเรียกเราได้เลย',
+        'อย่าลืมเช็กสถานะคิวงานนะ! ✨',
+        'ขอบคุณที่แวะมาเยี่ยมชมจ้า 🐠',
+        'กำลังมองหาสินค้าอยู่หรือเปล่า? 💎'
+      ];
+      let messageIndex = 0;
+      let hideTimer;
+      const speak = () => {
+        bubble.textContent = messages[messageIndex++ % messages.length];
+        bubble.classList.add('show');
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => bubble.classList.remove('show'), 3600);
+      };
+      pet.addEventListener('click', speak);
+      window.setTimeout(speak, 1800);
+    }
+
+    // Small click sparkles; ignore form controls to avoid visual clutter while typing.
+    if (!reduceMotion) {
+      const sparkleLayer = document.createElement('div');
+      sparkleLayer.id = 'fantasySparkles';
+      sparkleLayer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(sparkleLayer);
+      document.addEventListener('click', event => {
+        if (event.target.closest('input, textarea, select')) return;
+        for (let i = 0; i < 5; i++) {
+          const star = document.createElement('span');
+          star.className = 'fantasy-spark';
+          star.textContent = i % 2 ? '✦' : '✧';
+          star.style.setProperty('--x', event.clientX + 'px');
+          star.style.setProperty('--y', event.clientY + 'px');
+          star.style.setProperty('--dx', (Math.random() * 70 - 35) + 'px');
+          star.style.setProperty('--dy', (Math.random() * 70 - 35) + 'px');
+          star.style.setProperty('--size', (10 + Math.random() * 10) + 'px');
+          sparkleLayer.appendChild(star);
+          window.setTimeout(() => star.remove(), 800);
+        }
+      }, { passive: true });
+    }
+  })();
+  </script>
+
   <script src="app.js"></script>
 </body>
 </html>
