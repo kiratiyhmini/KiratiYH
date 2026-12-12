@@ -290,59 +290,65 @@
       100% { opacity: 0; transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.4) rotate(100deg); }
     }
     @media (max-width: 600px) {
+      /* Mobile-specific layout rules are defined below for the banner gallery. */
+    }
     @media (prefers-reduced-motion: reduce) {
       .fantasy-jelly, .fantasy-fish, .fantasy-spark { animation: none !important; }
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
 
 
-    /* Fisch promotional banners beneath the Real-Time status */
+    /* Responsive Fisch banner gallery — constrained to the site's content width */
     .fisch-banner-gallery {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      width: min(100%, 1040px);
-      margin: 18px 0 4px;
+      gap: clamp(8px, 1.5vw, 14px);
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      margin: 16px 0 18px;
       position: relative;
       z-index: 3;
     }
     .fisch-banner-frame {
       display: block;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       overflow: hidden;
-      border-radius: 16px;
       padding: 4px;
-      background: linear-gradient(135deg, rgba(224,249,255,.95), rgba(34,211,238,.85), rgba(14,165,233,.9));
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(224,249,255,.98), rgba(34,211,238,.9), rgba(14,165,233,.95));
       border: 1px solid rgba(186,230,253,.9);
-      box-shadow: 0 0 0 1px rgba(8,145,178,.28),
-                  0 7px 22px rgba(3,105,161,.3),
-                  0 0 20px rgba(34,211,238,.22),
-                  inset 0 1px 0 rgba(255,255,255,.85);
+      box-shadow: 0 0 0 1px rgba(8,145,178,.25), 0 7px 22px rgba(3,105,161,.28), 0 0 18px rgba(34,211,238,.2), inset 0 1px 0 rgba(255,255,255,.85);
       transition: transform .25s ease, box-shadow .25s ease;
     }
     .fisch-banner-frame:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 0 0 1px rgba(224,242,254,.9),
-                  0 10px 28px rgba(14,165,233,.42),
-                  0 0 25px rgba(103,232,249,.35);
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 1px rgba(224,242,254,.9), 0 10px 25px rgba(14,165,233,.38), 0 0 22px rgba(103,232,249,.3);
     }
     .fisch-banner-frame img {
       display: block;
       width: 100%;
+      max-width: 100%;
       height: auto;
       aspect-ratio: 8 / 3;
-      object-fit: cover;
-      border-radius: 12px;
+      object-fit: contain;
+      border-radius: 11px;
     }
     @media (max-width: 700px) {
       .fisch-banner-gallery {
-        grid-template-columns: 1fr;
-        gap: 11px;
-        margin-top: 14px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        margin: 13px 0 16px;
       }
-      .fisch-banner-frame { border-radius: 13px; padding: 3px; }
+      .fisch-banner-frame { padding: 3px; border-radius: 13px; }
       .fisch-banner-frame img { border-radius: 10px; }
     }
-
+    @media (prefers-reduced-motion: reduce) {
+      .fisch-banner-frame { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -380,19 +386,21 @@
           </div>
           <span class="visitor-badge" id="visitorBadge">👁️ เข้าชม <b id="visitorCount">0</b></span>
         </div>
-        <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
-          <div class="fisch-banner-frame">
-            <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
-          </div>
-          <div class="fisch-banner-frame">
-            <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
-          </div>
-        </div>
       </div>
       <div class="header-actions">
         <button class="btn-role" id="btnToggleRole">🔒 เข้าสู่ระบบแอดมิน</button>
         <button class="btn-primary admin-only glow-btn" id="btnOpenModal">+ เพิ่มคิว</button>
       </div>
+    </div>
+
+    <!-- Fisch banners: full width of the site content, not the header's flex column -->
+    <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
+      <a class="fisch-banner-frame" href="12132.jpg" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างทำเบ็ด Fisch ขนาดเต็ม">
+        <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
+      </a>
+      <a class="fisch-banner-frame" href="12130.png" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างเก็บเวล Fisch ขนาดเต็ม">
+        <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
+      </a>
     </div>
 
     <div class="top-info-row">
