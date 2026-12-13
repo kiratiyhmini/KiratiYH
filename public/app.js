@@ -939,7 +939,9 @@ tabButtons.forEach(btn => {
   }
 
   productGrid.addEventListener('click', function(e) {
-    if (e.target.closest('.btn-del-product') || e.target.closest('.btn-edit-product') || e.target.closest('.product-admin-actions')) return;
+    // ไม่เปิด Lightbox เมื่อคลิกส่วนจัดการสินค้าในหน้าแอดมิน
+    // โดยเฉพาะช่องกรอกจำนวนสต๊อกและปุ่มบันทึก ซึ่งอยู่ภายในการ์ดสินค้า
+    if (e.target.closest('.product-stock-admin, .product-admin-actions, .btn-del-product, .btn-edit-product, input, button, select, textarea, label')) return;
     const card = e.target.closest('.product-card');
     if (!card) return;
 
