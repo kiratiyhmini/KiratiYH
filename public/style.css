@@ -1616,3 +1616,16 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   .monthly-actions label { width: 100%; }
   .monthly-actions input { flex: 1; min-width: 130px; }
 }
+
+
+/* ช่องจัดการสต๊อก แสดงเฉพาะโหมดแอดมิน */
+.product-stock-admin {
+  display: grid; grid-template-columns: 1fr 74px; align-items: center; gap: 6px;
+  margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.16);
+  color: #dbeafe; font-size: .72rem;
+}
+.product-stock-admin label { grid-column: 1 / -1; font-weight: 700; }
+.product-stock-admin input { min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 7px;
+  border: 1px solid rgba(125,211,252,.45); border-radius: 7px; background: rgba(15,23,42,.72); color: #fff; }
+.btn-save-stock { padding: 6px 4px; border: 0; border-radius: 7px; color: #052e16; font-size: .68rem; font-weight: 800;
+  background: linear-gradient(135deg,#86efac,#34d399); cursor: pointer; }

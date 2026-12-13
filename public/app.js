@@ -381,6 +381,11 @@ function renderProducts() {
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
+          ${isAdmin ? `<div class="product-stock-admin">
+            <label>📦 คงเหลือ</label>
+            <input type="number" min="0" step="1" value="${Math.max(0, Number(p.stock) || 0)}" id="stock-${escapeHtml(p.id)}" inputmode="numeric">
+            <button type="button" class="btn-save-stock" onclick="saveProductStock('${escapeHtml(p.id)}')">บันทึกสต๊อก</button>
+          </div>` : ''}
         </div>
         ${isAdmin ? `
           <div class="product-admin-actions">
@@ -468,6 +473,8 @@ if (productFileInput) {
 function resetProductForm() {
   if (productForm) productForm.reset();
   if (editProductIdInput) editProductIdInput.value = '';
+  const stockInput = document.getElementById('productStockInput');
+  if (stockInput) stockInput.value = '0';
   if (productModalTitle) productModalTitle.textContent = 'เพิ่มสินค้าใหม่';
   if (productFileLabel) productFileLabel.textContent = 'เลือกรูปสินค้าจากเครื่อง *';
   if (productFileInput) productFileInput.required = true;
@@ -518,6 +525,8 @@ window.openEditProduct = function(id) {
   if (categorySelect) categorySelect.value = getNormalizedCategory(prod.category);
   if (nameInput) nameInput.value = prod.name || '';
   if (priceInput) priceInput.value = prod.price || '';
+  const stockInput = document.getElementById('productStockInput');
+  if (stockInput) stockInput.value = Math.max(0, Number(prod.stock) || 0);
 
   if (prod.image && productPreviewImg && productPreviewBox) {
     productPreviewImg.src = prod.image;
@@ -547,6 +556,8 @@ async function handleSaveProduct(e) {
   const category = categoryInput ? categoryInput.value : DEFAULT_PRODUCT_CATEGORY;
   const name = nameInput ? nameInput.value.trim() : '';
   const price = priceInput ? priceInput.value.trim() : '';
+  const stockInput = document.getElementById('productStockInput');
+  const stock = stockInput ? Math.max(0, Math.floor(Number(stockInput.value) || 0)) : (existingProduct ? Number(existingProduct.stock) || 0 : 0);
 
   if (!isEditing && !file) {
     alert('กรุณาเลือกรูปสินค้าจากเครื่องก่อนกดบันทึก');
@@ -588,7 +599,8 @@ async function handleSaveProduct(e) {
         category: category,
         image: finalImageUrl,
         name: name,
-        price: price
+        price: price,
+        stock: stock
       })
     });
 
@@ -636,6 +648,15 @@ async function handleSaveProduct(e) {
 if (productForm) {
   productForm.onsubmit = handleSaveProduct;
 }
+
+window.saveProductStock = function(id) {
+  if (!isAdmin) return;
+  const input = document.getElementById(`stock-${id}`);
+  const stock = Number(input && input.value);
+  if (!Number.isInteger(stock) || stock < 0) { alert('กรุณาใส่จำนวนตั้งแต่ 0 ชิ้นขึ้นไป'); return; }
+  socket.emit('admin_update_product_stock', { id, stock });
+  showToast('📦 บันทึกจำนวนสต๊อกแล้ว');
+};
 
 window.deleteProduct = function(id) {
   if (!isAdmin) return;
