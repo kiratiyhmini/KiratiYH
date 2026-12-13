@@ -29,6 +29,16 @@ let currentCoin = '0';
 let products = [];
 let totalVisitors = 0;
 
+function sanitizeProductForViewer(item) {
+  const { stock, ...publicProduct } = item || {};
+  return publicProduct;
+}
+
+function emitProductsUpdate() {
+  io.to('admins').emit('update_products', products);
+  io.to('viewers').emit('update_products', products.map(sanitizeProductForViewer));
+}
+
 function sanitizeForViewer(item) {
   return {
     id: item.id,
@@ -45,14 +55,14 @@ app.get('/api/data', (req, res) => {
   res.json({
     queues: queues.map(sanitizeForViewer),
     coin: currentCoin,
-    products: products,
+    products: products.map(sanitizeProductForViewer),
     visitors: totalVisitors
   });
 });
 
 // ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
 app.post('/api/products', async (req, res) => {
-  const { password, category, image, name, price } = req.body || {};
+  const { password, category, image, name, price, stock } = req.body || {};
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -65,17 +75,18 @@ app.post('/api/products', async (req, res) => {
     category: String(category || DEFAULT_PRODUCT_CATEGORY).trim(),
     image: String(image),
     name: String(name).trim(),
-    price: String(price).trim()
+    price: String(price).trim(),
+    stock: Math.max(0, Math.floor(Number(stock) || 0))
   });
 
   await saveDataToCloud();
-  io.emit('update_products', products);
+  emitProductsUpdate();
   res.json({ success: true, products });
 });
 
 // ช่องทางแก้ไขสินค้าผ่าน HTTP
 app.put('/api/products/:id', async (req, res) => {
-  const { password, category, image, name, price } = req.body || {};
+  const { password, category, image, name, price, stock } = req.body || {};
   const productId = req.params.id;
 
   if (password !== ADMIN_PASSWORD) {
@@ -95,11 +106,12 @@ app.put('/api/products/:id', async (req, res) => {
     category: String(category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
     image: image ? String(image) : products[index].image,
     name: String(name).trim(),
-    price: String(price).trim()
+    price: String(price).trim(),
+    stock: Math.max(0, Math.floor(Number(stock) || 0))
   };
 
   await saveDataToCloud();
-  io.emit('update_products', products);
+  emitProductsUpdate();
   res.json({ success: true, products });
 });
 
@@ -133,6 +145,7 @@ async function loadDataFromCloud() {
     if (productRecord && Array.isArray(productRecord.items)) {
       products = productRecord.items.map(item => ({
         ...item,
+        stock: Math.max(0, Math.floor(Number(item.stock) || 0)),
         category: item.category || DEFAULT_PRODUCT_CATEGORY
       }));
     }
@@ -188,7 +201,7 @@ io.on('connection', (socket) => {
   socket.join('viewers');
   socket.emit('init_data', queues.map(sanitizeForViewer));
   socket.emit('update_coin', currentCoin);
-  socket.emit('update_products', products);
+  socket.emit('update_products', products.map(sanitizeProductForViewer));
   socket.emit('visitor_count', totalVisitors);
 
   socket.on('register_visit', async () => {
@@ -216,6 +229,7 @@ io.on('connection', (socket) => {
     socket.leave('admins');
     socket.join('viewers');
     socket.emit('init_data', queues.map(sanitizeForViewer));
+    socket.emit('update_products', products.map(sanitizeProductForViewer));
   });
 
   socket.on('admin_update_coin', async (newCoin) => {
@@ -233,10 +247,11 @@ io.on('connection', (socket) => {
       category: String(newProduct.category || DEFAULT_PRODUCT_CATEGORY).trim(),
       image: String(newProduct.image),
       name: String(newProduct.name).trim(),
-      price: String(newProduct.price).trim()
+      price: String(newProduct.price).trim(),
+      stock: Math.max(0, Math.floor(Number(newProduct.stock) || 0))
     });
     await saveDataToCloud();
-    io.emit('update_products', products);
+    emitProductsUpdate();
   });
 
   socket.on('admin_edit_product', async (updatedProduct) => {
@@ -249,18 +264,30 @@ io.on('connection', (socket) => {
         category: String(updatedProduct.category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
         image: updatedProduct.image ? String(updatedProduct.image) : products[index].image,
         name: String(updatedProduct.name).trim(),
-        price: String(updatedProduct.price).trim()
+        price: String(updatedProduct.price).trim(),
+        stock: Math.max(0, Math.floor(Number(updatedProduct.stock ?? products[index].stock) || 0))
       };
       await saveDataToCloud();
-      io.emit('update_products', products);
+      emitProductsUpdate();
     }
+  });
+
+  socket.on('admin_update_product_stock', async ({ id, stock }) => {
+    if (!socket.data.isAdmin || !id) return;
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    const quantity = Number(stock);
+    if (!Number.isInteger(quantity) || quantity < 0) return;
+    product.stock = quantity;
+    await saveDataToCloud();
+    emitProductsUpdate();
   });
 
   socket.on('admin_delete_product', async (productId) => {
     if (!socket.data.isAdmin) return;
     products = products.filter(p => p.id !== productId);
     await saveDataToCloud();
-    io.emit('update_products', products);
+    emitProductsUpdate();
   });
 
   socket.on('add_queue', async (newQueue) => {
