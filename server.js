@@ -115,6 +115,10 @@ app.put('/api/products/:id', async (req, res) => {
   res.json({ success: true, products });
 });
 
+app.get('/queue', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'queue.html'));
+});
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
