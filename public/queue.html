@@ -337,6 +337,11 @@
       object-fit: contain;
       border-radius: 11px;
     }
+    /* แบนเนอร์เช็คเครดิต: คงสัดส่วนภาพต้นฉบับและเปิด Facebook เมื่อแตะ */
+    .credit-banner-frame img {
+      aspect-ratio: 3 / 1;
+      object-fit: contain;
+    }
     @media (max-width: 700px) {
       .fisch-banner-gallery {
         grid-template-columns: minmax(0, 1fr);
@@ -415,6 +420,9 @@
     <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
       <a class="fisch-banner-frame queue-banner-link" href="/queue" aria-label="ไปหน้าเช็คคิวงาน">
         <img src="queue-banner.png" alt="เช็คคิวงาน Fisch Roblox" loading="eager">
+      </a>
+      <a class="fisch-banner-frame credit-banner-frame" href="https://www.facebook.com/share/1CXoGGoioj/" target="_blank" rel="noopener noreferrer" aria-label="เปิดหน้า Facebook เช็คเครดิต">
+        <img src="facebook-credit-banner.png" alt="เช็คเครดิต จิ้มตรงนี้ ชื่อบัญชี ก้องภพ เท่านั้น บัญชีอื่นปลอม" loading="eager">
       </a>
       <a class="fisch-banner-frame" href="12132.jpg" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างทำเบ็ด Fisch ขนาดเต็ม">
         <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
