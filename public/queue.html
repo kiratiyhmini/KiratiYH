@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ระบบจัดการคิวงาน Real-Time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
+    body {
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* แสงแดดอ่อนๆ ส่องผิวน้ำด้านบนแบบโปร่งใส ไม่บังรูปพื้นหลัง */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -10%;
+      left: -10%;
+      width: 120%;
+      height: 50vh;
+      background: radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.24) 0%, rgba(34, 211, 238, 0.1) 45%, transparent 75%);
+      pointer-events: none;
+      z-index: 0;
+      animation: waterSunlight 7s ease-in-out infinite alternate;
+    }
+
+    @keyframes waterSunlight {
+      0% { transform: scale(1) translateY(0px); opacity: 0.8; }
+      100% { transform: scale(1.05) translateY(6px); opacity: 1; }
+    }
+
+    /* คลื่นน้ำด้านบนใต้แถบวิ่ง */
+    .aqua-top-waves {
+      position: relative;
+      width: 100%;
+      height: 40px;
+      overflow: hidden;
+      line-height: 0;
+      margin-top: -2px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .aqua-top-waves svg {
+      position: relative;
+      display: block;
+      width: calc(160% + 1.3px);
+      height: 40px;
+      animation: waveSlideLeft 10s linear infinite;
+    }
+    .aqua-top-waves .wave-back {
+      position: absolute;
+      top: 0;
+      left: 0;
+      opacity: 0.45;
+      animation: waveSlideRight 14s linear infinite;
+    }
+
+    /* คลื่นน้ำด้านล่างสุดของหน้าจอ (โปร่งแสงเห็นพื้นหลังทะลุผ่านได้) */
+    .aqua-bottom-waves {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 64px;
+      overflow: hidden;
+      line-height: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .aqua-bottom-waves svg {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      height: 64px;
+    }
+    .aqua-bottom-waves .wave-layer-1 {
+      animation: bottomWaveMove 12s linear infinite;
+      opacity: 0.32;
+    }
+    .aqua-bottom-waves .wave-layer-2 {
+      animation: bottomWaveMoveReverse 9s linear infinite;
+      opacity: 0.42;
+    }
+    .aqua-bottom-waves .wave-layer-3 {
+      animation: bottomWaveMove 7s linear infinite;
+      opacity: 0.25;
+    }
+
+    @keyframes waveSlideLeft {
+      0% { transform: translateX(0); }
+      50% { transform: translateX(-25%); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes waveSlideRight {
+      0% { transform: translateX(-25%); }
+      50% { transform: translateX(0); }
+      100% { transform: translateX(-25%); }
+    }
+    @keyframes bottomWaveMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    @keyframes bottomWaveMoveReverse {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0); }
+    }
+
+    /* แถบวิ่งด้านบนโทนฟ้า-เทอร์ควอยซ์สดใส */
+    .promo-marquee-bar {
+      background: linear-gradient(90deg, #0284c7, #06b6d4, #0ea5e9, #0284c7) !important;
+      border-bottom: 1px solid rgba(186, 230, 253, 0.5) !important;
+      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.35);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ปรับกล่องและการ์ดให้โปร่งใสแบบกระจกน้ำทะเลสว่างสดใส มองเห็นรูปพื้นหลังด้านหลังได้ */
+    .app-header,
+    .sheen-card,
+    .product-section,
+    .queue-progress-box,
+    .stat-card,
+    .monthly-panel,
+    .queue-card {
+      background: rgba(12, 74, 110, 0.48) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.42) !important;
+      box-shadow: 0 8px 24px rgba(3, 37, 65, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    }
+
+    .sheen-card:hover,
+    .stat-card:hover {
+      border-color: rgba(56, 189, 248, 0.85) !important;
+      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+      transform: translateY(-2px);
+      transition: all 0.25s ease;
+    }
+
+    /* หัวข้อไล่สีฟ้าสดใสประกายน้ำ */
+    .shimmer-title {
+      background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 35%, #67e8f9 65%, #ffffff 100%) !important;
+      -webkit-background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
+      filter: drop-shadow(0 2px 10px rgba(56, 189, 248, 0.5));
+    }
+
+    /* ปุ่มและแท็บโทนฟ้าครามสดใส */
+    .cat-tab-btn.active,
+    .tab-btn.active,
+    .btn-primary,
+    .btn-update-coin {
+      background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%) !important;
+      border-color: #7dd3fc !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.45) !important;
+    }
+
+    .cat-tab-btn,
+    .tab-btn {
+      background: rgba(7, 89, 133, 0.52) !important;
+      border: 1px solid rgba(125, 211, 252, 0.35) !important;
+      color: #e0f2fe !important;
+    }
+
+    /* หลอดความคืบหน้าสีฟ้าครามสดใส */
+    .progress-track {
+      background: rgba(7, 47, 73, 0.65) !important;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+    }
+    .progress-fill {
+      background: linear-gradient(90deg, #06b6d4, #38bdf8, #34d399) !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+    }
+
+    /* ฟองอากาศลอยขึ้นในน้ำ */
+    .aqua-bubble {
+      position: fixed;
+      bottom: -30px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85), rgba(125, 211, 252, 0.25) 60%, rgba(56, 189, 248, 0.05) 100%);
+      border: 1px solid rgba(224, 242, 254, 0.55);
+      pointer-events: none;
+      z-index: 1;
+      animation: floatBubbleUp linear infinite;
+    }
+
+    @keyframes floatBubbleUp {
+      0% {
+        transform: translateY(0) translateX(0) scale(0.8);
+        opacity: 0;
+      }
+      15% {
+        opacity: 0.75;
+      }
+      50% {
+        transform: translateY(-50vh) translateX(14px) scale(1);
+      }
+      85% {
+        opacity: 0.6;
+      }
+      100% {
+        transform: translateY(-110vh) translateX(-12px) scale(1.1);
+        opacity: 0;
+      }
+    }
+
+    /* ให้เนื้อหาหลักอยู่เหนือคลื่นตกแต่ง */
+    .app-header,
+    .monthly-panel,
+    .queue-container {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Fantasy Ocean: decorative layers stay behind content and never capture taps */
+    :root { --fantasy-glow: rgba(103,232,249,.55); }
+    body { isolation: isolate; }
+    #fantasyDecor, #fantasySparkles {
+      position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+      contain: layout paint;
+    }
+    #fantasyDecor { z-index: 1; }
+    #fantasySparkles { z-index: 40; }
+    .fantasy-jelly {
+      position: absolute; bottom: -120px; left: var(--left);
+      width: var(--size); height: calc(var(--size) * 1.2);
+      opacity: .7; filter: drop-shadow(0 0 12px rgba(103,232,249,.8));
+      animation: fantasyJellyRise var(--duration) linear var(--delay) infinite;
+    }
+    .fantasy-jelly .bell {
+      position: absolute; top: 0; left: 8%; width: 84%; height: 55%;
+      border-radius: 55% 55% 35% 35%;
+      background: radial-gradient(circle at 35% 25%, rgba(255,255,255,.95), rgba(125,211,252,.72) 38%, rgba(129,140,248,.4) 78%);
+      border: 1px solid rgba(224,242,254,.8);
+      box-shadow: inset 0 0 13px rgba(255,255,255,.45), 0 0 18px rgba(34,211,238,.45);
+    }
+    .fantasy-jelly .tentacles {
+      position: absolute; top: 48%; left: 20%; width: 60%; height: 50%;
+      border-left: 2px solid rgba(165,243,252,.7);
+      border-right: 2px solid rgba(165,243,252,.7);
+      border-radius: 0 0 45% 45%;
+    }
+    @keyframes fantasyJellyRise {
+      0% { transform: translate3d(0,0,0) rotate(-7deg); opacity: 0; }
+      12% { opacity: .7; }
+      50% { transform: translate3d(22px,-55vh,0) rotate(8deg); }
+      88% { opacity: .55; }
+      100% { transform: translate3d(-12px,-115vh,0) rotate(-5deg); opacity: 0; }
+    }
+    .fantasy-fish {
+      position: absolute; left: -110px; top: var(--top);
+      white-space: nowrap; font-size: var(--size); opacity: .58;
+      filter: drop-shadow(0 0 7px rgba(103,232,249,.7));
+      animation: fantasyFishSwim var(--duration) linear var(--delay) infinite;
+    }
+    @keyframes fantasyFishSwim {
+      from { transform: translateX(-10vw); }
+      48% { transform: translateX(55vw) translateY(-13px); }
+      50% { transform: translateX(58vw) translateY(-13px) scaleX(-1); }
+      to { transform: translateX(115vw) translateY(8px) scaleX(-1); }
+    }
+    .sheen-card, .stat-card, .queue-card, .product-section, .monthly-panel {
+      transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+    }
+    .sheen-card:hover, .stat-card:hover, .queue-card:hover,
+    .product-grid > *:hover, .monthly-stat:hover {
+      border-color: rgba(165,243,252,.9) !important;
+      box-shadow: 0 0 0 1px rgba(103,232,249,.18), 0 0 22px var(--fantasy-glow),
+                  inset 0 1px 0 rgba(255,255,255,.25) !important;
+    }
+    .product-grid > * { transition: box-shadow .25s ease, transform .25s ease; }
+    .product-grid > *:hover { transform: translateY(-3px); }
+    #web-pet-container { z-index: 12; cursor: pointer; }
+    .fantasy-spark {
+      position: absolute; left: var(--x); top: var(--y); color: #cffafe;
+      font-size: var(--size); text-shadow: 0 0 8px #67e8f9, 0 0 18px #fff;
+      animation: fantasySparkPop .75s ease-out forwards;
+    }
+    @keyframes fantasySparkPop {
+      0% { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(0); }
+      35% { opacity: 1; }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.4) rotate(100deg); }
+    }
+    @media (max-width: 600px) {
+      /* Mobile-specific layout rules are defined below for the banner gallery. */
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fantasy-jelly, .fantasy-fish, .fantasy-spark { animation: none !important; }
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+
+
+    /* Responsive Fisch banner gallery — constrained to the site's content width */
+    .fisch-banner-gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(8px, 1.5vw, 14px);
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      margin: 16px 0 18px;
+      position: relative;
+      z-index: 3;
+    }
+    .fisch-banner-frame {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      padding: 4px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(224,249,255,.98), rgba(34,211,238,.9), rgba(14,165,233,.95));
+      border: 1px solid rgba(186,230,253,.9);
+      box-shadow: 0 0 0 1px rgba(8,145,178,.25), 0 7px 22px rgba(3,105,161,.28), 0 0 18px rgba(34,211,238,.2), inset 0 1px 0 rgba(255,255,255,.85);
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .fisch-banner-frame:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 1px rgba(224,242,254,.9), 0 10px 25px rgba(14,165,233,.38), 0 0 22px rgba(103,232,249,.3);
+    }
+    .fisch-banner-frame img {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 8 / 3;
+      object-fit: contain;
+      border-radius: 11px;
+    }
+    @media (max-width: 700px) {
+      .fisch-banner-gallery {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        margin: 13px 0 16px;
+      }
+      .fisch-banner-frame { padding: 3px; border-radius: 13px; }
+      .fisch-banner-frame img { border-radius: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fisch-banner-frame { transition: none; }
+    }
+  </style>
+
+  <style>
+    /* หน้าแรก: แสดงร้านค้าและแบนเนอร์ ซ่อนระบบคิวไว้ที่หน้าเฉพาะ */
+    body.home-mode .queue-progress-box, body.home-mode .stats-grid,
+    body.home-mode .controls-bar, body.home-mode .monthly-panel,
+    body.home-mode .queue-container, body.home-mode #btnOpenModal { display:none !important; }
+    body.home-mode .queue-banner-link { display:block; }
+    /* หน้าคิว: เน้นเฉพาะระบบคิว คง DOM ของระบบเดิมเพื่อให้ app.js ทำงานครบ */
+    body.queue-mode .fisch-banner-gallery, body.queue-mode .top-info-row,
+    body.queue-mode .product-section { display:none !important; }
+    body.queue-mode .queue-back-link { display:inline-flex; align-items:center; gap:7px;
+      margin-top:12px; padding:9px 15px; border-radius:999px; text-decoration:none;
+      color:#075985; background:#e0f2fe; border:1px solid #7dd3fc; font-weight:800; }
+    body.home-mode .queue-back-link { display:none; }
+  </style>
+
+</head>
+<body class="queue-mode">
+  <!-- เอฟเฟกต์ฟองน้ำ / ละอองแสงใต้น้ำลอยพลิ้ว -->
+  <div class="ambient-particles" id="ambientParticles" aria-hidden="true"></div>
+  <!-- ฟองอากาศน้ำทะเลสดใส -->
+  <div id="aquaBubblesContainer" aria-hidden="true"></div>
+  <!-- เอฟเฟกต์ประกายดาวเวลาทำคิวเสร็จ -->
+  <canvas id="sparkleCanvas" aria-hidden="true"></canvas>
+
+  <div class="promo-marquee-bar">
+    <div class="marquee-track">
+      📢 ยินดีต้อนรับสู่ระบบเช็กคิวงาน Real-Time • เคลียร์งานไว อัปเดตสถานะตลอด 24 ชม. • สนใจสั่งซื้อสินค้าหรือสอบถามคิวงานทักแชทได้เลย! ✨ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🎣 บริการฟาร์ม Coin &amp; รับทำทุกเบ็ดในเกม รวดเร็ว ปลอดภัย ไว้ใจได้ 100% 💎
+    </div>
+  </div>
+
+  <!-- คลื่นน้ำตกแต่งใต้แถบวิ่งด้านบน -->
+  <div class="aqua-top-waves" aria-hidden="true">
+    <svg class="wave-back" viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path d="M0,32 C200,95 400,-15 600,45 C800,105 1000,5 1200,55 L1200,0 L0,0 Z" fill="#38bdf8"></path>
+    </svg>
+    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path d="M0,45 C250,10 450,95 700,35 C900,-10 1050,75 1200,30 L1200,0 L0,0 Z" fill="#0ea5e9" fill-opacity="0.65"></path>
+    </svg>
+  </div>
+
+  <header class="app-header">
+    <div class="header-top">
+      <div>
+        <h1 class="shimmer-title">🌊 ระบบจัดการคิวงาน</h1>
+        <div class="status-row">
+          <div class="live-status" id="liveStatus">
+            <span class="pulse-dot"></span>
+            <span id="liveStatusText">กำลังเชื่อมต่อ Real-Time...</span>
+          </div>
+          <span class="visitor-badge" id="visitorBadge">👁️ เข้าชม <b id="visitorCount">0</b></span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-role" id="btnToggleRole">🔒 เข้าสู่ระบบแอดมิน</button>
+        <button class="btn-primary admin-only glow-btn" id="btnOpenModal">+ เพิ่มคิว</button>
+      </div>
+    </div>
+
+    <a class="queue-back-link" href="/">← กลับหน้าแรก</a>
+
+    <!-- Fisch banners: full width of the site content, not the header's flex column -->
+    <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
+      <a class="fisch-banner-frame queue-banner-link" href="/queue" aria-label="ไปหน้าเช็คคิวงาน">
+        <img src="queue-banner.png" alt="เช็คคิวงาน Fisch Roblox" loading="eager">
+      </a>
+      <a class="fisch-banner-frame" href="12132.jpg" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างทำเบ็ด Fisch ขนาดเต็ม">
+        <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
+      </a>
+      <a class="fisch-banner-frame" href="12130.png" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างเก็บเวล Fisch ขนาดเต็ม">
+        <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
+      </a>
+    </div>
+
+    <div class="top-info-row">
+      <div class="coin-stock-bar sheen-card">
+        <div class="coin-info">
+          <div class="coin-icon-box float-icon">
+            <img src="coin.png" alt="Coin">
+          </div>
+          <div class="coin-text">
+            <span class="coin-label">สต็อก Coin คงเหลือ</span>
+            <b class="coin-amount" id="coinDisplay">0</b>
+          </div>
+        </div>
+        <div class="coin-admin-form">
+          <input type="text" id="coinInput" placeholder="เช่น 50M หรือ 1,200">
+          <button type="button" class="btn-update-coin" id="btnUpdateCoin">อัพเดท</button>
+        </div>
+      </div>
+
+      <div class="rod-service-bar sheen-card">
+        <div class="coin-info">
+          <div class="rod-icon-box float-icon-delay">
+            <img src="rod.png" alt="รับจ้างทำทุกเบ็ดในเกม" style="transform: scale(1.24);">
+          </div>
+          <div class="coin-text">
+            <span class="coin-label">บริการฟาร์ม &amp; ปลดล็อก</span>
+            <b class="rod-service-title">รับจ้างทำทุกเบ็ดในเกม</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="rod-service-bar sheen-card">
+        <div class="coin-info">
+          <div class="rod-icon-box float-icon-delay">
+            <img src="11348.png" alt="ทุกงานเล่นมือไม่ใช้โปร บอท">
+          </div>
+          <div class="coin-text">
+            <span class="coin-label">ปลอดภัย 100%</span>
+            <b class="rod-service-title">ทุกงานเล่นมือไม่ใช้โปร บอท</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="rod-service-bar sheen-card">
+        <div class="coin-info">
+          <div class="rod-icon-box float-icon-delay">
+            <img src="11379.png" alt="Live ทุกวัน 19.00 เป็นต้นไป">
+          </div>
+          <div class="coin-text">
+            <span class="coin-label">มาเล่นด้วยกันได้</span>
+            <b class="rod-service-title">Live ทุกวัน 19.00 เป็นต้นไป</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="product-section">
+      <div class="product-header">
+        <h2>🛒 หมวดสินค้า</h2>
+        <button type="button" class="btn-add-product admin-only glow-btn" id="btnOpenProductModal">+ เพิ่มสินค้า</button>
+      </div>
+
+      <!-- แถบเลือกดูตามหมวดหมู่ -->
+      <div class="product-cat-tabs" id="productCatTabs">
+        <button type="button" class="cat-tab-btn active" data-cat="all">ทั้งหมด <span class="cat-count" id="count-all">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Skin Rob">Skin Rob <span class="cat-count" id="count-Skin Rob">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Companions Skin">Companions Skin <span class="cat-count" id="count-Companions Skin">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Glider">Glider <span class="cat-count" id="count-Glider">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Boats">Boats <span class="cat-count" id="count-Boats">0</span></button>
+        <button type="button" class="cat-tab-btn" data-cat="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป <span class="cat-count" id="count-Lanterns / Bobbers / Halo / ของใช้ทั่วไป">0</span></button>
+      </div>
+
+      <div class="product-grid" id="productGrid">
+        <div class="product-empty">ยังไม่มีรายการสินค้า</div>
+      </div>
+    </div>
+
+    <div class="queue-progress-box">
+      <div class="progress-header">
+        <span>⚡ ความคืบหน้าคิวงานทั้งหมด</span>
+        <span id="progressText" style="color:#67e8f9;">เสร็จแล้ว 0/0 คิว (0%)</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressBarFill"></div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="label">คิวทั้งหมด</span>
+        <b id="statTotal">0</b>
+      </div>
+      <div class="stat-card danger">
+        <span class="label">ยังไม่เสร็จ</span>
+        <b id="statPending" class="text-red">0</b>
+      </div>
+      <div class="stat-card success">
+        <span class="label">เสร็จแล้ว</span>
+        <b id="statCompleted" class="text-green">0</b>
+      </div>
+      <div class="stat-card income admin-only">
+        <span class="label">ยอดเงินรวม</span>
+        <b id="statIncome" class="text-blue">฿0</b>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="search-wrap">
+        <input type="text" id="searchInput" placeholder="🔍 ค้นหาเลขคิว, ชื่องาน...">
+      </div>
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">ทั้งหมด</button>
+        <button class="tab-btn" data-filter="pending">ยังไม่เสร็จ (แดง)</button>
+        <button class="tab-btn" data-filter="completed">เสร็จแล้ว (เขียว)</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="monthly-panel admin-only" aria-label="สรุปยอดประจำเดือน">
+    <div class="monthly-heading">
+      <div><h2>📊 สรุปยอดประจำเดือน</h2><p>ยอดคิวแยกตามเดือนที่เลือก ไม่รวมข้ามเดือน</p></div>
+      <div class="monthly-actions">
+        <label for="monthPicker">เลือกเดือน</label>
+        <input type="month" id="monthPicker">
+      </div>
+    </div>
+    <div class="monthly-stats">
+      <div class="monthly-stat"><span>จำนวนคิวในเดือน</span><b id="monthQueueCount">0</b></div>
+      <div class="monthly-stat"><span>เสร็จแล้ว</span><b id="monthCompleted" class="text-green">0</b></div>
+      <div class="monthly-stat"><span>ยังไม่เสร็จ</span><b id="monthPending" class="text-red">0</b></div>
+      <div class="monthly-stat monthly-income admin-only"><span>ยอดเงินรวมเดือนนี้</span><b id="monthIncome">฿0</b></div>
+    </div>
+  </section>
+
+  <main class="queue-container">
+    <div id="queueList" class="queue-list"></div>
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <div class="empty-icon">📭</div>
+      <p>ยังไม่มีรายการคิว</p>
+    </div>
+  </main>
+
+  <!-- คลื่นน้ำทะเลพลิ้วไหวด้านล่างสุดของหน้าจอ -->
+  <div class="aqua-bottom-waves" aria-hidden="true">
+    <svg class="wave-layer-1" viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path d="M0,40 C240,110 480,-20 720,40 C960,100 1200,-10 1440,40 L1440,120 L0,120 Z" fill="#38bdf8"></path>
+    </svg>
+    <svg class="wave-layer-2" viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path d="M0,65 C280,10 520,115 720,60 C940,5 1180,105 1440,55 L1440,120 L0,120 Z" fill="#22d3ee"></path>
+    </svg>
+    <svg class="wave-layer-3" viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path d="M0,80 C320,125 460,25 720,75 C980,125 1160,30 1440,80 L1440,120 L0,120 Z" fill="#bae6fd"></path>
+    </svg>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-content modal-pop">
+      <div class="modal-header">
+        <h2 id="modalTitle">เพิ่มคิวงานใหม่</h2>
+        <button class="btn-close" id="btnCloseModal">&times;</button>
+      </div>
+      <form id="queueForm">
+        <input type="hidden" id="editId">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="queueNo">เลขคิวที่ *</label>
+            <input type="text" id="queueNo" required placeholder="เช่น Q-001">
+          </div>
+          <div class="form-group flex-1">
+            <label for="amount">จำนวนเงิน (บาท) *</label>
+            <input type="number" id="amount" required min="0" step="any" placeholder="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="date">วันที่ *</label>
+            <input type="date" id="date" required>
+          </div>
+          <div class="form-group flex-1">
+            <label for="time">เวลา *</label>
+            <input type="time" id="time" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="jobTitle">งานที่รับมา *</label>
+          <textarea id="jobTitle" rows="3" required placeholder="ระบุชื่องาน หรือรายละเอียดที่รับมา..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="notes">หมายเหตุ (ถ้ามี)</label>
+          <input type="text" id="notes" placeholder="เช่น นัดรับพรุ่งนี้, มัดจำแล้ว">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary glow-btn" id="btnSave">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="productModalBackdrop">
+    <div class="modal-content modal-pop">
+      <div class="modal-header">
+        <h2 id="productModalTitle">เพิ่มสินค้าใหม่</h2>
+        <button class="btn-close" id="btnCloseProductModal">&times;</button>
+      </div>
+      <form id="productForm">
+        <input type="hidden" id="editProductId">
+        <div class="form-group">
+          <label for="productCategoryInput">หมวดหมู่สินค้า *</label>
+          <select id="productCategoryInput" required>
+            <option value="Skin Rob">Skin Rob</option>
+            <option value="Companions Skin">Companions Skin</option>
+            <option value="Glider">Glider</option>
+            <option value="Boats">Boats</option>
+            <option value="Lanterns / Bobbers / Halo / ของใช้ทั่วไป">Lanterns / Bobbers / Halo / ของใช้ทั่วไป</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="productFile" id="productFileLabel">เลือกรูปสินค้าจากเครื่อง *</label>
+          <input type="file" id="productFile" accept="image/*" required>
+          <div class="preview-wrapper" id="productPreviewBox">
+            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="productNameInput">ชื่อสินค้า *</label>
+          <input type="text" id="productNameInput" required placeholder="เช่น Polarstar Glider, Lady Unicorn">
+        </div>
+        <div class="form-group">
+          <label for="productPriceInput">ราคาสินค้า *</label>
+          <input type="text" id="productPriceInput" required placeholder="เช่น 80 หรือ 100 บาท">
+        </div>
+        <div class="form-group">
+          <label for="productStockInput">จำนวนสต๊อกคงเหลือ (ชิ้น)</label>
+          <input type="number" id="productStockInput" min="0" step="1" value="0" inputmode="numeric" placeholder="เช่น 10">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelProductModal">ยกเลิก</button>
+          <button type="submit" class="btn-primary glow-btn" id="btnSaveProduct">บันทึกสินค้า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox ขยายรูปสินค้าเต็มจอ -->
+  <div class="lightbox-overlay" id="productLightbox" aria-hidden="true">
+    <button type="button" class="lightbox-close" id="btnCloseLightbox" aria-label="ปิดรูปภาพ">&times;</button>
+    <div class="lightbox-box">
+      <img id="lightboxImg" src="" alt="รูปสินค้าขยายใหญ่">
+      <div class="lightbox-caption" id="lightboxCaption">
+        <h3 id="lightboxTitle"></h3>
+        <p id="lightboxPrice"></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="web-pet-container">
+    <div id="web-pet-direction">
+      <img id="web-pet-img" src="giftie.gif" alt="Giftie">
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- ปุ่มเลื่อนขึ้นด้านบนสุด -->
+  <button type="button" class="btn-scroll-top" id="btnScrollTop" title="เลื่อนขึ้นด้านบน" aria-label="เลื่อนขึ้นด้านบน">↑</button>
+
+  <div class="floating-contact-wrap" id="floatingContact">
+    <div class="contact-menu">
+      <a href="https://www.facebook.com/share/1ESbi5S3KM/" target="_blank" rel="noopener noreferrer" class="contact-item fb">
+        <span class="contact-dot"></span>
+        <span>Facebook ร้าน</span>
+      </a>
+      <a href="https://www.tiktok.com/@gongkirati?_r=1&_t=ZS-9C0lWl5EhOA" target="_blank" rel="noopener noreferrer" class="contact-item tt">
+        <span class="contact-dot"></span>
+        <span>TikTok (@gongkirati)</span>
+      </a>
+      <button type="button" class="contact-item dc" id="btnCopyDiscord">
+        <span class="contact-dot"></span>
+        <span>Discord: 10_kirati (แตะคัดลอก)</span>
+      </button>
+    </div>
+    <button type="button" class="btn-contact-main" id="btnToggleContact">
+      <span class="contact-ping"></span>
+      💬 สั่งซื้อ / ทักแชท
+    </button>
+  </div>
+
+  <script>
+    // สร้างฟองน้ำทะเลลอยขึ้นอัตโนมัติ (ไม่กระทบ app.js เดิม)
+    (function () {
+      const container = document.getElementById('aquaBubblesContainer');
+      if (!container) return;
+      const bubbleCount = 18;
+      for (let i = 0; i < bubbleCount; i++) {
+        const b = document.createElement('span');
+        b.className = 'aqua-bubble';
+        const size = Math.random() * 14 + 6;
+        b.style.width = size + 'px';
+        b.style.height = size + 'px';
+        b.style.left = (Math.random() * 98) + '%';
+        b.style.animationDuration = (Math.random() * 7 + 6) + 's';
+        b.style.animationDelay = (Math.random() * 6) + 's';
+        container.appendChild(b);
+      }
+    })();
+  </script>
+
+  <script>
+  (() => {
+    // All additions are isolated from the existing queue, product and Socket.IO code.
+    const reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const decor = document.createElement('div');
+    decor.id = 'fantasyDecor';
+    decor.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(decor);
+
+    if (!reduceMotion) {
+      for (let i = 0; i < 4; i++) {
+        const jelly = document.createElement('div');
+        jelly.className = 'fantasy-jelly';
+        jelly.style.setProperty('--size', (34 + Math.random() * 28) + 'px');
+        jelly.style.setProperty('--left', (5 + Math.random() * 88) + '%');
+        jelly.style.setProperty('--duration', (19 + Math.random() * 13) + 's');
+        jelly.style.setProperty('--delay', (-Math.random() * 24) + 's');
+        jelly.innerHTML = '<span class="bell"></span><span class="tentacles"></span>';
+        decor.appendChild(jelly);
+      }
+      ['🐟 🐠', '🐠 🐟 🐟', '🐟 🐠'].forEach((school, i) => {
+        const fish = document.createElement('div');
+        fish.className = 'fantasy-fish';
+        fish.textContent = school;
+        fish.style.setProperty('--top', (18 + i * 25) + '%');
+        fish.style.setProperty('--size', (15 + i * 2) + 'px');
+        fish.style.setProperty('--duration', (30 + i * 9) + 's');
+        fish.style.setProperty('--delay', (-i * 8) + 's');
+        decor.appendChild(fish);
+      });
+    }
+
+
+    // Small click sparkles; ignore form controls to avoid visual clutter while typing.
+    if (!reduceMotion) {
+      const sparkleLayer = document.createElement('div');
+      sparkleLayer.id = 'fantasySparkles';
+      sparkleLayer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(sparkleLayer);
+      document.addEventListener('click', event => {
+        if (event.target.closest('input, textarea, select')) return;
+        for (let i = 0; i < 5; i++) {
+          const star = document.createElement('span');
+          star.className = 'fantasy-spark';
+          star.textContent = i % 2 ? '✦' : '✧';
+          star.style.setProperty('--x', event.clientX + 'px');
+          star.style.setProperty('--y', event.clientY + 'px');
+          star.style.setProperty('--dx', (Math.random() * 70 - 35) + 'px');
+          star.style.setProperty('--dy', (Math.random() * 70 - 35) + 'px');
+          star.style.setProperty('--size', (10 + Math.random() * 10) + 'px');
+          sparkleLayer.appendChild(star);
+          window.setTimeout(() => star.remove(), 800);
+        }
+      }, { passive: true });
+    }
+  })();
+  </script>
+
+  <script src="app.js"></script>
+</body>
+</html>

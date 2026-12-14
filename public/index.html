@@ -350,8 +350,24 @@
       .fisch-banner-frame { transition: none; }
     }
   </style>
+
+  <style>
+    /* หน้าแรก: แสดงร้านค้าและแบนเนอร์ ซ่อนระบบคิวไว้ที่หน้าเฉพาะ */
+    body.home-mode .queue-progress-box, body.home-mode .stats-grid,
+    body.home-mode .controls-bar, body.home-mode .monthly-panel,
+    body.home-mode .queue-container, body.home-mode #btnOpenModal { display:none !important; }
+    body.home-mode .queue-banner-link { display:block; }
+    /* หน้าคิว: เน้นเฉพาะระบบคิว คง DOM ของระบบเดิมเพื่อให้ app.js ทำงานครบ */
+    body.queue-mode .fisch-banner-gallery, body.queue-mode .top-info-row,
+    body.queue-mode .product-section { display:none !important; }
+    body.queue-mode .queue-back-link { display:inline-flex; align-items:center; gap:7px;
+      margin-top:12px; padding:9px 15px; border-radius:999px; text-decoration:none;
+      color:#075985; background:#e0f2fe; border:1px solid #7dd3fc; font-weight:800; }
+    body.home-mode .queue-back-link { display:none; }
+  </style>
+
 </head>
-<body>
+<body class="home-mode">
   <!-- เอฟเฟกต์ฟองน้ำ / ละอองแสงใต้น้ำลอยพลิ้ว -->
   <div class="ambient-particles" id="ambientParticles" aria-hidden="true"></div>
   <!-- ฟองอากาศน้ำทะเลสดใส -->
@@ -393,8 +409,13 @@
       </div>
     </div>
 
+    <a class="queue-back-link" href="/">← กลับหน้าแรก</a>
+
     <!-- Fisch banners: full width of the site content, not the header's flex column -->
     <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
+      <a class="fisch-banner-frame queue-banner-link" href="/queue" aria-label="ไปหน้าเช็คคิวงาน">
+        <img src="queue-banner.png" alt="เช็คคิวงาน Fisch Roblox" loading="eager">
+      </a>
       <a class="fisch-banner-frame" href="12132.jpg" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างทำเบ็ด Fisch ขนาดเต็ม">
         <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
       </a>
