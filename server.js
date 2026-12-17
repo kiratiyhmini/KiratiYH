@@ -84,6 +84,28 @@ app.post('/api/products', async (req, res) => {
   res.json({ success: true, products });
 });
 
+// บันทึกลำดับสินค้า (จำกัดสิทธิ์เฉพาะแอดมิน)
+app.post('/api/products/reorder', async (req, res) => {
+  const { password, productIds } = req.body || {};
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  if (!Array.isArray(productIds) || productIds.length !== products.length) {
+    return res.status(400).json({ error: 'Invalid product order' });
+  }
+  const currentIds = new Set(products.map(item => item.id));
+  const submittedIds = new Set(productIds);
+  if (submittedIds.size !== products.length || productIds.some(id => !currentIds.has(id))) {
+    return res.status(400).json({ error: 'Product list mismatch' });
+  }
+
+  const byId = new Map(products.map(item => [item.id, item]));
+  products = productIds.map(id => byId.get(id));
+  await saveDataToCloud();
+  emitProductsUpdate();
+  res.json({ success: true, products });
+});
+
 // ช่องทางแก้ไขสินค้าผ่าน HTTP
 app.put('/api/products/:id', async (req, res) => {
   const { password, category, image, name, price, stock } = req.body || {};
