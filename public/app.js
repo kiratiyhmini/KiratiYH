@@ -445,6 +445,14 @@ if (btnCancelProductReorder) {
 }
 
 if (productGridEl) {
+  // ป้องกันมือถือเด้งเมนูคัดลอก/เลือกรูปภาพตอนอยู่ในโหมดจัดเรียง
+  productGridEl.addEventListener('contextmenu', (event) => {
+    if (isAdmin && isProductReorderMode) event.preventDefault();
+  });
+  productGridEl.addEventListener('selectstart', (event) => {
+    if (isAdmin && isProductReorderMode) event.preventDefault();
+  });
+
   productGridEl.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('.product-drag-handle');
     if (!handle || !isAdmin || !isProductReorderMode) return;
