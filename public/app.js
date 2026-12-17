@@ -494,10 +494,14 @@ if (productGridEl) {
 if (btnSaveProductOrder) {
   btnSaveProductOrder.addEventListener('click', async () => {
     if (!isAdmin || !isProductReorderMode) return;
-    const visibleIds = getVisibleProductCards().map(card => card.dataset.productId);
+    const visibleIds = getVisibleProductCards().map(card => String(card.dataset.productId || ''));
     const visibleSet = new Set(visibleIds);
+    const byId = new Map(products.map(item => [String(item.id || ''), item]));
     let cursor = 0;
-    const reordered = products.map(item => visibleSet.has(item.id) ? products.find(p => p.id === visibleIds[cursor++]) : item);
+    const reordered = products.map(item => {
+      const itemId = String(item.id || '');
+      return visibleSet.has(itemId) ? byId.get(visibleIds[cursor++]) : item;
+    });
     // Guard against accidental partial reorder if the visible list changed while dragging.
     if (cursor !== visibleIds.length || reordered.some(item => !item)) {
       alert('ไม่สามารถจัดเรียงรายการได้ กรุณาลองใหม่อีกครั้ง');
