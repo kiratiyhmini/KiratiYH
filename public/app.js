@@ -54,6 +54,16 @@ const btnSaveProduct = document.getElementById('btnSaveProduct');
 const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
 let isSavingProduct = false;
+let isProductReorderMode = false;
+let productOrderBackup = [];
+let productDragState = null;
+const productReorderToolbar = document.getElementById('productReorderToolbar');
+const btnToggleProductReorder = document.getElementById('btnToggleProductReorder');
+const btnCancelProductReorder = document.getElementById('btnCancelProductReorder');
+const btnSaveProductOrder = document.getElementById('btnSaveProductOrder');
+const productReorderActions = document.getElementById('productReorderActions');
+const productReorderHint = document.getElementById('productReorderHint');
+
 
 // ==========================================
 // 1. เอฟเฟกต์ฟองน้ำ / ละอองแสงใต้น้ำลอยพลิ้ว
@@ -173,6 +183,9 @@ function applyRoleUI() {
     btnToggleRole.classList.add('is-admin');
   } else {
     document.body.classList.remove('admin-mode');
+    isProductReorderMode = false;
+    if (productReorderActions) productReorderActions.hidden = true;
+    if (btnToggleProductReorder) btnToggleProductReorder.hidden = false;
     btnToggleRole.textContent = '🔒 เข้าสู่ระบบแอดมิน';
     btnToggleRole.classList.remove('is-admin');
   }
@@ -373,7 +386,8 @@ function renderProducts() {
     const shortCat = catName.startsWith('Lanterns') ? 'ของใช้ทั่วไป' : catName;
     const animDelay = Math.min(idx * 0.04, 0.4);
     return `
-      <div class="product-card" style="animation-delay: ${animDelay}s">
+      <div class="product-card ${isProductReorderMode ? 'product-card-reorder' : ''}" data-product-id="${escapeHtml(p.id)}" style="animation-delay: ${animDelay}s">
+        ${isAdmin && isProductReorderMode ? `<button type="button" class="product-drag-handle" aria-label="ลากเพื่อเปลี่ยนตำแหน่ง" title="กดค้างแล้วลาก">⠿</button>` : ''}
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
         <div class="product-img-box">
           <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
@@ -396,6 +410,118 @@ function renderProducts() {
       </div>
     `;
   }).join('');
+}
+
+
+function getVisibleProductCards() {
+  return Array.from(productGridEl.querySelectorAll('.product-card[data-product-id]'));
+}
+
+function setProductReorderMode(enabled) {
+  if (!isAdmin) return;
+  isProductReorderMode = Boolean(enabled);
+  if (productReorderActions) productReorderActions.hidden = !isProductReorderMode;
+  if (btnToggleProductReorder) btnToggleProductReorder.hidden = isProductReorderMode;
+  if (productReorderHint) {
+    productReorderHint.textContent = isProductReorderMode
+      ? 'กดค้างที่ปุ่ม ⠿ แล้วลากสินค้าไปตำแหน่งที่ต้องการ จากนั้นกดบันทึก'
+      : 'จัดลำดับสินค้าได้ด้วยการลากบนมือถือหรือคอมพิวเตอร์';
+  }
+  renderProducts();
+}
+
+if (btnToggleProductReorder) {
+  btnToggleProductReorder.addEventListener('click', () => {
+    productOrderBackup = products.map(item => ({...item}));
+    setProductReorderMode(true);
+  });
+}
+if (btnCancelProductReorder) {
+  btnCancelProductReorder.addEventListener('click', () => {
+    products = productOrderBackup.map(item => ({...item}));
+    setProductReorderMode(false);
+    showToast('ยกเลิกการจัดเรียงแล้ว');
+  });
+}
+
+if (productGridEl) {
+  productGridEl.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('.product-drag-handle');
+    if (!handle || !isAdmin || !isProductReorderMode) return;
+    const card = handle.closest('.product-card');
+    if (!card) return;
+    event.preventDefault();
+    productDragState = { card, pointerId: event.pointerId, moved: false };
+    card.classList.add('product-dragging');
+    if (navigator.vibrate) navigator.vibrate(25);
+  });
+
+  document.addEventListener('pointermove', (event) => {
+    if (!productDragState || event.pointerId !== productDragState.pointerId) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const overCard = target && target.closest ? target.closest('.product-card[data-product-id]') : null;
+    if (!overCard || overCard === productDragState.card || overCard.parentElement !== productGridEl) return;
+    const rect = overCard.getBoundingClientRect();
+    const insertAfter = event.clientY > rect.top + rect.height / 2;
+    if (insertAfter) {
+      if (overCard.nextElementSibling !== productDragState.card) {
+        productGridEl.insertBefore(productDragState.card, overCard.nextElementSibling);
+        productDragState.moved = true;
+      }
+    } else if (overCard !== productDragState.card.nextElementSibling) {
+      productGridEl.insertBefore(productDragState.card, overCard);
+      productDragState.moved = true;
+    }
+  }, { passive: true });
+
+  const finishProductDrag = (event) => {
+    if (!productDragState || (event && event.pointerId !== productDragState.pointerId)) return;
+    productDragState.card.classList.remove('product-dragging');
+    productDragState = null;
+  };
+  document.addEventListener('pointerup', finishProductDrag);
+  document.addEventListener('pointercancel', finishProductDrag);
+}
+
+if (btnSaveProductOrder) {
+  btnSaveProductOrder.addEventListener('click', async () => {
+    if (!isAdmin || !isProductReorderMode) return;
+    const visibleIds = getVisibleProductCards().map(card => card.dataset.productId);
+    const visibleSet = new Set(visibleIds);
+    let cursor = 0;
+    const reordered = products.map(item => visibleSet.has(item.id) ? products.find(p => p.id === visibleIds[cursor++]) : item);
+    // Guard against accidental partial reorder if the visible list changed while dragging.
+    if (cursor !== visibleIds.length || reordered.some(item => !item)) {
+      alert('ไม่สามารถจัดเรียงรายการได้ กรุณาลองใหม่อีกครั้ง');
+      return;
+    }
+    const originalLabel = btnSaveProductOrder.textContent;
+    btnSaveProductOrder.disabled = true;
+    btnSaveProductOrder.textContent = '⏳ กำลังบันทึก...';
+    try {
+      const response = await fetch('/api/products/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: sessionStorage.getItem('queue_admin_pass') || '',
+          productIds: reordered.map(item => item.id)
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'บันทึกลำดับสินค้าไม่สำเร็จ');
+      products = Array.isArray(result.products) ? result.products : reordered;
+      setProductReorderMode(false);
+      showToast('บันทึกลำดับสินค้าเรียบร้อยแล้ว ✨');
+    } catch (error) {
+      alert(error.message || 'เกิดข้อผิดพลาดในการบันทึก');
+      products = productOrderBackup.map(item => ({...item}));
+      setProductReorderMode(false);
+      renderProducts();
+    } finally {
+      btnSaveProductOrder.disabled = false;
+      btnSaveProductOrder.textContent = originalLabel;
+    }
+  });
 }
 
 catTabButtons.forEach(btn => {
