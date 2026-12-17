@@ -1639,15 +1639,27 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   border-radius: 12px;
   background: rgba(8, 47, 73, .48);
 }
-.btn-reorder-toggle, .btn-reorder-save, .btn-reorder-cancel {
+.reorder-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.btn-reorder-toggle, .btn-reorder-save, .btn-reorder-cancel, .btn-auto-sort {
   border: 1px solid rgba(125, 211, 252, .55);
   border-radius: 9px;
   padding: 8px 12px;
   color: #fff;
   font-weight: 600;
   cursor: pointer;
+  font-size: .84rem;
 }
 .btn-reorder-toggle { background: linear-gradient(135deg,#0e7490,#2563eb); }
+.btn-auto-sort {
+  background: linear-gradient(135deg,#7c3aed,#2563eb);
+  border-color: rgba(196, 181, 253, .65);
+}
+.btn-auto-sort:disabled { opacity: .65; cursor: not-allowed; }
 .btn-reorder-save { background: linear-gradient(135deg,#047857,#059669); }
 .btn-reorder-cancel { background: rgba(71,85,105,.85); }
 .reorder-hint { display: block; margin-top: 7px; color: #bae6fd; font-size: .75rem; }

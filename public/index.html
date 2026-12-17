@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script src="/socket.io/socket.io.js"></script>
   <style>
     /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
@@ -505,8 +505,11 @@
       </div>
 
       <div class="product-reorder-toolbar admin-only" id="productReorderToolbar">
-        <button type="button" class="btn-reorder-toggle" id="btnToggleProductReorder">↕️ จัดเรียงสินค้า</button>
-        <span class="reorder-hint" id="productReorderHint">เปิดโหมดแล้วแตะค้างที่ปุ่มจับลากเพื่อย้ายตำแหน่ง</span>
+        <div class="reorder-toolbar-top">
+          <button type="button" class="btn-reorder-toggle" id="btnToggleProductReorder">↕️ จัดเรียงสินค้า</button>
+          <button type="button" class="btn-auto-sort" id="btnAutoSortCategory">✨ จัดเรียงตามหมวดหมู่อัตโนมัติ</button>
+        </div>
+        <span class="reorder-hint" id="productReorderHint">เปิดโหมดแล้วแตะค้างที่ปุ่มจับลากเพื่อย้ายตำแหน่ง หรือกดจัดเรียงตามหมวดหมู่อัตโนมัติ</span>
         <div class="reorder-actions" id="productReorderActions" hidden>
           <button type="button" class="btn-reorder-cancel" id="btnCancelProductReorder">ยกเลิก</button>
           <button type="button" class="btn-reorder-save" id="btnSaveProductOrder">💾 บันทึกลำดับ</button>
@@ -809,6 +812,6 @@
   })();
   </script>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

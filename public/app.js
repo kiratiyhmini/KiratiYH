@@ -59,6 +59,7 @@ let productOrderBackup = [];
 let productDragState = null;
 const productReorderToolbar = document.getElementById('productReorderToolbar');
 const btnToggleProductReorder = document.getElementById('btnToggleProductReorder');
+const btnAutoSortCategory = document.getElementById('btnAutoSortCategory');
 const btnCancelProductReorder = document.getElementById('btnCancelProductReorder');
 const btnSaveProductOrder = document.getElementById('btnSaveProductOrder');
 const productReorderActions = document.getElementById('productReorderActions');
@@ -186,6 +187,7 @@ function applyRoleUI() {
     isProductReorderMode = false;
     if (productReorderActions) productReorderActions.hidden = true;
     if (btnToggleProductReorder) btnToggleProductReorder.hidden = false;
+    if (btnAutoSortCategory) btnAutoSortCategory.hidden = false;
     btnToggleRole.textContent = '🔒 เข้าสู่ระบบแอดมิน';
     btnToggleRole.classList.remove('is-admin');
   }
@@ -422,12 +424,61 @@ function setProductReorderMode(enabled) {
   isProductReorderMode = Boolean(enabled);
   if (productReorderActions) productReorderActions.hidden = !isProductReorderMode;
   if (btnToggleProductReorder) btnToggleProductReorder.hidden = isProductReorderMode;
+  if (btnAutoSortCategory) btnAutoSortCategory.hidden = isProductReorderMode;
   if (productReorderHint) {
     productReorderHint.textContent = isProductReorderMode
       ? 'กดค้างที่ปุ่ม ⠿ แล้วลากสินค้าไปตำแหน่งที่ต้องการ จากนั้นกดบันทึก'
       : 'จัดลำดับสินค้าได้ด้วยการลากบนมือถือหรือคอมพิวเตอร์';
   }
   renderProducts();
+}
+
+
+if (btnAutoSortCategory) {
+  btnAutoSortCategory.addEventListener('click', async () => {
+    if (!isAdmin) return;
+    if (!products || products.length < 2) {
+      showToast('มีสินค้าน้อยกว่า 2 รายการ ไม่จำเป็นต้องจัดเรียง');
+      return;
+    }
+    if (!confirm('ต้องการจัดเรียงสินค้าทั้งหมดตามหมวดหมู่ (Skin Rob → Companions Skin → Glider → Boats → ของใช้ทั่วไป) และบันทึกทันทีใช่หรือไม่?')) {
+      return;
+    }
+
+    const sorted = [...products].sort((a, b) => {
+      const idxA = PRODUCT_CATEGORIES.indexOf(getNormalizedCategory(a.category));
+      const idxB = PRODUCT_CATEGORIES.indexOf(getNormalizedCategory(b.category));
+      return idxA - idxB;
+    });
+
+    const originalLabel = btnAutoSortCategory.textContent;
+    btnAutoSortCategory.disabled = true;
+    btnAutoSortCategory.textContent = '⏳ กำลังจัดเรียง...';
+
+    try {
+      const response = await fetch('/api/products/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: sessionStorage.getItem('queue_admin_pass') || '',
+          productIds: sorted.map(item => item.id)
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'จัดเรียงสินค้าไม่สำเร็จ');
+      }
+      products = Array.isArray(result.products) ? result.products : sorted;
+      renderProducts();
+      launchSparkles(window.innerWidth / 2, window.innerHeight * 0.35);
+      showToast('✨ จัดเรียงสินค้าตามหมวดหมู่เรียบร้อยแล้ว');
+    } catch (error) {
+      alert(error.message || 'เกิดข้อผิดพลาดในการจัดเรียงสินค้า');
+    } finally {
+      btnAutoSortCategory.disabled = false;
+      btnAutoSortCategory.textContent = originalLabel;
+    }
+  });
 }
 
 if (btnToggleProductReorder) {
