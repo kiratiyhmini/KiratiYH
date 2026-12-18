@@ -54,6 +54,22 @@ const btnSaveProduct = document.getElementById('btnSaveProduct');
 
 const CLOUDINARY_CLOUD_NAME = 'wzen4szx';
 const CLOUDINARY_UPLOAD_PRESET = 'kirati_yh_preset';
+
+// ปรับ URL รูป Cloudinary ที่แสดงบนเว็บให้มีขนาดไม่เกิน 1600x1600px
+// ไม่เปลี่ยน URL ต้นฉบับที่บันทึกในข้อมูลสินค้า และไม่แตะผู้ให้บริการรูปอื่น
+function optimizeCloudinaryDisplayUrl(imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl) return imageUrl || '';
+  try {
+    const url = new URL(imageUrl, window.location.href);
+    if (url.hostname !== 'res.cloudinary.com') return imageUrl;
+    if (!url.pathname.includes('/image/upload/')) return imageUrl;
+    if (/\/image\/upload\/(?:[^/]*,)?c_limit,w_1600,h_1600(?:,|\/)/.test(url.pathname)) return imageUrl;
+    url.pathname = url.pathname.replace('/image/upload/', '/image/upload/c_limit,w_1600,h_1600/');
+    return url.toString();
+  } catch (_) {
+    return imageUrl;
+  }
+}
 let isSavingProduct = false;
 let isProductReorderMode = false;
 let productOrderBackup = [];
@@ -393,9 +409,9 @@ function renderProducts() {
         ${isAdmin && isProductReorderMode ? `<button type="button" class="product-drag-handle" aria-label="ลากเพื่อเปลี่ยนตำแหน่ง" title="กดค้างแล้วลาก">⠿</button>` : ''}
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
         <div class="product-img-box">
-          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
+          <img src="${escapeHtml(optimizeCloudinaryDisplayUrl(p.image))}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
         </div>
-        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy" decoding="async">`).join('')}</div>` : ''}
+        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${escapeHtml(optimizeCloudinaryDisplayUrl(url))}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy" decoding="async">`).join('')}</div>` : ''}
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
