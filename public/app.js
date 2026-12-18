@@ -47,6 +47,7 @@ const productForm = document.getElementById('productForm');
 const editProductIdInput = document.getElementById('editProductId');
 const productFileLabel = document.getElementById('productFileLabel');
 const productFileInput = document.getElementById('productFile');
+const productExtraInputs = [document.getElementById('productFile2'), document.getElementById('productFile3')];
 const productPreviewBox = document.getElementById('productPreviewBox');
 const productPreviewImg = document.getElementById('productPreviewImg');
 const btnSaveProduct = document.getElementById('btnSaveProduct');
@@ -394,6 +395,7 @@ function renderProducts() {
         <div class="product-img-box">
           <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
         </div>
+        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy">`).join('')}</div>` : ''}
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
@@ -650,14 +652,7 @@ async function uploadToCloudinary(file) {
   return data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/');
 }
 
-if (productFileInput) {
-  productFileInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    productPreviewImg.src = URL.createObjectURL(file);
-    productPreviewBox.style.display = 'block';
-  });
-}
+[productFileInput, ...productExtraInputs].forEach((input, i) => { if (!input) return; input.addEventListener('change', e => { const file = e.target.files && e.target.files[0]; if (!file) return; const box = i === 0 ? productPreviewBox : document.getElementById(`productPreviewBox${i+1}`); const img = i === 0 ? productPreviewImg : document.getElementById(`productPreviewImg${i+1}`); if (img && box) { img.src = URL.createObjectURL(file); box.style.display = 'block'; } }); });
 
 function resetProductForm() {
   if (productForm) productForm.reset();
@@ -667,6 +662,7 @@ function resetProductForm() {
   if (productModalTitle) productModalTitle.textContent = 'เพิ่มสินค้าใหม่';
   if (productFileLabel) productFileLabel.textContent = 'เลือกรูปสินค้าจากเครื่อง *';
   if (productFileInput) productFileInput.required = true;
+  productExtraInputs.forEach((input, i) => { if (input) input.value = ''; const box = document.getElementById(`productPreviewBox${i+2}`); const img = document.getElementById(`productPreviewImg${i+2}`); if (box) box.style.display = 'none'; if (img) img.src = ''; });
   if (btnSaveProduct) btnSaveProduct.textContent = 'บันทึกสินค้า';
   if (productPreviewBox) productPreviewBox.style.display = 'none';
   if (productPreviewImg) productPreviewImg.src = '';
@@ -717,10 +713,9 @@ window.openEditProduct = function(id) {
   const stockInput = document.getElementById('productStockInput');
   if (stockInput) stockInput.value = Math.max(0, Number(prod.stock) || 0);
 
-  if (prod.image && productPreviewImg && productPreviewBox) {
-    productPreviewImg.src = prod.image;
-    productPreviewBox.style.display = 'block';
-  }
+  const savedImages = Array.isArray(prod.images) && prod.images.length ? prod.images : [prod.image];
+  if (savedImages[0] && productPreviewImg && productPreviewBox) { productPreviewImg.src = savedImages[0]; productPreviewBox.style.display = 'block'; }
+  savedImages.slice(1, 3).forEach((url, i) => { const box = document.getElementById(`productPreviewBox${i+2}`); const img = document.getElementById(`productPreviewImg${i+2}`); if (url && box && img) { img.src = url; box.style.display = 'block'; } });
 
   productModalBackdrop.classList.add('open');
 };
@@ -738,7 +733,8 @@ async function handleSaveProduct(e) {
   const isEditing = Boolean(editingId);
   const existingProduct = isEditing ? products.find(p => p.id === editingId) : null;
 
-  const file = productFileInput && productFileInput.files ? productFileInput.files[0] : null;
+  const files = [productFileInput, ...productExtraInputs].map(input => input && input.files ? input.files[0] : null);
+  const file = files[0];
   const categoryInput = document.getElementById('productCategoryInput');
   const nameInput = document.getElementById('productNameInput');
   const priceInput = document.getElementById('productPriceInput');
@@ -758,16 +754,14 @@ async function handleSaveProduct(e) {
   }
 
   isSavingProduct = true;
-  if (btnSaveProduct) {
-    btnSaveProduct.disabled = true;
-    btnSaveProduct.textContent = file ? '⏳ กำลังอัปโหลดรูป...' : '💾 กำลังบันทึกข้อมูล...';
-  }
+  if (btnSaveProduct) { btnSaveProduct.disabled = true; btnSaveProduct.textContent = files.some(Boolean) ? '⏳ กำลังอัปโหลดรูป...' : '💾 กำลังบันทึกข้อมูล...'; }
 
   try {
-    let finalImageUrl = existingProduct ? existingProduct.image : '';
-    if (file) {
-      finalImageUrl = await uploadToCloudinary(file);
-    }
+    const oldImages = existingProduct && Array.isArray(existingProduct.images) && existingProduct.images.length ? existingProduct.images : (existingProduct && existingProduct.image ? [existingProduct.image] : []);
+    const finalImages = [...oldImages];
+    for (let i = 0; i < files.length; i++) { if (files[i]) finalImages[i] = await uploadToCloudinary(files[i]); }
+    while (finalImages.length && !finalImages[finalImages.length - 1]) finalImages.pop();
+    const finalImageUrl = finalImages[0] || '';
 
     if (!finalImageUrl) {
       throw new Error('ไม่พบรูปภาพสินค้า');
@@ -787,6 +781,7 @@ async function handleSaveProduct(e) {
         password: sessionStorage.getItem('queue_admin_pass') || '',
         category: category,
         image: finalImageUrl,
+        images: finalImages,
         name: name,
         price: price,
         stock: stock
@@ -808,6 +803,7 @@ async function handleSaveProduct(e) {
           id: editingId,
           category: category,
           image: finalImageUrl,
+          images: finalImages,
           name: name,
           price: price
         });
@@ -816,6 +812,7 @@ async function handleSaveProduct(e) {
         socket.emit('admin_add_product', {
           category: category,
           image: finalImageUrl,
+          images: finalImages,
           name: name,
           price: price
         });
@@ -1134,7 +1131,7 @@ tabButtons.forEach(btn => {
     const card = e.target.closest('.product-card');
     if (!card) return;
 
-    const img = card.querySelector('.product-img-box img, img');
+    const img = e.target.closest('.product-image-thumbs img') || card.querySelector('.product-img-box img, img');
     if (!img || !img.src) return;
 
     const titleEl = card.querySelector('.product-title');

@@ -1708,3 +1708,9 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   transform: scale(.97);
   z-index: 20;
 }
+
+
+/* รูปสินค้าหลายมุม */
+.product-image-thumbs { display:flex; gap:5px; padding:6px 7px 2px; overflow-x:auto; }
+.product-image-thumbs img { width:42px; height:42px; flex:0 0 42px; object-fit:cover; border-radius:7px; border:1px solid rgba(125,211,252,.45); cursor:zoom-in; }
+.product-image-help { display:block; margin-top:6px; color:#94a3b8; font-size:12px; }
