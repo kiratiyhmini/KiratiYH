@@ -393,9 +393,9 @@ function renderProducts() {
         ${isAdmin && isProductReorderMode ? `<button type="button" class="product-drag-handle" aria-label="ลากเพื่อเปลี่ยนตำแหน่ง" title="กดค้างแล้วลาก">⠿</button>` : ''}
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
         <div class="product-img-box">
-          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
+          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
         </div>
-        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy">`).join('')}</div>` : ''}
+        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy" decoding="async">`).join('')}</div>` : ''}
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
@@ -598,41 +598,56 @@ catTabButtons.forEach(btn => {
   };
 });
 
-function resizeImageForUpload(file, maxWidth = 800) {
+// ลดขนาดไฟล์ก่อนอัปโหลด แต่รักษาความคมชัดไว้ให้มากที่สุด
+// ไม่ย่อภาพที่มีด้านยาวไม่เกิน 1600px และใช้ WebP คุณภาพสูงเมื่อเบราว์เซอร์รองรับ
+function resizeImageForUpload(file, maxDimension = 1600) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        let w = img.width;
-        let h = img.height;
-        if (w > maxWidth) {
-          h = Math.round((h * maxWidth) / w);
-          w = maxWidth;
-        }
+        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('เบราว์เซอร์ไม่สามารถประมวลผลรูปภาพได้'));
+          return;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error('แปลงไฟล์รูปภาพไม่สำเร็จ'));
-        }, 'image/jpeg', 0.85);
+
+        // WebP quality 0.94 ให้ขนาดไฟล์เล็กลงโดยคุณภาพภาพยังสูง
+        // หากเบราว์เซอร์ไม่รองรับ WebP ให้สำรองเป็น JPEG คุณภาพ 0.92
+        canvas.toBlob((webpBlob) => {
+          if (webpBlob && webpBlob.type === 'image/webp') {
+            resolve(webpBlob);
+            return;
+          }
+          canvas.toBlob((jpegBlob) => {
+            if (jpegBlob) resolve(jpegBlob);
+            else reject(new Error('แปลงไฟล์รูปภาพไม่สำเร็จ'));
+          }, 'image/jpeg', 0.92);
+        }, 'image/webp', 0.94);
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
       img.src = e.target.result;
     };
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
     reader.readAsDataURL(file);
   });
 }
 
 async function uploadToCloudinary(file) {
-  const resizedBlob = await resizeImageForUpload(file, 800);
+  const resizedBlob = await resizeImageForUpload(file, 1600);
 
   const formData = new FormData();
-  formData.append('file', resizedBlob, 'product.jpg');
+  const extension = resizedBlob.type === 'image/webp' ? 'webp' : 'jpg';
+  formData.append('file', resizedBlob, `product.${extension}`);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
   const response = await fetch(
