@@ -62,7 +62,7 @@ app.get('/api/data', (req, res) => {
 
 // ช่องทางบันทึกสินค้าผ่าน HTTP (เสถียรกว่าส่งรูปผ่าน Socket บนมือถือ)
 app.post('/api/products', async (req, res) => {
-  const { password, category, image, name, price, stock } = req.body || {};
+  const { password, category, image, images, name, price, stock } = req.body || {};
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
@@ -74,6 +74,7 @@ app.post('/api/products', async (req, res) => {
     id: 'prod-' + Date.now(),
     category: String(category || DEFAULT_PRODUCT_CATEGORY).trim(),
     image: String(image),
+    images: Array.isArray(images) && images.length ? images.slice(0, 3).map(String) : [String(image)],
     name: String(name).trim(),
     price: String(price).trim(),
     stock: Math.max(0, Math.floor(Number(stock) || 0))
@@ -108,7 +109,7 @@ app.post('/api/products/reorder', async (req, res) => {
 
 // ช่องทางแก้ไขสินค้าผ่าน HTTP
 app.put('/api/products/:id', async (req, res) => {
-  const { password, category, image, name, price, stock } = req.body || {};
+  const { password, category, image, images, name, price, stock } = req.body || {};
   const productId = req.params.id;
 
   if (password !== ADMIN_PASSWORD) {
@@ -127,6 +128,7 @@ app.put('/api/products/:id', async (req, res) => {
     ...products[index],
     category: String(category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
     image: image ? String(image) : products[index].image,
+    images: Array.isArray(images) ? images.slice(0, 3).map(String) : (products[index].images || [products[index].image]),
     name: String(name).trim(),
     price: String(price).trim(),
     stock: Math.max(0, Math.floor(Number(stock) || 0))
@@ -172,7 +174,8 @@ async function loadDataFromCloud() {
       products = productRecord.items.map(item => ({
         ...item,
         stock: Math.max(0, Math.floor(Number(item.stock) || 0)),
-        category: item.category || DEFAULT_PRODUCT_CATEGORY
+        category: item.category || DEFAULT_PRODUCT_CATEGORY,
+        images: Array.isArray(item.images) && item.images.length ? item.images.slice(0, 3) : [item.image]
       }));
     }
 
@@ -272,6 +275,7 @@ io.on('connection', (socket) => {
       id: 'prod-' + Date.now(),
       category: String(newProduct.category || DEFAULT_PRODUCT_CATEGORY).trim(),
       image: String(newProduct.image),
+      images: Array.isArray(newProduct.images) && newProduct.images.length ? newProduct.images.slice(0, 3).map(String) : [String(newProduct.image)],
       name: String(newProduct.name).trim(),
       price: String(newProduct.price).trim(),
       stock: Math.max(0, Math.floor(Number(newProduct.stock) || 0))
@@ -289,6 +293,7 @@ io.on('connection', (socket) => {
         ...products[index],
         category: String(updatedProduct.category || products[index].category || DEFAULT_PRODUCT_CATEGORY).trim(),
         image: updatedProduct.image ? String(updatedProduct.image) : products[index].image,
+        images: Array.isArray(updatedProduct.images) ? updatedProduct.images.slice(0, 3).map(String) : (products[index].images || [products[index].image]),
         name: String(updatedProduct.name).trim(),
         price: String(updatedProduct.price).trim(),
         stock: Math.max(0, Math.floor(Number(updatedProduct.stock ?? products[index].stock) || 0))
