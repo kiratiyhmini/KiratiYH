@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css">
   <script src="/socket.io/socket.io.js"></script>
   <style>
     /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
@@ -421,16 +421,16 @@
     <!-- Fisch banners: full width of the site content, not the header's flex column -->
     <div class="fisch-banner-gallery" aria-label="แบนเนอร์บริการ Fisch">
       <a class="fisch-banner-frame queue-banner-link" href="/queue" aria-label="ไปหน้าเช็คคิวงาน">
-        <img src="queue-banner.png" alt="เช็คคิวงาน Fisch Roblox" loading="eager" decoding="async">
+        <img src="queue-banner.png" alt="เช็คคิวงาน Fisch Roblox" loading="eager">
       </a>
       <a class="fisch-banner-frame credit-banner-frame" href="https://www.facebook.com/share/1CXoGGoioj/" target="_blank" rel="noopener noreferrer" aria-label="เปิดหน้า Facebook เช็คเครดิต">
-        <img src="facebook-credit-banner.png" alt="เช็คเครดิต จิ้มตรงนี้ ชื่อบัญชี ก้องภพ เท่านั้น บัญชีอื่นปลอม" loading="eager" decoding="async">
+        <img src="facebook-credit-banner.png" alt="เช็คเครดิต จิ้มตรงนี้ ชื่อบัญชี ก้องภพ เท่านั้น บัญชีอื่นปลอม" loading="eager">
       </a>
       <a class="fisch-banner-frame" href="12132.jpg" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างทำเบ็ด Fisch ขนาดเต็ม">
-        <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy" decoding="async">
+        <img src="12132.jpg" alt="แบนเนอร์รับจ้างทำเบ็ด Fisch" loading="lazy">
       </a>
       <a class="fisch-banner-frame" href="12130.png" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างเก็บเวล Fisch ขนาดเต็ม">
-        <img src="12130.webp" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy" decoding="async">
+        <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
       </a>
     </div>
 
@@ -438,7 +438,7 @@
       <div class="coin-stock-bar sheen-card">
         <div class="coin-info">
           <div class="coin-icon-box float-icon">
-            <img src="coin.webp" alt="Coin" decoding="async">
+            <img src="coin.png" alt="Coin">
           </div>
           <div class="coin-text">
             <span class="coin-label">สต็อก Coin คงเหลือ</span>
@@ -454,7 +454,7 @@
       <div class="rod-service-bar sheen-card">
         <div class="coin-info">
           <div class="rod-icon-box float-icon-delay">
-            <img src="rod.webp" alt="รับจ้างทำทุกเบ็ดในเกม" style="transform: scale(1.24);" decoding="async">
+            <img src="rod.png" alt="รับจ้างทำทุกเบ็ดในเกม" style="transform: scale(1.24);">
           </div>
           <div class="coin-text">
             <span class="coin-label">บริการฟาร์ม &amp; ปลดล็อก</span>
@@ -466,7 +466,7 @@
       <div class="rod-service-bar sheen-card">
         <div class="coin-info">
           <div class="rod-icon-box float-icon-delay">
-            <img src="11348.webp" alt="ทุกงานเล่นมือไม่ใช้โปร บอท" decoding="async">
+            <img src="11348.png" alt="ทุกงานเล่นมือไม่ใช้โปร บอท">
           </div>
           <div class="coin-text">
             <span class="coin-label">ปลอดภัย 100%</span>
@@ -478,7 +478,7 @@
       <div class="rod-service-bar sheen-card">
         <div class="coin-info">
           <div class="rod-icon-box float-icon-delay">
-            <img src="11379.webp" alt="Live ทุกวัน 19.00 เป็นต้นไป" decoding="async">
+            <img src="11379.png" alt="Live ทุกวัน 19.00 เป็นต้นไป">
           </div>
           <div class="coin-text">
             <span class="coin-label">มาเล่นด้วยกันได้</span>
@@ -653,7 +653,7 @@
           <label for="productFile" id="productFileLabel">เลือกรูปสินค้าจากเครื่อง *</label>
           <input type="file" id="productFile" accept="image/*" required>
           <div class="preview-wrapper" id="productPreviewBox">
-            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า" decoding="async">
+            <img id="productPreviewImg" src="" alt="ตัวอย่างรูปสินค้า">
           </div>
         </div>
         <div class="form-group">
@@ -680,7 +680,7 @@
   <div class="lightbox-overlay" id="productLightbox" aria-hidden="true">
     <button type="button" class="lightbox-close" id="btnCloseLightbox" aria-label="ปิดรูปภาพ">&times;</button>
     <div class="lightbox-box">
-      <img id="lightboxImg" src="" alt="รูปสินค้าขยายใหญ่" decoding="async">
+      <img id="lightboxImg" src="" alt="รูปสินค้าขยายใหญ่">
       <div class="lightbox-caption" id="lightboxCaption">
         <h3 id="lightboxTitle"></h3>
         <p id="lightboxPrice"></p>
@@ -690,7 +690,7 @@
 
   <div id="web-pet-container">
     <div id="web-pet-direction">
-      <img id="web-pet-img" src="giftie.gif" alt="Giftie" decoding="async">
+      <img id="web-pet-img" src="giftie.gif" alt="Giftie">
     </div>
   </div>
 
@@ -800,6 +800,6 @@
   })();
   </script>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js"></script>
 </body>
 </html>

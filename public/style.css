@@ -25,7 +25,7 @@ body {
     radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.16) 0%, transparent 45%),
     radial-gradient(circle at 80% 75%, rgba(99, 102, 241, 0.18) 0%, transparent 50%),
     linear-gradient(180deg, rgba(15, 23, 42, 0.16) 0%, rgba(15, 23, 42, 0.55) 100%),
-    url('BG.webp') no-repeat center center fixed;
+    url('BG.png') no-repeat center center fixed;
   background-size: cover;
   color: #f8fafc;
   min-height: 100vh;
@@ -1714,60 +1714,3 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 .product-image-thumbs { display:flex; gap:5px; padding:6px 7px 2px; overflow-x:auto; }
 .product-image-thumbs img { width:42px; height:42px; flex:0 0 42px; object-fit:cover; border-radius:7px; border:1px solid rgba(125,211,252,.45); cursor:zoom-in; }
 .product-image-help { display:block; margin-top:6px; color:#94a3b8; font-size:12px; }
-
-
-/* Performance tuning: preserve the Fisch look while reducing expensive paint work on phones. */
-@media (max-width: 768px) {
-  /* Large fixed translucent layers are costly while scrolling on mobile GPUs. */
-  .promo-marquee-bar,
-  .top-info-row,
-  .coin-stock-bar,
-  .rod-service-bar,
-  .product-card,
-  .queue-card,
-  .monthly-panel,
-  .modal-content,
-  .product-modal-content,
-  .product-reorder-toolbar {
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-
-  /* Keep the visual style, but avoid repaint-heavy shadow filters on small devices. */
-  .product-card,
-  .queue-card,
-  .coin-stock-bar,
-  .rod-service-bar {
-    box-shadow: 0 3px 12px rgba(0, 0, 0, .22);
-  }
-
-  /* Decorative background motion is reduced; product and modal interactions remain intact. */
-  .ambient-particles,
-  #aquaBubblesContainer,
-  .fantasy-jelly,
-  .fantasy-fish {
-    display: none !important;
-  }
-
-  body::before,
-  .promo-marquee-bar,
-  .bubble-particle,
-  .aqua-bubble {
-    animation-duration: 24s !important;
-  }
-
-  .product-card,
-  .queue-card {
-    animation-duration: .18s;
-  }
-}
-
-/* Respect device accessibility preferences and reduce motion when requested. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-  }
-}

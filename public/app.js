@@ -393,9 +393,9 @@ function renderProducts() {
         ${isAdmin && isProductReorderMode ? `<button type="button" class="product-drag-handle" aria-label="ลากเพื่อเปลี่ยนตำแหน่ง" title="กดค้างแล้วลาก">⠿</button>` : ''}
         <span class="product-cat-badge" title="${escapeHtml(catName)}">${escapeHtml(shortCat)}</span>
         <div class="product-img-box">
-          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">
+          <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy">
         </div>
-        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy" decoding="async">`).join('')}</div>` : ''}
+        ${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).length > 1 ? `<div class="product-image-thumbs">${(Array.isArray(p.images) ? p.images : [p.image]).filter(Boolean).map((url, i) => `<img src="${url}" alt="${escapeHtml(p.name)} มุมที่ ${i+1}" loading="lazy">`).join('')}</div>` : ''}
         <div class="product-info">
           <div class="product-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
           <div class="product-price">${escapeHtml(p.price)}</div>
@@ -598,56 +598,41 @@ catTabButtons.forEach(btn => {
   };
 });
 
-// ลดขนาดไฟล์ก่อนอัปโหลด แต่รักษาความคมชัดไว้ให้มากที่สุด
-// ไม่ย่อภาพที่มีด้านยาวไม่เกิน 1600px และใช้ WebP คุณภาพสูงเมื่อเบราว์เซอร์รองรับ
-function resizeImageForUpload(file, maxDimension = 1600) {
+function resizeImageForUpload(file, maxWidth = 800) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('เบราว์เซอร์ไม่สามารถประมวลผลรูปภาพได้'));
-          return;
-        }
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
-
-        // WebP quality 0.94 ให้ขนาดไฟล์เล็กลงโดยคุณภาพภาพยังสูง
-        // หากเบราว์เซอร์ไม่รองรับ WebP ให้สำรองเป็น JPEG คุณภาพ 0.92
-        canvas.toBlob((webpBlob) => {
-          if (webpBlob && webpBlob.type === 'image/webp') {
-            resolve(webpBlob);
-            return;
-          }
-          canvas.toBlob((jpegBlob) => {
-            if (jpegBlob) resolve(jpegBlob);
-            else reject(new Error('แปลงไฟล์รูปภาพไม่สำเร็จ'));
-          }, 'image/jpeg', 0.92);
-        }, 'image/webp', 0.94);
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('แปลงไฟล์รูปภาพไม่สำเร็จ'));
+        }, 'image/jpeg', 0.85);
       };
-      img.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+      img.onerror = reject;
       img.src = e.target.result;
     };
-    reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+    reader.onerror = reject;
     reader.readAsDataURL(file);
   });
 }
 
 async function uploadToCloudinary(file) {
-  const resizedBlob = await resizeImageForUpload(file, 1600);
+  const resizedBlob = await resizeImageForUpload(file, 800);
 
   const formData = new FormData();
-  const extension = resizedBlob.type === 'image/webp' ? 'webp' : 'jpg';
-  formData.append('file', resizedBlob, `product.${extension}`);
+  formData.append('file', resizedBlob, 'product.jpg');
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
   const response = await fetch(
@@ -1043,46 +1028,18 @@ tabButtons.forEach(btn => {
   const petDir = document.getElementById('web-pet-direction');
   if (!pet || !petDir) return;
 
-  // Keep the decorative pet, but avoid a layout-triggering `left` write on every frame.
   let posX = 20;
   let direction = 1;
-  const speedPer60HzFrame = 1.2;
-  const frameInterval = 1000 / 30; // 30fps is sufficient for this small decoration.
-  let rafId = null;
-  let lastFrameTime = 0;
-  let lastMoveTime = 0;
-  let lastMaxRight = 0;
+  const speed = 1.2;
 
-  pet.style.left = '0px';
-  pet.style.willChange = 'transform';
+  function walkLoop() {
+    const contactBtn = document.getElementById('btnToggleContact');
+    const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
+    const maxRight = window.innerWidth - btnWidth - 80;
+    posX += speed * direction;
 
-  function stopWalkLoop() {
-    if (rafId !== null) cancelAnimationFrame(rafId);
-    rafId = null;
-    lastFrameTime = 0;
-  }
-
-  function walkLoop(now) {
-    rafId = null;
-    if (document.hidden) return;
-    if (now - lastFrameTime < frameInterval) {
-      rafId = requestAnimationFrame(walkLoop);
-      return;
-    }
-    const elapsedFrames = lastFrameTime ? Math.min((now - lastFrameTime) / (1000 / 60), 2) : 1;
-    lastFrameTime = now;
-
-    // Read layout only occasionally, not on every animation frame.
-    if (now - lastMoveTime > 500 || !lastMaxRight) {
-      const contactBtn = document.getElementById('btnToggleContact');
-      const btnWidth = contactBtn ? contactBtn.offsetWidth + 24 : 185;
-      lastMaxRight = Math.max(10, window.innerWidth - btnWidth - 80);
-      lastMoveTime = now;
-    }
-    posX += speedPer60HzFrame * elapsedFrames * direction;
-
-    if (posX >= lastMaxRight) {
-      posX = lastMaxRight;
+    if (posX >= maxRight) {
+      posX = maxRight;
       direction = -1;
       petDir.style.transform = 'scaleX(-1)';
     } else if (posX <= 10) {
@@ -1091,19 +1048,11 @@ tabButtons.forEach(btn => {
       petDir.style.transform = 'scaleX(1)';
     }
 
-    pet.style.transform = `translate3d(${posX}px, 0, 0)`;
-    rafId = requestAnimationFrame(walkLoop);
+    pet.style.left = posX + 'px';
+    requestAnimationFrame(walkLoop);
   }
 
-  function startWalkLoop() {
-    if (rafId === null && !document.hidden) rafId = requestAnimationFrame(walkLoop);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopWalkLoop();
-    else startWalkLoop();
-  });
-  window.addEventListener('resize', () => { lastMaxRight = 0; });
-  startWalkLoop();
+  requestAnimationFrame(walkLoop);
 })();
 
 // ==========================================
