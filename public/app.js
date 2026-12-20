@@ -1351,11 +1351,17 @@ applyRoleUI();
         <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
       </form>
     </details>
-    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
+    <div class="kyh-refresh-orders-wrap"><button class="kyh-refresh-orders-btn" id="kyhRefreshOrders" type="button"><span class="kyh-refresh-orders-icon" aria-hidden="true">↻</span><span>รีเฟรชคำสั่งซื้อ</span></button><span class="kyh-refresh-orders-hint">กดเพื่อโหลดรายการล่าสุด</span></div>
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
-  if (productSection) productSection.appendChild(settingsBox);
+  // Keep admin order/payment tools and the customer inbox ABOVE the product categories.
+  // settingsBox contains the inbox too, so moving this one section moves both together.
+  if (productSection && productSection.parentNode) {
+    productSection.parentNode.insertBefore(settingsBox, productSection);
+  } else {
+    document.body.appendChild(settingsBox);
+  }
 
   async function loadPaymentSettings(){
     try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
@@ -1438,7 +1444,15 @@ applyRoleUI();
       await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
     }catch(e){alert(e.message)}
   };
-  document.getElementById('kyhRefreshOrders').onclick=loadOrders;
+  const refreshOrdersBtn=document.getElementById('kyhRefreshOrders');
+  refreshOrdersBtn.onclick=async()=>{
+    if(refreshOrdersBtn.disabled)return;
+    refreshOrdersBtn.disabled=true;
+    refreshOrdersBtn.classList.add('is-loading');
+    refreshOrdersBtn.setAttribute('aria-busy','true');
+    try{await loadOrders();}
+    finally{refreshOrdersBtn.disabled=false;refreshOrdersBtn.classList.remove('is-loading');refreshOrdersBtn.removeAttribute('aria-busy');}
+  };
   document.getElementById('kyhQrUpload').addEventListener('change',async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
     try{const url=await uploadToCloudinary(file);document.querySelector('#kyhSettingsForm [name="qrImageUrl"]').value=url;paymentConfig.qrImageUrl=url;alert('อัปโหลด QR แล้ว อย่าลืมกดบันทึกช่องทางชำระเงิน');}
@@ -1513,6 +1527,15 @@ applyRoleUI();
 
     const style=document.createElement('style');
     style.textContent=`
+      .kyh-refresh-orders-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:16px 0 12px!important}
+      #kyhRefreshOrders.kyh-refresh-orders-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;min-height:48px!important;padding:0 20px!important;border:1px solid rgba(125,211,252,.75)!important;border-radius:15px!important;background:linear-gradient(135deg,#22d3ee 0%,#0891b2 48%,#2563eb 100%)!important;color:#fff!important;font:700 15px/1.2 Prompt,sans-serif!important;letter-spacing:.1px!important;box-shadow:0 7px 20px rgba(8,145,178,.32),inset 0 1px 0 rgba(255,255,255,.28)!important;text-shadow:0 1px 2px rgba(8,47,73,.25)!important;cursor:pointer!important;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important;-webkit-tap-highlight-color:transparent}
+      #kyhRefreshOrders.kyh-refresh-orders-btn:active{transform:translateY(1px) scale(.97)!important;box-shadow:0 3px 10px rgba(8,145,178,.28)!important}
+      #kyhRefreshOrders.kyh-refresh-orders-btn:hover{filter:brightness(1.08)!important;box-shadow:0 9px 24px rgba(8,145,178,.42),inset 0 1px 0 rgba(255,255,255,.3)!important}
+      #kyhRefreshOrders .kyh-refresh-orders-icon{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:9px;background:rgba(255,255,255,.2);font:800 23px/1 sans-serif}
+      #kyhRefreshOrders.is-loading .kyh-refresh-orders-icon{animation:kyhRefreshSpin .8s linear infinite}
+      #kyhRefreshOrders:disabled{opacity:.82;cursor:wait!important}
+      .kyh-refresh-orders-hint{padding-left:3px;color:#bae6fd;font-size:11px;opacity:.78}
+      @keyframes kyhRefreshSpin{to{transform:rotate(360deg)}}
       #kyhFloatingDock{position:fixed!important;left:0!important;right:0!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;width:100%!important;padding:0 8px!important;box-sizing:border-box!important;pointer-events:none!important}
       #kyhFloatingTop{display:flex!important;justify-content:flex-end!important;width:100%!important;min-height:46px!important;padding-right:12px!important;box-sizing:border-box!important;pointer-events:none!important}
       #kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;max-width:100%!important;pointer-events:auto!important}
