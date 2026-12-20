@@ -23,19 +23,10 @@ const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public'), {
-  // Allow browsers to validate cached files with ETag/Last-Modified.
-  // HTML is revalidated on each visit so deployments appear promptly;
-  // static assets can be reused for one hour instead of being downloaded again.
-  etag: true,
-  lastModified: true,
-  maxAge: '1h',
-  setHeaders: (res, filePath) => {
-    if (/\.html?$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
-    }
-  }
+  etag: false,
+  lastModified: false,
+  maxAge: 0,
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
 }));
 
 let queues = [];
@@ -43,32 +34,8 @@ let currentCoin = '0';
 let products = [];
 let totalVisitors = 0;
 let orders = [];
+let chatThreads = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
-// Store status is controlled manually by the admin; no fixed opening hours.
-let storeStatus = { isOpen: true, message: '' };
-
-// Visitor counts are updated in memory immediately, but writing the entire
-// JSONBin record for every visit creates unnecessary outbound traffic.
-// Persist at most once per 5 minutes, or shortly after each 20 new visits.
-let visitorCountDirty = false;
-let visitorSaveTimer = null;
-function scheduleVisitorCountSave() {
-  visitorCountDirty = true;
-  if (totalVisitors > 0 && totalVisitors % 20 === 0) {
-    if (visitorSaveTimer) clearTimeout(visitorSaveTimer);
-    visitorSaveTimer = setTimeout(flushVisitorCount, 1000);
-    return;
-  }
-  if (!visitorSaveTimer) {
-    visitorSaveTimer = setTimeout(flushVisitorCount, 5 * 60 * 1000);
-  }
-}
-async function flushVisitorCount() {
-  visitorSaveTimer = null;
-  if (!visitorCountDirty) return;
-  visitorCountDirty = false;
-  await saveDataToCloud();
-}
 
 function sanitizeProductForViewer(item) {
   const { ...publicProduct } = item || {};
@@ -181,22 +148,6 @@ app.put('/api/products/:id', async (req, res) => {
 });
 
 
-// Public shop status and admin-only manual updates (no scheduled hours).
-app.get('/api/store-status', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.json(storeStatus);
-});
-
-app.put('/api/store-status', async (req, res) => {
-  const { password, isOpen, message } = req.body || {};
-  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
-  if (typeof isOpen !== 'boolean') return res.status(400).json({ error: 'Invalid store status' });
-  storeStatus = { isOpen, message: String(message || '').trim().slice(0, 180) };
-  await saveDataToCloud();
-  io.emit('store_status_update', storeStatus);
-  res.json({ success: true, storeStatus });
-});
-
 // Checkout: manual payment by PromptPay QR or bank transfer; delivery is handled by admin.
 app.get('/api/payment-settings', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -228,7 +179,7 @@ app.put('/api/payment-settings', async (req, res) => {
 });
 
 app.post('/api/orders', async (req, res) => {
-  const { gameName, items, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
+  const { gameName, items, productId, quantity, paymentMethod, slipUrl, note, chatId } = req.body || {};
   if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
   const requested = Array.isArray(items) && items.length
     ? items.map(x => ({ productId: String(x.productId || x.id || ''), quantity: Number(x.quantity) }))
@@ -246,7 +197,7 @@ app.post('/api/orders', async (req, res) => {
     if (qty > 20 || Number(product.stock) < qty) return res.status(409).json({ error: `สินค้า ${product.name} มีสต๊อกไม่เพียงพอ` });
     const unitPrice = Number(String(product.price || '').replace(/[^0-9.]/g, ''));
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) return res.status(400).json({ error: `ราคาสินค้า ${product.name} ไม่ถูกต้อง` });
-    orderItems.push({ productId: product.id, productName: product.name, unitPrice, quantity: qty, total: unitPrice * qty });
+    orderItems.push({ productId: product.id, productName: product.name, imageUrl: String(product.image || ''), unitPrice, quantity: qty, total: unitPrice * qty });
   }
   if (!['qr', 'wallet', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
   if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่ารูป QR PromptPay' });
@@ -257,7 +208,7 @@ app.post('/api/orders', async (req, res) => {
   const order = {
     id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     orderNo: 'KYH-' + Date.now().toString().slice(-8), createdAt: new Date().toISOString(),
-    gameName: String(gameName).trim().slice(0, 100), items: orderItems,
+    gameName: String(gameName).trim().slice(0, 100), chatId: /^[a-zA-Z0-9_-]{20,80}$/.test(String(chatId || '')) ? String(chatId) : '', items: orderItems,
     productId: orderItems.length === 1 ? orderItems[0].productId : null,
     productName: orderItems.length === 1 ? orderItems[0].productName : `${orderItems.length} รายการ`,
     unitPrice: orderItems.length === 1 ? orderItems[0].unitPrice : null,
@@ -273,7 +224,18 @@ app.post('/api/orders', async (req, res) => {
 
 app.get('/api/admin/orders', (req, res) => {
   if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
-  res.json({ orders });
+  const ordersWithImages = orders.map(order => ({
+    ...order,
+    items: (Array.isArray(order.items) ? order.items : [{
+      productId: order.productId, productName: order.productName,
+      quantity: order.quantity, total: order.total, unitPrice: order.unitPrice,
+      imageUrl: order.imageUrl || ''
+    }]).map(item => {
+      const product = products.find(p => String(p.id) === String(item.productId));
+      return { ...item, imageUrl: item.imageUrl || String(product?.image || '') };
+    })
+  }));
+  res.json({ orders: ordersWithImages });
 });
 
 app.patch('/api/admin/orders/:id', async (req, res) => {
@@ -296,6 +258,26 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
   await saveDataToCloud();
   emitProductsUpdate();
   res.json({ success: true, order });
+});
+
+app.delete('/api/admin/orders/:id', async (req, res) => {
+  if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  const index = orders.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'ไม่พบออเดอร์นี้' });
+  const order = orders[index];
+  // Restore stock only when the order was not delivered and was not already rejected.
+  const stockRestored = order.status !== 'delivered' && order.status !== 'rejected';
+  if (stockRestored) {
+    const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
+    stockItems.forEach(item => {
+      const product = products.find(p => String(p.id) === String(item.productId));
+      if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0));
+    });
+  }
+  orders.splice(index, 1);
+  await saveDataToCloud();
+  if (stockRestored) emitProductsUpdate();
+  res.json({ success: true, stockRestored });
 });
 
 app.get('/queue', (req, res) => {
@@ -346,10 +328,8 @@ async function loadDataFromCloud() {
     if (ordersRecord && Array.isArray(ordersRecord.items)) orders = ordersRecord.items;
     const paymentRecord = records.find(item => item && item.id === '__PAYMENT_SETTINGS__');
     if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
-    const storeStatusRecord = records.find(item => item && item.id === '__STORE_STATUS__');
-    if (storeStatusRecord && storeStatusRecord.value) {
-      storeStatus = { isOpen: storeStatusRecord.value.isOpen !== false, message: String(storeStatusRecord.value.message || '').slice(0, 180) };
-    }
+    const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
+    if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
 
     queues = records.filter(
       item =>
@@ -359,7 +339,6 @@ async function loadDataFromCloud() {
         item.id !== '__VISITOR_COUNT__' &&
         item.id !== '__ORDERS__' &&
         item.id !== '__PAYMENT_SETTINGS__' &&
-        item.id !== '__STORE_STATUS__' &&
         item.id !== '__CHAT_THREADS__'
     );
   } catch (err) {
@@ -375,7 +354,7 @@ async function saveDataToCloud() {
       { id: '__VISITOR_COUNT__', value: totalVisitors },
       { id: '__ORDERS__', items: orders },
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
-      { id: '__STORE_STATUS__', value: storeStatus },
+      { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
       ...queues
     ];
 
@@ -399,19 +378,116 @@ async function saveDataToCloud() {
   }
 }
 
+function validChatId(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{20,80}$/.test(value); }
+function getChatThread(chatId) {
+  let thread = chatThreads.find(item => item.chatId === chatId);
+  if (!thread) {
+    thread = { chatId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [] };
+    chatThreads.push(thread);
+  }
+  return thread;
+}
+function publicOrderCard(order) {
+  return {
+    id: order.id, orderNo: order.orderNo, createdAt: order.createdAt,
+    gameName: order.gameName, items: (order.items || []).map(item => ({ productName: item.productName, quantity: item.quantity, total: item.total })),
+    total: order.total, status: order.status
+  };
+}
+function chatSummary(thread) {
+  const last = thread.messages[thread.messages.length - 1];
+  return { chatId: thread.chatId, updatedAt: thread.updatedAt, lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '', messageCount: thread.messages.length };
+}
+
 io.on('connection', (socket) => {
   socket.data.isAdmin = false;
   socket.join('viewers');
 
+  socket.on('chat:customer_join', (chatId, callback) => {
+    if (!validChatId(chatId)) return callback && callback({ success: false, error: 'รหัสแชทไม่ถูกต้อง' });
+    socket.data.chatId = chatId;
+    socket.join('chat:' + chatId);
+    const thread = getChatThread(chatId);
+    if (typeof callback === 'function') callback({ success: true, messages: thread.messages.slice(-100) });
+  });
+
+  socket.on('chat:admin_list', (callback) => {
+    if (!socket.data.isAdmin) return callback && callback({ success: false, error: 'กรุณาเข้าสู่ระบบแอดมิน' });
+    const list = chatThreads.map(chatSummary).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    if (typeof callback === 'function') callback({ success: true, chats: list });
+  });
+
+  socket.on('chat:admin_open', (chatId, callback) => {
+    if (!socket.data.isAdmin || !validChatId(chatId)) return callback && callback({ success: false, error: 'ไม่มีสิทธิ์เปิดแชทนี้' });
+    socket.data.activeChatId = chatId;
+    socket.join('chat:' + chatId);
+    const thread = getChatThread(chatId);
+    if (typeof callback === 'function') callback({ success: true, messages: thread.messages.slice(-100) });
+  });
+
+  socket.on('chat:admin_delete', async (chatId, callback) => {
+    if (!socket.data.isAdmin || !validChatId(chatId)) return callback && callback({ success: false, error: 'ไม่มีสิทธิ์ลบแชทนี้' });
+    const index = chatThreads.findIndex(item => item.chatId === chatId);
+    if (index < 0) return callback && callback({ success: false, error: 'ไม่พบห้องแชทนี้' });
+    chatThreads.splice(index, 1);
+    await saveDataToCloud();
+    io.to('admins').emit('chat:list_update');
+    io.to('chat:' + chatId).emit('chat:deleted');
+    if (socket.data.activeChatId === chatId) socket.data.activeChatId = null;
+    if (typeof callback === 'function') callback({ success: true });
+  });
+
+  socket.on('chat:send', async (payload, callback) => {
+    try {
+      const chatId = socket.data.isAdmin ? socket.data.activeChatId : socket.data.chatId;
+      if (!validChatId(chatId) || !payload || typeof payload !== 'object') return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
+      const text = String(payload.text || '').trim().slice(0, 2000);
+      const imageUrl = String(payload.imageUrl || '').trim();
+      if (!text && !imageUrl) return callback && callback({ success: false, error: 'ไม่มีข้อความหรือรูปภาพ' });
+      if (imageUrl && !/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(imageUrl)) return callback && callback({ success: false, error: 'ลิงก์รูปภาพไม่ถูกต้อง' });
+      const thread = getChatThread(chatId);
+      const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: socket.data.isAdmin ? 'admin' : 'customer', type: imageUrl ? (text ? 'mixed' : 'image') : 'text', text, imageUrl, createdAt: new Date().toISOString() };
+      thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
+      await saveDataToCloud();
+      io.to('chat:' + chatId).emit('chat:message', message);
+      io.to('admins').emit('chat:list_update', chatSummary(thread));
+      if (typeof callback === 'function') callback({ success: true, message });
+    } catch (error) {
+      console.error('chat:send failed:', error);
+      if (typeof callback === 'function') callback({ success: false, error: 'บันทึกข้อความไม่สำเร็จ กรุณาลองใหม่' });
+    }
+  });
+
+  socket.on('chat:send_order', async (orderId, callback) => {
+    if (!socket.data.isAdmin || !validChatId(socket.data.activeChatId)) return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
+    const order = orders.find(item => item.id === String(orderId) && item.chatId === socket.data.activeChatId);
+    if (!order) return callback && callback({ success: false, error: 'ไม่พบออเดอร์ของลูกค้าห้องนี้' });
+    const thread = getChatThread(socket.data.activeChatId);
+    const message = { chatId: socket.data.activeChatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: 'admin', type: 'order', order: publicOrderCard(order), text: 'กรุณาตรวจสอบรายการออเดอร์นี้', createdAt: new Date().toISOString() };
+    thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
+    await saveDataToCloud(); io.to('chat:' + socket.data.activeChatId).emit('chat:message', message); io.to('admins').emit('chat:list_update', chatSummary(thread));
+    if (typeof callback === 'function') callback({ success: true });
+  });
+
+  socket.on('chat:order_ack', async (orderId, decision, callback) => {
+    const chatId = socket.data.chatId;
+    if (!validChatId(chatId) || !['correct', 'change'].includes(decision)) return callback && callback({ success: false, error: 'คำขอไม่ถูกต้อง' });
+    const order = orders.find(item => item.id === String(orderId) && item.chatId === chatId);
+    if (!order) return callback && callback({ success: false, error: 'ไม่พบออเดอร์' });
+    const thread = getChatThread(chatId);
+    const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: 'customer', type: 'order_ack', orderId: order.id, decision, text: decision === 'correct' ? 'ลูกค้ายืนยันว่าออเดอร์ถูกต้อง' : 'ลูกค้าแจ้งว่าต้องการแก้ไขออเดอร์', createdAt: new Date().toISOString() };
+    thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
+    await saveDataToCloud(); io.to('chat:' + chatId).emit('chat:message', message); io.to('admins').emit('chat:list_update', chatSummary(thread));
+    if (typeof callback === 'function') callback({ success: true });
+  });
   socket.emit('init_data', queues.map(sanitizeForViewer));
   socket.emit('update_coin', currentCoin);
   socket.emit('update_products', products.map(sanitizeProductForViewer));
   socket.emit('visitor_count', totalVisitors);
-  socket.emit('store_status_update', storeStatus);
 
-  socket.on('register_visit', () => {
+  socket.on('register_visit', async () => {
     totalVisitors += 1;
-    scheduleVisitorCountSave();
+    await saveDataToCloud();
     io.emit('visitor_count', totalVisitors);
   });
 
@@ -423,7 +499,6 @@ io.on('connection', (socket) => {
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
       socket.emit('update_products', products);
-      socket.emit('store_status_update', storeStatus);
       if (typeof callback === 'function') callback({ success: true });
     } else {
       if (typeof callback === 'function') callback({ success: false });
