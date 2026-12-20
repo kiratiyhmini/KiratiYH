@@ -34,7 +34,7 @@ let currentCoin = '0';
 let products = [];
 let totalVisitors = 0;
 let orders = [];
-let paymentSettings = { qrImageUrl: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
+let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 
 function sanitizeProductForViewer(item) {
   const { stock, ...publicProduct } = item || {};
@@ -152,6 +152,8 @@ app.get('/api/payment-settings', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     qrImageUrl: paymentSettings.qrImageUrl || '',
+    walletNumber: paymentSettings.walletNumber || '',
+    walletName: paymentSettings.walletName || '',
     bankName: paymentSettings.bankName || '',
     accountName: paymentSettings.accountName || '',
     accountNumber: paymentSettings.accountNumber || '',
@@ -160,10 +162,12 @@ app.get('/api/payment-settings', (req, res) => {
 });
 
 app.put('/api/payment-settings', async (req, res) => {
-  const { password, qrImageUrl, bankName, accountName, accountNumber, instructions } = req.body || {};
+  const { password, qrImageUrl, walletNumber, walletName, bankName, accountName, accountNumber, instructions } = req.body || {};
   if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
   paymentSettings = {
     qrImageUrl: String(qrImageUrl || '').trim(),
+    walletNumber: String(walletNumber || '').trim(),
+    walletName: String(walletName || '').trim(),
     bankName: String(bankName || '').trim(),
     accountName: String(accountName || '').trim(),
     accountNumber: String(accountNumber || '').trim(),
@@ -174,28 +178,27 @@ app.put('/api/payment-settings', async (req, res) => {
 });
 
 app.post('/api/orders', async (req, res) => {
-  const { customerName, contact, gameName, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
+  const { gameName, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
   const product = products.find(p => p.id === String(productId || ''));
   const qty = Number(quantity);
-  if (!customerName || !contact || !product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+  if (!gameName || !String(gameName).trim() || !product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
     return res.status(400).json({ error: 'กรุณาตรวจสอบข้อมูลคำสั่งซื้อ' });
   }
   const rawPrice = String(product.price || '').replace(/[^0-9.]/g, '');
   const unitPrice = Number(rawPrice);
   if (!Number.isFinite(unitPrice) || unitPrice <= 0) return res.status(400).json({ error: 'ราคาสินค้าไม่ถูกต้อง กรุณาติดต่อร้านค้า' });
   if (Number(product.stock) < qty) return res.status(409).json({ error: 'สินค้าในสต๊อกไม่เพียงพอ' });
-  if (!['qr', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
-  if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่า QR PromptPay กรุณาเลือกโอนบัญชีหรือติดต่อร้านค้า' });
-  if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ กรุณาติดต่อร้านค้า' });
+  if (!['qr', 'wallet', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
+  if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่ารูป QR PromptPay' });
+  if (paymentMethod === 'wallet' && (!paymentSettings.walletNumber || !paymentSettings.walletName)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าบัญชีวอลเล็ตไม่ครบ' });
+  if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ' });
   if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
 
   const order = {
     id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     orderNo: 'KYH-' + Date.now().toString().slice(-8),
     createdAt: new Date().toISOString(),
-    customerName: String(customerName).trim().slice(0, 100),
-    contact: String(contact).trim().slice(0, 100),
-    gameName: String(gameName || '').trim().slice(0, 100),
+    gameName: String(gameName).trim().slice(0, 100),
     productId: product.id,
     productName: product.name,
     unitPrice,
