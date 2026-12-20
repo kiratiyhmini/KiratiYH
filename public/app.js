@@ -1233,7 +1233,7 @@ applyRoleUI();
   };
   const style = make('style', {}, `
     .kyh-buy-btn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:white;font-weight:700;cursor:pointer}
-    .kyh-cart-fab{position:fixed;right:16px;bottom:18px;z-index:10040;border:0;border-radius:999px;padding:13px 18px;background:#0ea5e9;color:white;font-weight:800;box-shadow:0 8px 28px #0008;cursor:pointer}
+    .product-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.product-header h2{margin-right:auto}.kyh-cart-fab{position:static;z-index:2;flex:0 0 auto;border:2px solid #fff;border-radius:999px;padding:10px 17px;background:linear-gradient(135deg,#ffe066 0%,#ff9800 48%,#f4511e 100%);color:#241300;font-size:15px;font-weight:900;letter-spacing:.2px;text-shadow:0 1px 0 #fff8;box-shadow:0 3px 0 #a83b00,0 5px 15px #0006,0 0 16px #ffb30099;cursor:pointer;min-height:44px;white-space:nowrap}.kyh-cart-fab:active{transform:translateY(2px);box-shadow:0 1px 0 #a83b00,0 2px 8px #0006}.product-header .kyh-cart-fab{margin-left:auto}@media(max-width:600px){.product-header{gap:8px}.product-header .kyh-cart-fab{padding:9px 13px;font-size:14px;min-height:40px}}
     .kyh-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border:1px solid #475569;border-radius:12px;margin:8px 0;background:#1e293b}.kyh-cart-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.kyh-cart-controls button{padding:6px 10px!important;background:#334155;color:white}.kyh-cart-total{font-size:19px;font-weight:800;text-align:right;margin:14px 0}
     .kyh-buy-btn:disabled{opacity:.45;cursor:not-allowed}
     .kyh-modal{position:fixed;inset:0;z-index:10050;background:#020617c9;display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}
@@ -1274,7 +1274,9 @@ applyRoleUI();
   document.body.appendChild(modal);
   const cartModal = make('div',{class:'kyh-modal',id:'kyhCart'},`<div class="kyh-panel"><h2>🛒 ตะกร้าสินค้าของคุณ</h2><div id="kyhCartItems"></div><div id="kyhCartTotal" class="kyh-cart-total"></div><div class="kyh-actions"><button class="kyh-primary" id="kyhCartCheckout" type="button">ดำเนินการชำระเงิน</button><button class="kyh-secondary" id="kyhCartClear" type="button">ล้างตะกร้า</button><button class="kyh-secondary" id="kyhCartClose" type="button">ปิด</button></div></div>`);
   document.body.appendChild(cartModal);
-  const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)'); document.body.appendChild(cartButton);
+  const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)');
+  const productHeader=document.querySelector('.product-section .product-header');
+  if(productHeader) productHeader.appendChild(cartButton); else { const productSectionFallback=document.querySelector('.product-section'); if(productSectionFallback) productSectionFallback.prepend(cartButton); else document.body.appendChild(cartButton); }
   function productById(id){ return products.find(p=>String(p.id)===String(id)); }
   function cartCount(){ return cart.reduce((n,x)=>n+Number(x.quantity||0),0); }
   function updateCartButton(){ cartButton.textContent=`🛒 ตะกร้า (${cartCount()})`; }
