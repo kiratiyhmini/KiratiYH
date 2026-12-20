@@ -1249,6 +1249,15 @@ applyRoleUI();
     .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
     .kyh-order img{max-width:120px;display:block;border-radius:8px;margin:8px 0}
     .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
+    .kyh-refresh-wrap{margin:14px 0 16px}
+    #kyhRefreshOrders{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 20px!important;border:1px solid #7dd3fc!important;border-radius:14px!important;background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 58%,#4f46e5 100%)!important;color:#fff!important;font-size:15px;font-weight:800;letter-spacing:.2px;box-shadow:0 4px 0 #1e40af,0 8px 18px #0284c755;transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
+    #kyhRefreshOrders:before{content:'↻';font-size:22px;line-height:1;font-weight:900}
+    #kyhRefreshOrders:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 5px 0 #1e40af,0 10px 22px #0284c777}
+    #kyhRefreshOrders:active{transform:translateY(2px);box-shadow:0 1px 0 #1e40af,0 3px 8px #0284c755}
+    #kyhRefreshOrders:disabled{opacity:.78;cursor:wait;transform:none}
+    #kyhRefreshOrders.is-loading:before{content:'⟳';animation:kyh-refresh-spin .8s linear infinite}
+    @keyframes kyh-refresh-spin{to{transform:rotate(360deg)}}
+    @media(max-width:480px){#kyhRefreshOrders{width:100%;min-height:48px;font-size:15px}}
   `);
   document.head.appendChild(style);
 
@@ -1310,7 +1319,7 @@ applyRoleUI();
         <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
       </form>
     </details>
-    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
+    <div class="kyh-refresh-wrap"><button id="kyhRefreshOrders" type="button" aria-label="รีเฟรชรายการคำสั่งซื้อ">รีเฟรชคำสั่งซื้อ</button></div>
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
@@ -1365,11 +1374,16 @@ applyRoleUI();
     finally{btn.disabled=false;btn.textContent='ส่งคำสั่งซื้อ'}
   });
 
+  let isLoadingOrders = false;
   async function loadOrders(){
     const target=document.getElementById('kyhOrders');
+    const refreshButton=document.getElementById('kyhRefreshOrders');
     if(!isAdmin){target.innerHTML='<p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p>';return}
+    if(isLoadingOrders)return;
+    isLoadingOrders=true;
+    if(refreshButton){refreshButton.disabled=true;refreshButton.classList.add('is-loading');refreshButton.textContent='กำลังรีเฟรช...';refreshButton.setAttribute('aria-busy','true')}
     try{
-      const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},cache:'no-store'});
       if(!r.ok)throw new Error('ไม่สามารถโหลดคำสั่งซื้อได้');
       const data=await r.json();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
@@ -1388,6 +1402,10 @@ applyRoleUI();
           </div>
         </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
     }catch(err){target.textContent=err.message}
+    finally{
+      isLoadingOrders=false;
+      if(refreshButton){refreshButton.disabled=false;refreshButton.classList.remove('is-loading');refreshButton.textContent='รีเฟรชคำสั่งซื้อ';refreshButton.removeAttribute('aria-busy')}
+    }
   }
   window.kyhSetOrder=async(id,status)=>{
     const deliveryNote=document.getElementById('kyh-note-'+id)?.value||'';
