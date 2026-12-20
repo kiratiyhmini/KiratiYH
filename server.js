@@ -23,10 +23,19 @@ const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public'), {
-  etag: false,
-  lastModified: false,
-  maxAge: 0,
-  setHeaders: (res) => res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+  // Allow browsers to validate cached files with ETag/Last-Modified.
+  // HTML is revalidated on each visit so deployments appear promptly;
+  // static assets can be reused for one hour instead of being downloaded again.
+  etag: true,
+  lastModified: true,
+  maxAge: '1h',
+  setHeaders: (res, filePath) => {
+    if (/\.html?$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    }
+  }
 }));
 
 let queues = [];
@@ -35,6 +44,29 @@ let products = [];
 let totalVisitors = 0;
 let orders = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
+
+// Visitor counts are updated in memory immediately, but writing the entire
+// JSONBin record for every visit creates unnecessary outbound traffic.
+// Persist at most once per 5 minutes, or shortly after each 20 new visits.
+let visitorCountDirty = false;
+let visitorSaveTimer = null;
+function scheduleVisitorCountSave() {
+  visitorCountDirty = true;
+  if (totalVisitors > 0 && totalVisitors % 20 === 0) {
+    if (visitorSaveTimer) clearTimeout(visitorSaveTimer);
+    visitorSaveTimer = setTimeout(flushVisitorCount, 1000);
+    return;
+  }
+  if (!visitorSaveTimer) {
+    visitorSaveTimer = setTimeout(flushVisitorCount, 5 * 60 * 1000);
+  }
+}
+async function flushVisitorCount() {
+  visitorSaveTimer = null;
+  if (!visitorCountDirty) return;
+  visitorCountDirty = false;
+  await saveDataToCloud();
+}
 
 function sanitizeProductForViewer(item) {
   const { ...publicProduct } = item || {};
@@ -352,9 +384,9 @@ io.on('connection', (socket) => {
   socket.emit('update_products', products.map(sanitizeProductForViewer));
   socket.emit('visitor_count', totalVisitors);
 
-  socket.on('register_visit', async () => {
+  socket.on('register_visit', () => {
     totalVisitors += 1;
-    await saveDataToCloud();
+    scheduleVisitorCountSave();
     io.emit('visitor_count', totalVisitors);
   });
 
