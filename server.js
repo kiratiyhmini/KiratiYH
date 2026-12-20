@@ -34,7 +34,6 @@ let currentCoin = '0';
 let products = [];
 let totalVisitors = 0;
 let orders = [];
-let chatThreads = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 
 function sanitizeProductForViewer(item) {
@@ -179,7 +178,7 @@ app.put('/api/payment-settings', async (req, res) => {
 });
 
 app.post('/api/orders', async (req, res) => {
-  const { gameName, items, productId, quantity, paymentMethod, slipUrl, note, chatId } = req.body || {};
+  const { gameName, items, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
   if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
   const requested = Array.isArray(items) && items.length
     ? items.map(x => ({ productId: String(x.productId || x.id || ''), quantity: Number(x.quantity) }))
@@ -208,7 +207,7 @@ app.post('/api/orders', async (req, res) => {
   const order = {
     id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     orderNo: 'KYH-' + Date.now().toString().slice(-8), createdAt: new Date().toISOString(),
-    gameName: String(gameName).trim().slice(0, 100), chatId: /^[a-zA-Z0-9_-]{20,80}$/.test(String(chatId || '')) ? String(chatId) : '', items: orderItems,
+    gameName: String(gameName).trim().slice(0, 100), items: orderItems,
     productId: orderItems.length === 1 ? orderItems[0].productId : null,
     productName: orderItems.length === 1 ? orderItems[0].productName : `${orderItems.length} รายการ`,
     unitPrice: orderItems.length === 1 ? orderItems[0].unitPrice : null,
@@ -297,8 +296,6 @@ async function loadDataFromCloud() {
     if (ordersRecord && Array.isArray(ordersRecord.items)) orders = ordersRecord.items;
     const paymentRecord = records.find(item => item && item.id === '__PAYMENT_SETTINGS__');
     if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
-    const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
-    if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
 
     queues = records.filter(
       item =>
@@ -323,7 +320,6 @@ async function saveDataToCloud() {
       { id: '__VISITOR_COUNT__', value: totalVisitors },
       { id: '__ORDERS__', items: orders },
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
-      { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
       ...queues
     ];
 
@@ -347,108 +343,10 @@ async function saveDataToCloud() {
   }
 }
 
-function validChatId(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{20,80}$/.test(value); }
-function getChatThread(chatId) {
-  let thread = chatThreads.find(item => item.chatId === chatId);
-  if (!thread) {
-    thread = { chatId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [] };
-    chatThreads.push(thread);
-  }
-  return thread;
-}
-function publicOrderCard(order) {
-  return {
-    id: order.id, orderNo: order.orderNo, createdAt: order.createdAt,
-    gameName: order.gameName, items: (order.items || []).map(item => ({ productName: item.productName, quantity: item.quantity, total: item.total })),
-    total: order.total, status: order.status
-  };
-}
-function chatSummary(thread) {
-  const last = thread.messages[thread.messages.length - 1];
-  return { chatId: thread.chatId, updatedAt: thread.updatedAt, lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '', messageCount: thread.messages.length };
-}
-
 io.on('connection', (socket) => {
   socket.data.isAdmin = false;
   socket.join('viewers');
 
-  socket.on('chat:customer_join', (chatId, callback) => {
-    if (!validChatId(chatId)) return callback && callback({ success: false, error: 'รหัสแชทไม่ถูกต้อง' });
-    socket.data.chatId = chatId;
-    socket.join('chat:' + chatId);
-    const thread = getChatThread(chatId);
-    if (typeof callback === 'function') callback({ success: true, messages: thread.messages.slice(-100) });
-  });
-
-  socket.on('chat:admin_list', (callback) => {
-    if (!socket.data.isAdmin) return callback && callback({ success: false, error: 'กรุณาเข้าสู่ระบบแอดมิน' });
-    const list = chatThreads.map(chatSummary).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    if (typeof callback === 'function') callback({ success: true, chats: list });
-  });
-
-  socket.on('chat:admin_open', (chatId, callback) => {
-    if (!socket.data.isAdmin || !validChatId(chatId)) return callback && callback({ success: false, error: 'ไม่มีสิทธิ์เปิดแชทนี้' });
-    socket.data.activeChatId = chatId;
-    socket.join('chat:' + chatId);
-    const thread = getChatThread(chatId);
-    if (typeof callback === 'function') callback({ success: true, messages: thread.messages.slice(-100) });
-  });
-
-  socket.on('chat:admin_delete', async (chatId, callback) => {
-    if (!socket.data.isAdmin || !validChatId(chatId)) return callback && callback({ success: false, error: 'ไม่มีสิทธิ์ลบแชทนี้' });
-    const index = chatThreads.findIndex(item => item.chatId === chatId);
-    if (index < 0) return callback && callback({ success: false, error: 'ไม่พบห้องแชทนี้' });
-    chatThreads.splice(index, 1);
-    await saveDataToCloud();
-    io.to('admins').emit('chat:list_update');
-    io.to('chat:' + chatId).emit('chat:deleted');
-    if (socket.data.activeChatId === chatId) socket.data.activeChatId = null;
-    if (typeof callback === 'function') callback({ success: true });
-  });
-
-  socket.on('chat:send', async (payload, callback) => {
-    try {
-      const chatId = socket.data.isAdmin ? socket.data.activeChatId : socket.data.chatId;
-      if (!validChatId(chatId) || !payload || typeof payload !== 'object') return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
-      const text = String(payload.text || '').trim().slice(0, 2000);
-      const imageUrl = String(payload.imageUrl || '').trim();
-      if (!text && !imageUrl) return callback && callback({ success: false, error: 'ไม่มีข้อความหรือรูปภาพ' });
-      if (imageUrl && !/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(imageUrl)) return callback && callback({ success: false, error: 'ลิงก์รูปภาพไม่ถูกต้อง' });
-      const thread = getChatThread(chatId);
-      const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: socket.data.isAdmin ? 'admin' : 'customer', type: imageUrl ? (text ? 'mixed' : 'image') : 'text', text, imageUrl, createdAt: new Date().toISOString() };
-      thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
-      await saveDataToCloud();
-      io.to('chat:' + chatId).emit('chat:message', message);
-      io.to('admins').emit('chat:list_update', chatSummary(thread));
-      if (typeof callback === 'function') callback({ success: true, message });
-    } catch (error) {
-      console.error('chat:send failed:', error);
-      if (typeof callback === 'function') callback({ success: false, error: 'บันทึกข้อความไม่สำเร็จ กรุณาลองใหม่' });
-    }
-  });
-
-  socket.on('chat:send_order', async (orderId, callback) => {
-    if (!socket.data.isAdmin || !validChatId(socket.data.activeChatId)) return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
-    const order = orders.find(item => item.id === String(orderId) && item.chatId === socket.data.activeChatId);
-    if (!order) return callback && callback({ success: false, error: 'ไม่พบออเดอร์ของลูกค้าห้องนี้' });
-    const thread = getChatThread(socket.data.activeChatId);
-    const message = { chatId: socket.data.activeChatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: 'admin', type: 'order', order: publicOrderCard(order), text: 'กรุณาตรวจสอบรายการออเดอร์นี้', createdAt: new Date().toISOString() };
-    thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
-    await saveDataToCloud(); io.to('chat:' + socket.data.activeChatId).emit('chat:message', message); io.to('admins').emit('chat:list_update', chatSummary(thread));
-    if (typeof callback === 'function') callback({ success: true });
-  });
-
-  socket.on('chat:order_ack', async (orderId, decision, callback) => {
-    const chatId = socket.data.chatId;
-    if (!validChatId(chatId) || !['correct', 'change'].includes(decision)) return callback && callback({ success: false, error: 'คำขอไม่ถูกต้อง' });
-    const order = orders.find(item => item.id === String(orderId) && item.chatId === chatId);
-    if (!order) return callback && callback({ success: false, error: 'ไม่พบออเดอร์' });
-    const thread = getChatThread(chatId);
-    const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: 'customer', type: 'order_ack', orderId: order.id, decision, text: decision === 'correct' ? 'ลูกค้ายืนยันว่าออเดอร์ถูกต้อง' : 'ลูกค้าแจ้งว่าต้องการแก้ไขออเดอร์', createdAt: new Date().toISOString() };
-    thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
-    await saveDataToCloud(); io.to('chat:' + chatId).emit('chat:message', message); io.to('admins').emit('chat:list_update', chatSummary(thread));
-    if (typeof callback === 'function') callback({ success: true });
-  });
   socket.emit('init_data', queues.map(sanitizeForViewer));
   socket.emit('update_coin', currentCoin);
   socket.emit('update_products', products.map(sanitizeProductForViewer));
