@@ -1323,7 +1323,11 @@ applyRoleUI();
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
-  if (productSection) productSection.appendChild(settingsBox);
+  if (productSection && productSection.parentNode) {
+    productSection.parentNode.insertBefore(settingsBox, productSection);
+  } else if (productSection) {
+    productSection.prepend(settingsBox);
+  }
 
   async function loadPaymentSettings(){
     try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
