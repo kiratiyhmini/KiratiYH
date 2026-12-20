@@ -1465,6 +1465,10 @@ applyRoleUI();
 
   // KiratiYH native live chat (Socket.IO + JSONBin history; no third-party widget).
   (function initKiratiNativeChat(){
+    // init_data may be emitted more than once; initialize the chat only once per page.
+    if (window.__KYH_NATIVE_CHAT_INITIALIZED__) return;
+    window.__KYH_NATIVE_CHAT_INITIALIZED__ = true;
+
     const contactWrap = document.getElementById('floatingContact');
     const contactButton = document.getElementById('btnToggleContact');
     const scrollTop = document.getElementById('btnScrollTop');
@@ -1485,8 +1489,16 @@ applyRoleUI();
     if (scrollTop) topSlot.appendChild(scrollTop);
     bottomRow.appendChild(contactWrap);
     const chatButton = document.createElement('button');
-    chatButton.type='button'; chatButton.id='kyhNativeChatButton'; chatButton.textContent='💬 แชทสดกับร้าน';
+    chatButton.type='button'; chatButton.id='kyhNativeChatButton';
+    const chatButtonLabel=document.createElement('span');
+    chatButtonLabel.textContent='💬 แชทสดกับร้าน';
+    chatButton.appendChild(chatButtonLabel);
     chatButton.setAttribute('aria-label','เปิดหรือปิดแชทสดกับร้าน');
+    const unreadBadge=document.createElement('span');
+    unreadBadge.id='kyhChatUnreadBadge';
+    unreadBadge.textContent='0';
+    unreadBadge.style.cssText='display:none;position:absolute;top:-6px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#facc15;color:#7f1d1d;font:bold 12px/20px sans-serif;text-align:center;box-shadow:0 2px 8px #0008;box-sizing:border-box';
+    chatButton.appendChild(unreadBadge);
     bottomRow.appendChild(chatButton); dock.append(topSlot,bottomRow); document.body.appendChild(dock);
 
     const style=document.createElement('style');
@@ -1511,6 +1523,13 @@ applyRoleUI();
     const messagesEl=document.getElementById('kyhChatMessages');
     const statusEl=document.getElementById('kyhChatStatus');
     let currentAdminChat='';
+    const unreadChatIds=new Set();
+    function updateUnreadBadge(){
+      const count=unreadChatIds.size;
+      unreadBadge.textContent=count>99?'99+':String(count);
+      unreadBadge.style.display=count?'block':'none';
+      chatButton.setAttribute('aria-label',count?'มีลูกค้าส่งข้อความใหม่ '+count+' ห้อง':'เปิดหรือปิดแชทสดกับร้าน');
+    }
     function appendMessage(host,msg,adminView=false){
       const empty=host.querySelector('.kyh-chat-empty'); if(empty)empty.remove();
       const bubble=document.createElement('div'); bubble.className='kyh-chat-bubble'+((adminView?msg.sender==='admin':msg.sender==='customer')?' mine':'');
@@ -1523,17 +1542,25 @@ applyRoleUI();
     socket.on('disconnect',()=>{statusEl.textContent='กำลังเชื่อมต่อใหม่...'});
     socket.on('chat:message',msg=>{if(msg.chatId===window.KYH_CHAT_ID&&!isAdmin){appendMessage(messagesEl,msg);} if(isAdmin&&msg.chatId===currentAdminChat){appendMessage(document.getElementById('kyhAdminChatMessages'),msg,true);}});
     document.getElementById('kyhChatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('kyhChatInput');const text=input.value.trim();if(!text)return;socket.emit('chat:send',{text},res=>{if(res&&res.success)input.value='';else alert((res&&res.error)||'ส่งข้อความไม่สำเร็จ');});});
-    function toggleChat(force){const open=typeof force==='boolean'?force:!chatPanel.classList.contains('open');chatPanel.classList.toggle('open',open);chatButton.textContent=open?'✕ ปิดแชท':'💬 แชทสดกับร้าน';if(open){joinCustomer();setTimeout(()=>document.getElementById('kyhChatInput').focus(),80);}}
+    function toggleChat(force){const open=typeof force==='boolean'?force:!chatPanel.classList.contains('open');chatPanel.classList.toggle('open',open);chatButtonLabel.textContent=open?'✕ ปิดแชท':'💬 แชทสดกับร้าน';if(open){joinCustomer();setTimeout(()=>document.getElementById('kyhChatInput').focus(),80);}}
     chatButton.addEventListener('click',()=>toggleChat());document.getElementById('kyhChatClose').addEventListener('click',()=>toggleChat(false));
 
     // Admin inbox is visible only in the existing authenticated admin panel.
     const adminBox=document.createElement('section');adminBox.id='kyhAdminChat';adminBox.innerHTML='<h3>💬 กล่องข้อความลูกค้า</h3><button type="button" id="kyhAdminChatRefresh">↻ รีเฟรชห้องแชท</button><div id="kyhAdminChatLayout"><div id="kyhAdminChatList"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูแชท</p></div><div id="kyhAdminChatRoom"><p class="kyh-muted">เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา</p></div></div>';
     const adminPanel=document.getElementById('kyhAdminPanel');if(adminPanel)adminPanel.appendChild(adminBox);
     function renderAdminMessages(items){const host=document.getElementById('kyhAdminChatMessages');if(!host)return;host.innerHTML='';if(!items.length)host.innerHTML='<p class="kyh-chat-empty">ยังไม่มีข้อความ</p>';else items.forEach(m=>appendMessage(host,m,true));}
-    function openAdminChat(chatId){currentAdminChat=chatId;socket.emit('chat:admin_open',chatId,res=>{if(!res||!res.success){alert((res&&res.error)||'เปิดห้องแชทไม่สำเร็จ');return;}document.getElementById('kyhAdminChatRoom').innerHTML='<div id="kyhAdminChatMessages"></div><form id="kyhAdminChatForm"><input id="kyhAdminChatInput" maxlength="2000" placeholder="ตอบลูกค้า..."><button type="submit">ส่ง</button></form>';renderAdminMessages(res.messages||[]);document.getElementById('kyhAdminChatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('kyhAdminChatInput');const text=input.value.trim();if(!text)return;socket.emit('chat:send',{text},r=>{if(r&&r.success)input.value='';else alert((r&&r.error)||'ส่งไม่สำเร็จ');});});});}
-    function refreshAdminChats(){if(!isAdmin)return;socket.emit('chat:admin_list',res=>{const host=document.getElementById('kyhAdminChatList');if(!host)return;if(!res||!res.success){host.textContent=(res&&res.error)||'โหลดรายการแชทไม่สำเร็จ';return;}host.innerHTML='';if(!res.chats.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีลูกค้าทักเข้ามา</p>';return;}res.chats.forEach(c=>{const b=document.createElement('button');b.type='button';b.className=c.chatId===currentAdminChat?'active':'';const title=document.createElement('b');title.textContent='ลูกค้า '+c.chatId.slice(0,8);const preview=document.createElement('small');preview.style.display='block';preview.textContent=(c.lastMessage||'ยังไม่มีข้อความ').slice(0,70);b.append(title,preview);b.addEventListener('click',()=>openAdminChat(c.chatId));host.appendChild(b);});});}
+    function openAdminChat(chatId){currentAdminChat=chatId;unreadChatIds.delete(chatId);updateUnreadBadge();socket.emit('chat:admin_open',chatId,res=>{if(!res||!res.success){alert((res&&res.error)||'เปิดห้องแชทไม่สำเร็จ');return;}document.getElementById('kyhAdminChatRoom').innerHTML='<div id="kyhAdminChatMessages"></div><form id="kyhAdminChatForm"><input id="kyhAdminChatInput" maxlength="2000" placeholder="ตอบลูกค้า..."><button type="submit">ส่ง</button></form>';renderAdminMessages(res.messages||[]);document.getElementById('kyhAdminChatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('kyhAdminChatInput');const text=input.value.trim();if(!text)return;socket.emit('chat:send',{text},r=>{if(r&&r.success)input.value='';else alert((r&&r.error)||'ส่งไม่สำเร็จ');});});});}
+    function refreshAdminChats(){if(!isAdmin)return;socket.emit('chat:admin_list',res=>{const host=document.getElementById('kyhAdminChatList');if(!host)return;if(!res||!res.success){host.textContent=(res&&res.error)||'โหลดรายการแชทไม่สำเร็จ';return;}host.innerHTML='';if(!res.chats.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีลูกค้าทักเข้ามา</p>';return;}res.chats.forEach(c=>{const b=document.createElement('button');b.type='button';b.className=c.chatId===currentAdminChat?'active':'';const title=document.createElement('b');title.textContent=(unreadChatIds.has(c.chatId)?'🔴 ':'')+'ลูกค้า '+c.chatId.slice(0,8);const preview=document.createElement('small');preview.style.display='block';preview.textContent=(c.lastMessage||'ยังไม่มีข้อความ').slice(0,70);b.append(title,preview);b.addEventListener('click',()=>openAdminChat(c.chatId));host.appendChild(b);});});}
     document.getElementById('kyhAdminChatRefresh').addEventListener('click',refreshAdminChats);
-    socket.on('chat:list_update',()=>refreshAdminChats());
+    socket.on('chat:list_update',summary=>{
+      if(isAdmin && summary && summary.chatId && summary.lastSender==='customer' && summary.chatId!==currentAdminChat){
+        unreadChatIds.add(summary.chatId);
+        updateUnreadBadge();
+        showToast('💬 มีลูกค้าส่งข้อความใหม่');
+        if(navigator.vibrate) navigator.vibrate([120,60,120]);
+      }
+      refreshAdminChats();
+    });
     const oldLogin=loginToServer;
     loginToServer=function(password,silent=false){oldLogin(password,silent);setTimeout(refreshAdminChats,350);};
     const roleObserver=new MutationObserver(()=>{adminBox.style.display=isAdmin?'block':'none';if(isAdmin)refreshAdminChats();else{currentAdminChat='';document.getElementById('kyhAdminChatList').textContent='เข้าสู่ระบบแอดมินเพื่อดูแชท';document.getElementById('kyhAdminChatRoom').textContent='เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา';}});
