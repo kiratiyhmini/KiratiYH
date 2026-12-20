@@ -674,6 +674,28 @@ function resizeImageForUpload(file, maxDimension = 1600) {
   });
 }
 
+// อัปโหลดรูปแชทโดยส่งไฟล์ต้นฉบับตรงไป Cloudinary เพื่อรองรับรูปจากมือถือ
+// (เช่น HEIC/HEIF หรือไฟล์ที่เบราว์เซอร์ถอดรหัสผ่าน canvas ไม่ได้)
+async function uploadChatImage(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) {
+    throw new Error('กรุณาเลือกไฟล์รูปภาพ');
+  }
+  const formData = new FormData();
+  const safeName = (file.name || 'chat-image').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  formData.append('file', file, safeName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+    method: 'POST',
+    body: formData
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.secure_url) {
+    throw new Error(data.error?.message || `อัปโหลดรูปไม่สำเร็จ (HTTP ${response.status})`);
+  }
+  return data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/');
+}
+
 async function uploadToCloudinary(file) {
   const resizedBlob = await resizeImageForUpload(file, 1600);
 
@@ -1329,7 +1351,7 @@ applyRoleUI();
         <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
       </form>
     </details>
-    <div class="kyh-refresh-orders-wrap"><button class="kyh-refresh-orders-btn" id="kyhRefreshOrders" type="button"><span class="kyh-refresh-orders-icon" aria-hidden="true">↻</span><span>รีเฟรชคำสั่งซื้อ</span></button><span class="kyh-refresh-orders-hint">กดเพื่อโหลดรายการล่าสุด</span></div>
+    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
@@ -1416,15 +1438,7 @@ applyRoleUI();
       await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
     }catch(e){alert(e.message)}
   };
-  const refreshOrdersBtn=document.getElementById('kyhRefreshOrders');
-  refreshOrdersBtn.onclick=async()=>{
-    if(refreshOrdersBtn.disabled)return;
-    refreshOrdersBtn.disabled=true;
-    refreshOrdersBtn.classList.add('is-loading');
-    refreshOrdersBtn.setAttribute('aria-busy','true');
-    try{await loadOrders();}
-    finally{refreshOrdersBtn.disabled=false;refreshOrdersBtn.classList.remove('is-loading');refreshOrdersBtn.removeAttribute('aria-busy');}
-  };
+  document.getElementById('kyhRefreshOrders').onclick=loadOrders;
   document.getElementById('kyhQrUpload').addEventListener('change',async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
     try{const url=await uploadToCloudinary(file);document.querySelector('#kyhSettingsForm [name="qrImageUrl"]').value=url;paymentConfig.qrImageUrl=url;alert('อัปโหลด QR แล้ว อย่าลืมกดบันทึกช่องทางชำระเงิน');}
@@ -1499,15 +1513,6 @@ applyRoleUI();
 
     const style=document.createElement('style');
     style.textContent=`
-      .kyh-refresh-orders-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:16px 0 12px!important}
-      #kyhRefreshOrders.kyh-refresh-orders-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;min-height:48px!important;padding:0 20px!important;border:1px solid rgba(125,211,252,.75)!important;border-radius:15px!important;background:linear-gradient(135deg,#22d3ee 0%,#0891b2 48%,#2563eb 100%)!important;color:#fff!important;font:700 15px/1.2 Prompt,sans-serif!important;letter-spacing:.1px!important;box-shadow:0 7px 20px rgba(8,145,178,.32),inset 0 1px 0 rgba(255,255,255,.28)!important;text-shadow:0 1px 2px rgba(8,47,73,.25)!important;cursor:pointer!important;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important;-webkit-tap-highlight-color:transparent}
-      #kyhRefreshOrders.kyh-refresh-orders-btn:active{transform:translateY(1px) scale(.97)!important;box-shadow:0 3px 10px rgba(8,145,178,.28)!important}
-      #kyhRefreshOrders.kyh-refresh-orders-btn:hover{filter:brightness(1.08)!important;box-shadow:0 9px 24px rgba(8,145,178,.42),inset 0 1px 0 rgba(255,255,255,.3)!important}
-      #kyhRefreshOrders .kyh-refresh-orders-icon{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:9px;background:rgba(255,255,255,.2);font:800 23px/1 sans-serif}
-      #kyhRefreshOrders.is-loading .kyh-refresh-orders-icon{animation:kyhRefreshSpin .8s linear infinite}
-      #kyhRefreshOrders:disabled{opacity:.82;cursor:wait!important}
-      .kyh-refresh-orders-hint{padding-left:3px;color:#bae6fd;font-size:11px;opacity:.78}
-      @keyframes kyhRefreshSpin{to{transform:rotate(360deg)}}
       #kyhFloatingDock{position:fixed!important;left:0!important;right:0!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;width:100%!important;padding:0 8px!important;box-sizing:border-box!important;pointer-events:none!important}
       #kyhFloatingTop{display:flex!important;justify-content:flex-end!important;width:100%!important;min-height:46px!important;padding-right:12px!important;box-sizing:border-box!important;pointer-events:none!important}
       #kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;max-width:100%!important;pointer-events:auto!important}
@@ -1529,10 +1534,11 @@ applyRoleUI();
     const statusEl=document.getElementById('kyhChatStatus');
     let currentAdminChat='';
     function appendMessage(host,msg,adminView=false){
+      if(!host || !msg)return;
       const empty=host.querySelector('.kyh-chat-empty'); if(empty)empty.remove();
       const bubble=document.createElement('div'); bubble.className='kyh-chat-bubble'+((adminView?msg.sender==='admin':msg.sender==='customer')?' mine':'');
       if(msg.text){const body=document.createElement('div');body.textContent=msg.text;bubble.appendChild(body);} else if(!msg.imageUrl){const body=document.createElement('div');body.textContent=msg.type==='order'?'ส่งรายละเอียดคำสั่งซื้อ':'';bubble.appendChild(body);}
-      if(msg.imageUrl){const image=document.createElement('img');image.src=msg.imageUrl;image.alt='รูปภาพในแชท';image.loading='lazy';image.addEventListener('click',()=>window.open(msg.imageUrl,'_blank','noopener'));bubble.appendChild(image);}
+      if(msg.imageUrl){const image=document.createElement('img');image.src=msg.imageUrl;image.alt='รูปภาพในแชท';image.loading='lazy';image.decoding='async';image.onerror=()=>{image.alt='โหลดรูปภาพไม่สำเร็จ';image.style.display='none';const error=document.createElement('small');error.textContent='ไม่สามารถแสดงรูปภาพนี้ได้';bubble.insertBefore(error,image);};image.addEventListener('click',()=>window.open(msg.imageUrl,'_blank','noopener'));bubble.appendChild(image);}
       const time=document.createElement('small'); time.className='kyh-chat-time'; time.textContent=new Date(msg.createdAt||Date.now()).toLocaleString('th-TH',{hour:'2-digit',minute:'2-digit'}); bubble.appendChild(time); host.appendChild(bubble); host.scrollTop=host.scrollHeight;
     }
     function showCustomerHistory(items){messagesEl.innerHTML=''; if(!items||!items.length){messagesEl.innerHTML='<p class="kyh-chat-empty">สวัสดีครับ 😊 พิมพ์ข้อความเพื่อพูดคุยกับร้านได้เลย</p>';return;} items.forEach(m=>appendMessage(messagesEl,m));}
@@ -1540,7 +1546,24 @@ applyRoleUI();
     socket.on('connect',()=>{statusEl.textContent='เชื่อมต่อแล้ว';if(!isAdmin)joinCustomer();else refreshAdminChats();});
     socket.on('disconnect',()=>{statusEl.textContent='กำลังเชื่อมต่อใหม่...'});
     socket.on('chat:message',msg=>{if(msg.chatId===window.KYH_CHAT_ID&&!isAdmin){appendMessage(messagesEl,msg);} if(isAdmin&&msg.chatId===currentAdminChat){appendMessage(document.getElementById('kyhAdminChatMessages'),msg,true);}});
-    async function submitChatMessage(textInput,fileInput,sendButton){const text=textInput.value.trim();const file=fileInput.files&&fileInput.files[0];if(!text&&!file)return;sendButton.disabled=true;try{let imageUrl='';if(file){if(!file.type.startsWith('image/'))throw new Error('กรุณาเลือกไฟล์รูปภาพ');imageUrl=await uploadToCloudinary(file);}socket.emit('chat:send',{text,imageUrl},res=>{sendButton.disabled=false;if(res&&res.success){textInput.value='';fileInput.value='';}else alert((res&&res.error)||'ส่งข้อความไม่สำเร็จ');});}catch(err){sendButton.disabled=false;alert(err.message||'อัปโหลดรูปไม่สำเร็จ');}}
+    async function submitChatMessage(textInput,fileInput,sendButton){
+      const text=textInput.value.trim();
+      const file=fileInput.files&&fileInput.files[0];
+      if(!text&&!file)return;
+      if(sendButton)sendButton.disabled=true;
+      try{
+        let imageUrl='';
+        if(file)imageUrl=await uploadChatImage(file);
+        socket.emit('chat:send',{text,imageUrl},res=>{
+          if(sendButton)sendButton.disabled=false;
+          if(res&&res.success){textInput.value='';fileInput.value='';}
+          else alert((res&&res.error)||'ส่งข้อความไม่สำเร็จ กรุณาลองใหม่');
+        });
+      }catch(err){
+        if(sendButton)sendButton.disabled=false;
+        alert(err.message||'อัปโหลดรูปไม่สำเร็จ');
+      }
+    }
     document.getElementById('kyhChatForm').addEventListener('submit',e=>{e.preventDefault();submitChatMessage(document.getElementById('kyhChatInput'),document.getElementById('kyhChatFile'),e.submitter||e.currentTarget.querySelector('button[type=submit]'));});
     function toggleChat(force){const open=typeof force==='boolean'?force:!chatPanel.classList.contains('open');chatPanel.classList.toggle('open',open);chatButton.textContent=open?'✕ ปิดแชท':'💬 แชทสดกับร้าน';if(open){joinCustomer();setTimeout(()=>document.getElementById('kyhChatInput').focus(),80);}}
     chatButton.addEventListener('click',()=>toggleChat());document.getElementById('kyhChatClose').addEventListener('click',()=>toggleChat(false));
