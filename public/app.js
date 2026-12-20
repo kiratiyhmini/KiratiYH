@@ -1487,8 +1487,15 @@ applyRoleUI();
       #kyhFloatingTop #btnScrollTop{position:static!important;inset:auto!important;display:none!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;margin:0!important;padding:0!important;border-radius:50%!important;z-index:4!important;pointer-events:auto!important;box-shadow:0 4px 14px #0006!important}
       #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
       #floatingContact .contact-menu{position:absolute!important;bottom:calc(100% + 10px)!important;right:0!important;left:auto!important;z-index:6!important}
-      body.kyh-crisp-open #kyhCrispChatButton{display:none!important}
-      @media(max-width:380px){#kyhFloatingRow{gap:6px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}}
+      /* While Crisp is open, turn the red store button into the only visible chat control.
+         It sits over Crisp's floating close bubble and closes the chat on tap. */
+      body.kyh-crisp-open #kyhFloatingDock{left:auto!important;right:10px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:calc(100vw - 20px)!important;align-items:flex-end!important;padding:0!important;z-index:2147483000!important}
+      body.kyh-crisp-open #kyhFloatingTop{display:none!important}
+      body.kyh-crisp-open #kyhFloatingRow{justify-content:flex-end!important;width:auto!important;gap:0!important}
+      body.kyh-crisp-open #kyhFloatingRow #floatingContact{display:none!important}
+      body.kyh-crisp-open #kyhCrispChatButton{display:inline-flex!important;min-width:148px!important;max-width:none!important;box-shadow:0 5px 18px #0006!important}
+      @media(max-width:380px){#kyhFloatingRow{gap:6px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}body.kyh-crisp-open #kyhCrispChatButton{max-width:none!important}}
+    
     `;
     document.head.appendChild(style);
 
@@ -1509,16 +1516,29 @@ applyRoleUI();
       window.$crisp.push(["do", "chat:hide"]);
     }
 
-    // Keep the Crisp close control clickable: hide our red launcher while the chatbox is open.
-    window.$crisp.push(["on", "chat:opened", function(){ document.body.classList.add("kyh-crisp-open"); }]);
-    window.$crisp.push(["on", "chat:closed", function(){ document.body.classList.remove("kyh-crisp-open"); }]);
+    // Use the red KiratiYH button as the single open/close control.
+    window.$crisp.push(["on", "chat:opened", function(){
+      document.body.classList.add("kyh-crisp-open");
+      chatButton.textContent = "✕ ปิดแชท";
+      chatButton.setAttribute('aria-label', 'ปิดแชทสดกับร้าน');
+    }]);
+    window.$crisp.push(["on", "chat:closed", function(){
+      document.body.classList.remove("kyh-crisp-open");
+      chatButton.textContent = "💬 แชทสดกับร้าน";
+      chatButton.setAttribute('aria-label', 'เปิดแชทสดกับร้าน');
+      // Keep Crisp's own launcher hidden after closing; visitors reopen via the red button.
+      window.$crisp.push(["do", "chat:hide"]);
+    }]);
     chatButton.addEventListener('click', function(e){
       e.preventDefault();
       e.stopPropagation();
       try {
-        window.$crisp.push(["do", "chat:show"]);
-        window.$crisp.push(["do", "chat:open"]);
-        document.body.classList.add("kyh-crisp-open");
+        if (document.body.classList.contains("kyh-crisp-open")) {
+          window.$crisp.push(["do", "chat:close"]);
+        } else {
+          window.$crisp.push(["do", "chat:show"]);
+          window.$crisp.push(["do", "chat:open"]);
+        }
       } catch(err) { console.warn('Crisp chat is not ready yet', err); }
     });
   })();
