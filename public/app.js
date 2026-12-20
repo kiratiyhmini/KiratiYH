@@ -5,24 +5,6 @@ let products = [];
 let currentFilter = 'all';
 let currentProductCategory = 'all';
 let searchQuery = '';
-let currentStoreStatus = { isOpen: true, message: '' };
-
-function renderStoreStatus(status) {
-  currentStoreStatus = {
-    isOpen: status && status.isOpen !== false,
-    message: String(status && status.message || '')
-  };
-  const bar = document.getElementById('storeStatusBar');
-  const value = document.getElementById('storeStatusValue');
-  const message = document.getElementById('storeStatusMessage');
-  if (!bar || !value || !message) return;
-  bar.classList.toggle('is-open', currentStoreStatus.isOpen);
-  bar.classList.toggle('is-closed', !currentStoreStatus.isOpen);
-  value.textContent = currentStoreStatus.isOpen ? 'ร้านเปิด' : 'ร้านปิด';
-  message.textContent = currentStoreStatus.message || (currentStoreStatus.isOpen
-    ? 'ยินดีต้อนรับครับ พร้อมให้บริการ'
-    : 'ขออภัย ขณะนี้ร้านปิดให้บริการ');
-}
 
 const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้ทั่วไป';
 const PRODUCT_CATEGORIES = [
@@ -1010,8 +992,6 @@ socket.on('init_data', data => {
   render();
 });
 
-socket.on('store_status_update', status => renderStoreStatus(status));
-
 socket.on('update_products', data => {
   products = Array.isArray(data) ? data : [];
   renderProducts();
@@ -1340,7 +1320,7 @@ applyRoleUI();
     .kyh-qr{display:block;max-width:220px;max-height:220px;object-fit:contain;margin:10px auto;background:white;padding:8px;border-radius:12px}
     .kyh-admin-box{margin:18px 0;padding:16px;background:#0f172acc;border:1px solid #38bdf8;border-radius:16px;color:white}
     .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
-    .kyh-order img{max-width:120px;display:block;border-radius:8px;margin:8px 0}
+    .kyh-order-items{display:grid;gap:9px;margin:12px 0}.kyh-order-item{display:grid;grid-template-columns:104px minmax(0,1fr);gap:11px;align-items:center;padding:9px;border:1px solid #475569;border-radius:10px;background:#172538}.kyh-order-product-img,.kyh-order-product-noimg{width:104px;height:104px;object-fit:contain;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0b1220;border:1px solid #64748b;color:#94a3b8;font-size:12px}.kyh-order-item-info{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.kyh-order-item-info strong{color:#7dd3fc}.kyh-order-delete{background:#b91c1c!important;color:#fff!important}@media(max-width:420px){.kyh-order-item{grid-template-columns:88px minmax(0,1fr);gap:8px;padding:7px}.kyh-order-product-img,.kyh-order-product-noimg{width:88px;height:88px}}
     .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
   `);
   document.head.appendChild(style);
@@ -1390,19 +1370,6 @@ applyRoleUI();
   document.getElementById('kyhCartCheckout').onclick=()=>{if(!cart.length)return;cartModal.classList.remove('open');openCheckout();};
 
   const settingsBox = make('section',{class:'kyh-admin-box admin-only',id:'kyhAdminPanel'},`
-    <h2>🏪 จัดการสถานะร้านค้า</h2>
-    <div class="kyh-store-status-controls">
-      <p class="kyh-muted">เลือกเปิดหรือปิดร้านด้วยตนเอง ไม่ต้องกำหนดเวลา ระบบจะแสดงผลให้ลูกค้าทันที</p>
-      <div class="kyh-store-status-actions">
-        <button type="button" class="kyh-primary" id="kyhStoreOpenBtn">🟢 เปิดร้าน</button>
-        <button type="button" class="kyh-secondary" id="kyhStoreCloseBtn">🔴 ปิดร้าน</button>
-      </div>
-      <label for="kyhStoreStatusMessage">ข้อความแจ้งลูกค้า (ไม่บังคับ)</label>
-      <input id="kyhStoreStatusMessage" type="text" maxlength="180" placeholder="เช่น วันนี้เปิดช้า / พักร้านชั่วคราว">
-      <button type="button" class="kyh-primary" id="kyhSaveStoreMessage">บันทึกข้อความ</button>
-      <small id="kyhStoreStatusFeedback" class="kyh-muted" aria-live="polite"></small>
-    </div>
-    <hr>
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
       <form id="kyhSettingsForm">
@@ -1426,57 +1393,6 @@ applyRoleUI();
     productSection.parentNode.insertBefore(settingsBox, productSection);
   } else {
     document.body.appendChild(settingsBox);
-  }
-
-  async function saveStoreStatus(isOpen, message) {
-    if (!isAdmin) return;
-    const feedback = document.getElementById('kyhStoreStatusFeedback');
-    const buttons = [document.getElementById('kyhStoreOpenBtn'), document.getElementById('kyhStoreCloseBtn'), document.getElementById('kyhSaveStoreMessage')];
-    buttons.forEach(button => { if (button) button.disabled = true; });
-    if (feedback) feedback.textContent = 'กำลังบันทึก...';
-    try {
-      const response = await fetch('/api/store-status', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: sessionStorage.getItem('queue_admin_pass') || '',
-          isOpen,
-          message: String(message || '').trim()
-        })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'บันทึกสถานะไม่สำเร็จ');
-      renderStoreStatus(result.storeStatus);
-      if (feedback) feedback.textContent = 'บันทึกสถานะร้านค้าแล้ว';
-      showToast(isOpen ? '🟢 เปิดร้านแล้ว' : '🔴 ปิดร้านแล้ว');
-    } catch (error) {
-      if (feedback) feedback.textContent = error.message;
-      alert(error.message);
-    } finally {
-      buttons.forEach(button => { if (button) button.disabled = false; });
-    }
-  }
-  document.getElementById('kyhStoreOpenBtn').addEventListener('click', () => {
-    saveStoreStatus(true, document.getElementById('kyhStoreStatusMessage').value);
-  });
-  document.getElementById('kyhStoreCloseBtn').addEventListener('click', () => {
-    saveStoreStatus(false, document.getElementById('kyhStoreStatusMessage').value);
-  });
-  document.getElementById('kyhSaveStoreMessage').addEventListener('click', () => {
-    saveStoreStatus(currentStoreStatus.isOpen, document.getElementById('kyhStoreStatusMessage').value);
-  });
-
-  async function loadStoreStatus() {
-    try {
-      const response = await fetch('/api/store-status', { cache: 'no-store' });
-      if (!response.ok) throw new Error('โหลดสถานะร้านค้าไม่สำเร็จ');
-      const status = await response.json();
-      renderStoreStatus(status);
-      const input = document.getElementById('kyhStoreStatusMessage');
-      if (input) input.value = status.message || '';
-    } catch (error) {
-      console.warn(error);
-    }
   }
 
   async function loadPaymentSettings(){
@@ -1538,7 +1454,13 @@ applyRoleUI();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
-          <div>${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total}]).map(i=>`<p>${escapeHtml(i.productName)} × ${i.quantity} = ${money(i.total)}</p>`).join('')}<b>รวม ${money(o.total)}</b></div>
+          <div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productId:o.productId,productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`
+            <div class="kyh-order-item">
+              ${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}
+              <div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div>
+            </div>`).join('')}
+          </div>
+          <b>รวม ${money(o.total)}</b>
           <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
@@ -1548,6 +1470,7 @@ applyRoleUI();
             <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงิน</button>
             <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','delivered')">ส่งมอบแล้ว</button>
             <button class="kyh-secondary" onclick="kyhSetOrder('${escapeHtml(o.id)}','rejected')">ปฏิเสธ / คืนสต๊อก</button>
+            <button class="kyh-order-delete" onclick="kyhDeleteOrder('${escapeHtml(o.id)}','${escapeHtml(o.orderNo)}')">🗑️ ลบออเดอร์</button>
           </div>
         </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
     }catch(err){target.textContent=err.message}
@@ -1558,6 +1481,14 @@ applyRoleUI();
       const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote})});
       const data=await r.json();if(!r.ok)throw new Error(data.error||'บันทึกไม่สำเร็จ');
       await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
+    }catch(e){alert(e.message)}
+  };
+  window.kyhDeleteOrder=async(id,orderNo)=>{
+    if(!confirm(`ยืนยันลบออเดอร์ ${orderNo||''}?\\nรายการนี้จะถูกลบออกจากระบบถาวร`))return;
+    try{
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'DELETE',headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      const data=await r.json();if(!r.ok)throw new Error(data.error||'ลบออเดอร์ไม่สำเร็จ');
+      await loadOrders();showToast(data.stockRestored?'ลบออเดอร์แล้ว และคืนสต๊อกสินค้า':'ลบออเดอร์แล้ว');
     }catch(e){alert(e.message)}
   };
   const refreshOrdersBtn=document.getElementById('kyhRefreshOrders');
@@ -1609,7 +1540,6 @@ applyRoleUI();
   });
   if(productGridEl)renderObserver.observe(productGridEl,{childList:true,subtree:true});
   updateCartButton();
-  loadStoreStatus();
   loadPaymentSettings().then(()=>{
     const f=document.getElementById('kyhSettingsForm');
     Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
