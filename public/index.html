@@ -828,16 +828,17 @@
   })();
   </script>
 
-  <script src="app.js?v=9"></script>
-<button type="button" id="crispRoundLauncher" aria-label="เปิดแชทกับแอดมิน" title="แชทกับแอดมิน">
+  <script src="app.js?v=10"></script>
+<button type="button" id="crispRoundLauncher" aria-label="เปิด Live Chat กับร้าน" title="Live Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11.5h8M8 14.5h5"/></svg>
+  <span>Live Chat</span>
 </button>
 <script type="text/javascript">window.$crisp=[];window.CRISP_WEBSITE_ID="1d1a6633-aa6a-4e73-8744-abccc5be431b";(function(){d=document;s=d.createElement("script");s.src="https://client.crisp.chat/l.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();</script>
 <script>
 (function () {
   var launcher = document.getElementById('crispRoundLauncher');
   if (!launcher) return;
-  // Hide Crisp's default launcher; the round site button below opens the same Crisp inbox.
+  // Hide Crisp's default launcher; keep this single custom Live Chat button as the only chat launcher.
   window.$crisp = window.$crisp || [];
   window.$crisp.push(["do", "chat:hide"]);
   launcher.addEventListener('click', function () {
