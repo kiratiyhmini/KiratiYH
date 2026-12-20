@@ -1447,15 +1447,14 @@ applyRoleUI();
     f.dataset.loaded='1';
   });
 
-  // Crisp live chat + KiratiYH floating button layout
-  (function initCrispLiveChat(){
-    const crispWebsiteId = '1d1a6633-aa6a-4e73-8744-abccc5be431b';
+  // Zoho SalesIQ live chat + KiratiYH floating button layout
+  (function initZohoSalesIQ(){
+    const widgetUrl = 'https://salesiq.zohopublic.com/widget?wc=siqa2cd70e6de85bbce6996a480c97fc775ccdb27b7e5c68811033b641332cf744c';
     const contactWrap = document.getElementById('floatingContact');
     const contactButton = document.getElementById('btnToggleContact');
     const scrollTop = document.getElementById('btnScrollTop');
     if (!contactWrap || !contactButton) return;
 
-    // Rebuild only the floating controls; preserve the existing contact menu and its handlers.
     const dock = document.createElement('div');
     dock.id = 'kyhFloatingDock';
     const topSlot = document.createElement('div');
@@ -1467,79 +1466,76 @@ applyRoleUI();
 
     const chatButton = document.createElement('button');
     chatButton.type = 'button';
-    chatButton.id = 'kyhCrispChatButton';
+    chatButton.id = 'kyhZohoChatButton';
     chatButton.textContent = '💬 แชทสดกับร้าน';
-    chatButton.setAttribute('aria-label', 'เปิดแชทสดกับร้าน');
+    chatButton.setAttribute('aria-label', 'เปิดหรือปิดแชทสดกับร้าน');
     bottomRow.appendChild(chatButton);
     dock.append(topSlot, bottomRow);
     document.body.appendChild(dock);
 
     const style = document.createElement('style');
     style.textContent = `
-      /* One fixed dock: arrow centered above two adjacent action buttons. */
+      /* One fixed dock: arrow above the two adjacent store buttons. */
       #kyhFloatingDock{position:fixed!important;left:0!important;right:0!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:none!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;width:100%!important;max-width:100vw!important;padding:0 8px!important;box-sizing:border-box!important;pointer-events:none!important;isolation:isolate!important}
-      #kyhFloatingTop{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:46px!important;pointer-events:none!important}
+      #kyhFloatingTop{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:100%!important;min-height:46px!important;padding-right:12px!important;box-sizing:border-box!important;pointer-events:none!important}
       #kyhFloatingRow{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:max-content!important;max-width:100%!important;pointer-events:auto!important}
       #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;display:block!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;transform:none!important;float:none!important;z-index:3!important;pointer-events:auto!important}
-      #kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{position:relative!important;inset:auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:calc(50vw - 16px)!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 13px!important;border:0!important;border-radius:999px!important;color:#fff!important;font-size:13px!important;font-weight:900!important;line-height:1!important;white-space:nowrap!important;box-sizing:border-box!important;transform:none!important;float:none!important;pointer-events:auto!important;touch-action:manipulation!important}
+      #kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhZohoChatButton{position:relative!important;inset:auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:calc(50vw - 16px)!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 13px!important;border:0!important;border-radius:999px!important;color:#fff!important;font-size:13px!important;font-weight:900!important;line-height:1!important;white-space:nowrap!important;box-sizing:border-box!important;transform:none!important;float:none!important;pointer-events:auto!important;touch-action:manipulation!important}
       #kyhFloatingRow #btnToggleContact{background:linear-gradient(135deg,#0284c7,#1d4ed8)!important;box-shadow:0 5px 16px #1d4ed866!important}
-      #kyhFloatingRow #kyhCrispChatButton{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;box-shadow:0 5px 16px #dc262666!important;cursor:pointer!important}
+      #kyhFloatingRow #kyhZohoChatButton{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;box-shadow:0 5px 16px #dc262666!important;cursor:pointer!important}
       #kyhFloatingTop #btnScrollTop{position:static!important;inset:auto!important;display:none!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;margin:0!important;padding:0!important;border-radius:50%!important;z-index:4!important;pointer-events:auto!important;box-shadow:0 4px 14px #0006!important}
       #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
-      #floatingContact .contact-menu{position:absolute!important;bottom:calc(100% + 10px)!important;right:0!important;left:auto!important;z-index:6!important}
-      /* While Crisp is open, turn the red store button into the only visible chat control.
-         It sits over Crisp's floating close bubble and closes the chat on tap. */
-      body.kyh-crisp-open #kyhFloatingDock{left:auto!important;right:10px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:calc(100vw - 20px)!important;align-items:flex-end!important;padding:0!important;z-index:2147483000!important}
-      body.kyh-crisp-open #kyhFloatingTop{display:none!important}
-      body.kyh-crisp-open #kyhFloatingRow{justify-content:flex-end!important;width:auto!important;gap:0!important}
-      body.kyh-crisp-open #kyhFloatingRow #floatingContact{display:none!important}
-      body.kyh-crisp-open #kyhCrispChatButton{display:inline-flex!important;min-width:148px!important;max-width:none!important;box-shadow:0 5px 18px #0006!important}
-      @media(max-width:380px){#kyhFloatingRow{gap:6px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}body.kyh-crisp-open #kyhCrispChatButton{max-width:none!important}}
-    
+      #floatingContact .contact-menu{position:fixed!important;left:50%!important;right:auto!important;bottom:calc(72px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(340px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;z-index:2147483001!important}
+      #floatingContact .contact-menu .contact-item{width:100%!important;max-width:100%!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important}
+      body.kyh-zoho-open #kyhZohoChatButton{background:linear-gradient(135deg,#991b1b,#7f1d1d)!important}
+      @media(max-width:480px){#kyhFloatingDock{bottom:calc(12px + env(safe-area-inset-bottom))!important}#kyhFloatingTop{padding-right:8px!important}#kyhFloatingRow{gap:6px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhZohoChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}}
     `;
     document.head.appendChild(style);
 
-    // Load Crisp once, hide its own launcher, and use the store's red button instead.
-    window.$crisp = window.$crisp || [];
-    window.CRISP_WEBSITE_ID = crispWebsiteId;
-    window.$crisp.push(["set", "locale", ["th"]]);
-    if (!document.querySelector('script[data-kirati-crisp="1"]')) {
+    // Load Zoho SalesIQ once and hide its default floating launcher.
+    window.$zoho = window.$zoho || {};
+    window.$zoho.salesiq = window.$zoho.salesiq || { ready:function(){} };
+    window.$zoho.salesiq.ready = function(){
+      try {
+        window.$zoho.salesiq.floatbutton.visible("hide");
+        window.$zoho.salesiq.floatwindow.visible("hide");
+        window.$zoho.salesiq.floatwindow.close(function(){
+          document.body.classList.remove("kyh-zoho-open");
+          chatButton.textContent = '💬 แชทสดกับร้าน';
+        });
+      } catch(e) { console.warn('Zoho SalesIQ setup issue', e); }
+    };
+    if (!document.getElementById('zsiqscript')) {
       const script = document.createElement('script');
-      script.async = true;
-      script.src = 'https://client.crisp.chat/l.js';
-      script.dataset.kiratiCrisp = '1';
-      script.onload = function(){
-        try { window.$crisp.push(["do", "chat:hide"]); } catch(e) {}
-      };
+      script.type = 'text/javascript';
+      script.id = 'zsiqscript';
+      script.src = widgetUrl;
+      script.defer = true;
       (document.head || document.body).appendChild(script);
-    } else {
-      window.$crisp.push(["do", "chat:hide"]);
     }
 
-    // Use the red KiratiYH button as the single open/close control.
-    window.$crisp.push(["on", "chat:opened", function(){
-      document.body.classList.add("kyh-crisp-open");
-      chatButton.textContent = "✕ ปิดแชท";
-      chatButton.setAttribute('aria-label', 'ปิดแชทสดกับร้าน');
-    }]);
-    window.$crisp.push(["on", "chat:closed", function(){
-      document.body.classList.remove("kyh-crisp-open");
-      chatButton.textContent = "💬 แชทสดกับร้าน";
-      chatButton.setAttribute('aria-label', 'เปิดแชทสดกับร้าน');
-      // Keep Crisp's own launcher hidden after closing; visitors reopen via the red button.
-      window.$crisp.push(["do", "chat:hide"]);
-    }]);
+    let chatOpen = false;
     chatButton.addEventListener('click', function(e){
       e.preventDefault();
       e.stopPropagation();
+      if (!window.$zoho || !window.$zoho.salesiq || !window.$zoho.salesiq.floatwindow) {
+        console.warn('Zoho SalesIQ is not ready yet');
+        return;
+      }
       try {
-        if (document.body.classList.contains("kyh-crisp-open")) {
-          window.$crisp.push(["do", "chat:close"]);
+        if (chatOpen) {
+          window.$zoho.salesiq.floatwindow.visible("hide");
+          chatOpen = false;
+          document.body.classList.remove("kyh-zoho-open");
+          chatButton.textContent = '💬 แชทสดกับร้าน';
         } else {
-          window.$crisp.push(["do", "chat:show"]);
-          window.$crisp.push(["do", "chat:open"]);
+          window.$zoho.salesiq.floatbutton.visible("hide");
+          window.$zoho.salesiq.floatwindow.visible("show");
+          chatOpen = true;
+          document.body.classList.add("kyh-zoho-open");
+          chatButton.textContent = '✕ ปิดแชท';
         }
-      } catch(err) { console.warn('Crisp chat is not ready yet', err); }
+      } catch(err) { console.warn('Zoho SalesIQ chat control failed', err); }
     });
   })();
 
