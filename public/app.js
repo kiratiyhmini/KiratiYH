@@ -1212,3 +1212,198 @@ tabButtons.forEach(btn => {
 })();
 
 applyRoleUI();
+
+
+// ==========================================
+// KiratiYH checkout + manual payment + admin fulfillment
+// ==========================================
+(() => {
+  let checkoutProduct = null;
+  let paymentConfig = {};
+  const money = n => '฿' + Number(n || 0).toLocaleString('th-TH');
+  const make = (tag, attrs = {}, html = '') => {
+    const el = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+    el.innerHTML = html;
+    return el;
+  };
+  const style = make('style', {}, `
+    .kyh-buy-btn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:white;font-weight:700;cursor:pointer}
+    .kyh-buy-btn:disabled{opacity:.45;cursor:not-allowed}
+    .kyh-modal{position:fixed;inset:0;z-index:10050;background:#020617c9;display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}
+    .kyh-modal.open{display:flex}.kyh-panel{width:min(560px,100%);max-height:94vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000a}
+    .kyh-panel h2{margin:0 0 14px}.kyh-panel label{display:block;margin:10px 0 5px;font-size:14px;color:#bae6fd}
+    .kyh-panel input,.kyh-panel textarea,.kyh-panel select{width:100%;padding:11px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:white}
+    .kyh-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.kyh-actions button,.kyh-panel button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+    .kyh-primary{background:#0284c7;color:white}.kyh-secondary{background:#334155;color:white}
+    .kyh-pay-choice{display:flex;gap:10px;margin:12px 0}.kyh-pay-choice label{flex:1;border:1px solid #475569;border-radius:12px;padding:10px;cursor:pointer}
+    .kyh-pay-choice input{width:auto}.kyh-pay-info{background:#1e293b;padding:12px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}
+    .kyh-qr{display:block;max-width:220px;max-height:220px;object-fit:contain;margin:10px auto;background:white;padding:8px;border-radius:12px}
+    .kyh-admin-box{margin:18px 0;padding:16px;background:#0f172acc;border:1px solid #38bdf8;border-radius:16px;color:white}
+    .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
+    .kyh-order img{max-width:120px;display:block;border-radius:8px;margin:8px 0}
+    .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
+  `);
+  document.head.appendChild(style);
+
+  const modal = make('div',{class:'kyh-modal',id:'kyhCheckout'},`
+    <div class="kyh-panel">
+      <h2>🛒 สั่งซื้อสินค้า</h2>
+      <div id="kyhProductSummary" class="kyh-pay-info"></div>
+      <form id="kyhOrderForm">
+        <label>ชื่อผู้สั่งซื้อ *</label><input name="customerName" required maxlength="100" placeholder="ชื่อ-นามสกุล">
+        <label>ช่องทางติดต่อ *</label><input name="contact" required maxlength="100" placeholder="LINE / Facebook / เบอร์โทร">
+        <label>ชื่อในเกม (ถ้ามี)</label><input name="gameName" maxlength="100">
+        <label>จำนวน *</label><input name="quantity" type="number" min="1" max="20" value="1" required>
+        <label>เลือกวิธีชำระเงิน *</label>
+        <div class="kyh-pay-choice">
+          <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 สแกน QR</label>
+          <label><input type="radio" name="paymentMethod" value="bank"> 🏦 โอนบัญชี</label>
+        </div>
+        <div id="kyhPaymentInfo" class="kyh-pay-info"></div>
+        <label>แนบสลิปโอนเงิน *</label><input id="kyhSlip" type="file" accept="image/*" required>
+        <label>หมายเหตุ</label><textarea name="note" rows="2" maxlength="500" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+        <div class="kyh-actions"><button class="kyh-primary" type="submit" id="kyhSubmit">ส่งคำสั่งซื้อ</button><button class="kyh-secondary" type="button" id="kyhClose">ปิด</button></div>
+        <p class="kyh-muted">หลังส่งคำสั่งซื้อ แอดมินจะตรวจสอบสลิปและดำเนินการส่งมอบด้วยตนเอง</p>
+      </form>
+    </div>`);
+  document.body.appendChild(modal);
+  const settingsBox = make('section',{class:'kyh-admin-box admin-only',id:'kyhAdminPanel'},`
+    <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
+    <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
+      <form id="kyhSettingsForm">
+        <label>รูป QR PromptPay</label><input id="kyhQrUpload" type="file" accept="image/*"><input name="qrImageUrl" type="url" placeholder="URL รูป QR (ระบบเติมให้อัตโนมัติเมื่ออัปโหลด)">
+        <label>ธนาคาร</label><input name="bankName" placeholder="เช่น กสิกรไทย">
+        <label>ชื่อบัญชี</label><input name="accountName">
+        <label>เลขบัญชี</label><input name="accountNumber">
+        <label>คำแนะนำการชำระเงิน</label><textarea name="instructions" rows="2"></textarea>
+        <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
+      </form>
+    </details>
+    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
+    <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
+  `);
+  const productSection = document.querySelector('.product-section');
+  if (productSection) productSection.appendChild(settingsBox);
+
+  async function loadPaymentSettings(){
+    try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
+    catch(e){ paymentConfig={}; }
+  }
+  function updatePaymentInfo(){
+    const method=modal.querySelector('[name="paymentMethod"]:checked')?.value || 'qr';
+    const box=document.getElementById('kyhPaymentInfo');
+    if(method==='qr'){
+      box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
+    } else {
+      box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName||'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName||'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber||'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
+    }
+  }
+  function openCheckout(id){
+    checkoutProduct=products.find(p=>String(p.id)===String(id));
+    if(!checkoutProduct) return;
+    document.getElementById('kyhProductSummary').innerHTML=`<b>${escapeHtml(checkoutProduct.name)}</b><br>${escapeHtml(checkoutProduct.price)} / ชิ้น`;
+    document.getElementById('kyhOrderForm').reset();
+    modal.classList.add('open'); updatePaymentInfo();
+  }
+  document.getElementById('kyhClose').onclick=()=>modal.classList.remove('open');
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
+  modal.querySelectorAll('[name="paymentMethod"]').forEach(el=>el.addEventListener('change',updatePaymentInfo));
+  document.getElementById('kyhOrderForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(!checkoutProduct)return;
+    const form=e.currentTarget, btn=document.getElementById('kyhSubmit'), file=document.getElementById('kyhSlip').files[0];
+    if(!file){alert('กรุณาแนบสลิป');return}
+    btn.disabled=true;btn.textContent='กำลังส่งคำสั่งซื้อ...';
+    try{
+      const slipUrl=await uploadToCloudinary(file);
+      const fd=new FormData(form);
+      const payload={customerName:fd.get('customerName'),contact:fd.get('contact'),gameName:fd.get('gameName'),quantity:Number(fd.get('quantity')),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),productId:checkoutProduct.id};
+      const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
+      modal.classList.remove('open');form.reset();
+      alert(`ส่งคำสั่งซื้อสำเร็จ\\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\\nสถานะ: รอแอดมินตรวจสอบการชำระเงิน`);
+      checkoutProduct=null;
+    }catch(err){alert('เกิดข้อผิดพลาด: '+err.message)}
+    finally{btn.disabled=false;btn.textContent='ส่งคำสั่งซื้อ'}
+  });
+
+  async function loadOrders(){
+    const target=document.getElementById('kyhOrders');
+    if(!isAdmin){target.innerHTML='<p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p>';return}
+    try{
+      const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      if(!r.ok)throw new Error('ไม่สามารถโหลดคำสั่งซื้อได้');
+      const data=await r.json();
+      target.innerHTML=data.orders.length?data.orders.map(o=>`
+        <article class="kyh-order">
+          <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
+          <p>${escapeHtml(o.productName)} × ${o.quantity} = <b>${money(o.total)}</b></p>
+          <p>ลูกค้า: ${escapeHtml(o.customerName)} | ติดต่อ: ${escapeHtml(o.contact)}</p>
+          <p>ชื่อในเกม: ${escapeHtml(o.gameName||'-')} | วิธีชำระ: ${o.paymentMethod==='qr'?'QR':'บัญชีธนาคาร'}</p>
+          <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
+          <p class="kyh-muted">${new Date(o.createdAt).toLocaleString('th-TH')}</p>
+          <label>รายละเอียดส่งมอบ / หมายเหตุแอดมิน</label><input id="kyh-note-${escapeHtml(o.id)}" value="${escapeHtml(o.deliveryNote||'')}" placeholder="รายละเอียดส่งมอบ">
+          <div class="kyh-actions">
+            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงิน</button>
+            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','delivered')">ส่งมอบแล้ว</button>
+            <button class="kyh-secondary" onclick="kyhSetOrder('${escapeHtml(o.id)}','rejected')">ปฏิเสธ / คืนสต๊อก</button>
+          </div>
+        </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
+    }catch(err){target.textContent=err.message}
+  }
+  window.kyhSetOrder=async(id,status)=>{
+    const deliveryNote=document.getElementById('kyh-note-'+id)?.value||'';
+    try{
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote})});
+      const data=await r.json();if(!r.ok)throw new Error(data.error||'บันทึกไม่สำเร็จ');
+      await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
+    }catch(e){alert(e.message)}
+  };
+  document.getElementById('kyhRefreshOrders').onclick=loadOrders;
+  document.getElementById('kyhQrUpload').addEventListener('change',async e=>{
+    const file=e.target.files&&e.target.files[0];if(!file)return;
+    try{const url=await uploadToCloudinary(file);document.querySelector('#kyhSettingsForm [name="qrImageUrl"]').value=url;paymentConfig.qrImageUrl=url;alert('อัปโหลด QR แล้ว อย่าลืมกดบันทึกช่องทางชำระเงิน');}
+    catch(err){alert('อัปโหลด QR ไม่สำเร็จ: '+err.message)}
+  });
+  document.getElementById('kyhSettingsForm').addEventListener('submit',async e=>{
+    e.preventDefault();if(!isAdmin)return;
+    const fd=new FormData(e.currentTarget), payload=Object.fromEntries(fd.entries());
+    try{
+      const r=await fetch('/api/payment-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,password:sessionStorage.getItem('queue_admin_pass')||''})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'บันทึกไม่สำเร็จ');
+      paymentConfig=d.settings;updatePaymentInfo();alert('บันทึกช่องทางชำระเงินแล้ว');
+    }catch(err){alert(err.message)}
+  });
+  const oldApplyRoleUI=applyRoleUI;
+  // Keep the existing role UI and refresh the admin-only order tools.
+  const roleObserver=new MutationObserver(()=>{settingsBox.style.display=isAdmin?'block':'none';if(isAdmin)loadOrders()});
+  roleObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+  document.getElementById('kyhAdminPanel').style.display=isAdmin?'block':'none';
+  document.getElementById('kyhSettingsForm').addEventListener('focusin',()=>{
+    const f=document.getElementById('kyhSettingsForm');
+    if(!f.dataset.loaded){Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});f.dataset.loaded='1'}
+  });
+  const originalRenderProducts=renderProducts;
+  // Add purchase buttons after the store's own product renderer runs.
+  const renderObserver=new MutationObserver(()=>{
+    if(isAdmin)return;
+    productGridEl.querySelectorAll('.product-card[data-product-id]').forEach(card=>{
+      if(card.querySelector('.kyh-buy-btn'))return;
+      const id=card.dataset.productId, product=products.find(p=>String(p.id)===String(id));
+      if(!product)return;
+      const btn=make('button',{type:'button',class:'kyh-buy-btn'},'🛒 สั่งซื้อสินค้า');
+      btn.disabled=product.available===false;
+      btn.textContent=btn.disabled?'สินค้าหมด':'🛒 สั่งซื้อสินค้า';
+      btn.addEventListener('click',()=>openCheckout(id));
+      card.appendChild(btn);
+    });
+  });
+  if(productGridEl)renderObserver.observe(productGridEl,{childList:true,subtree:true});
+  loadPaymentSettings().then(()=>{
+    const f=document.getElementById('kyhSettingsForm');
+    Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
+    f.dataset.loaded='1';
+  });
+})();
