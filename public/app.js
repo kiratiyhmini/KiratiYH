@@ -1236,7 +1236,7 @@ applyRoleUI();
     .kyh-panel input,.kyh-panel textarea,.kyh-panel select{width:100%;padding:11px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:white}
     .kyh-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.kyh-actions button,.kyh-panel button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
     .kyh-primary{background:#0284c7;color:white}.kyh-secondary{background:#334155;color:white}
-    .kyh-pay-choice{display:flex;gap:10px;margin:12px 0}.kyh-pay-choice label{flex:1;border:1px solid #475569;border-radius:12px;padding:10px;cursor:pointer}
+    .kyh-pay-choice{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.kyh-pay-choice label{min-width:105px}.kyh-pay-choice label{flex:1;border:1px solid #475569;border-radius:12px;padding:10px;cursor:pointer}
     .kyh-pay-choice input{width:auto}.kyh-pay-info{background:#1e293b;padding:12px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}
     .kyh-qr{display:block;max-width:220px;max-height:220px;object-fit:contain;margin:10px auto;background:white;padding:8px;border-radius:12px}
     .kyh-admin-box{margin:18px 0;padding:16px;background:#0f172acc;border:1px solid #38bdf8;border-radius:16px;color:white}
@@ -1251,14 +1251,13 @@ applyRoleUI();
       <h2>🛒 สั่งซื้อสินค้า</h2>
       <div id="kyhProductSummary" class="kyh-pay-info"></div>
       <form id="kyhOrderForm">
-        <label>ชื่อผู้สั่งซื้อ *</label><input name="customerName" required maxlength="100" placeholder="ชื่อ-นามสกุล">
-        <label>ช่องทางติดต่อ *</label><input name="contact" required maxlength="100" placeholder="LINE / Facebook / เบอร์โทร">
-        <label>ชื่อในเกม (ถ้ามี)</label><input name="gameName" maxlength="100">
+        <label>ชื่อในเกม *</label><input name="gameName" required maxlength="100" placeholder="กรอกชื่อในเกมสำหรับส่งมอบสินค้า">
         <label>จำนวน *</label><input name="quantity" type="number" min="1" max="20" value="1" required>
         <label>เลือกวิธีชำระเงิน *</label>
         <div class="kyh-pay-choice">
-          <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 สแกน QR</label>
-          <label><input type="radio" name="paymentMethod" value="bank"> 🏦 โอนบัญชี</label>
+          <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label>
+          <label><input type="radio" name="paymentMethod" value="wallet"> 👛 Wallet</label>
+          <label><input type="radio" name="paymentMethod" value="bank"> 🏦 ธนาคาร</label>
         </div>
         <div id="kyhPaymentInfo" class="kyh-pay-info"></div>
         <label>แนบสลิปโอนเงิน *</label><input id="kyhSlip" type="file" accept="image/*" required>
@@ -1273,6 +1272,8 @@ applyRoleUI();
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
       <form id="kyhSettingsForm">
         <label>รูป QR PromptPay</label><input id="kyhQrUpload" type="file" accept="image/*"><input name="qrImageUrl" type="url" placeholder="URL รูป QR (ระบบเติมให้อัตโนมัติเมื่ออัปโหลด)">
+        <label>เบอร์ Wallet</label><input name="walletNumber" placeholder="เบอร์วอลเล็ต">
+        <label>ชื่อบัญชี Wallet</label><input name="walletName" placeholder="ชื่อบัญชีวอลเล็ต">
         <label>ธนาคาร</label><input name="bankName" placeholder="เช่น กสิกรไทย">
         <label>ชื่อบัญชี</label><input name="accountName">
         <label>เลขบัญชี</label><input name="accountNumber">
@@ -1295,6 +1296,8 @@ applyRoleUI();
     const box=document.getElementById('kyhPaymentInfo');
     if(method==='qr'){
       box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
+    } else if(method==='wallet'){
+      box.innerHTML = `<b>ชำระผ่าน Wallet</b><p>เบอร์ Wallet: <b>${escapeHtml(paymentConfig.walletNumber||'ยังไม่ได้ตั้งค่า')}</b></p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.walletName||'ยังไม่ได้ตั้งค่า')}</p>${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
     } else {
       box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName||'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName||'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber||'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
     }
@@ -1318,7 +1321,7 @@ applyRoleUI();
     try{
       const slipUrl=await uploadToCloudinary(file);
       const fd=new FormData(form);
-      const payload={customerName:fd.get('customerName'),contact:fd.get('contact'),gameName:fd.get('gameName'),quantity:Number(fd.get('quantity')),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),productId:checkoutProduct.id};
+      const payload={gameName:fd.get('gameName'),quantity:Number(fd.get('quantity')),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),productId:checkoutProduct.id};
       const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
@@ -1340,8 +1343,8 @@ applyRoleUI();
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
           <p>${escapeHtml(o.productName)} × ${o.quantity} = <b>${money(o.total)}</b></p>
-          <p>ลูกค้า: ${escapeHtml(o.customerName)} | ติดต่อ: ${escapeHtml(o.contact)}</p>
-          <p>ชื่อในเกม: ${escapeHtml(o.gameName||'-')} | วิธีชำระ: ${o.paymentMethod==='qr'?'QR':'บัญชีธนาคาร'}</p>
+          <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
+          <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
           <p class="kyh-muted">${new Date(o.createdAt).toLocaleString('th-TH')}</p>
           <label>รายละเอียดส่งมอบ / หมายเหตุแอดมิน</label><input id="kyh-note-${escapeHtml(o.id)}" value="${escapeHtml(o.deliveryNote||'')}" placeholder="รายละเอียดส่งมอบ">
