@@ -1447,57 +1447,15 @@ applyRoleUI();
     f.dataset.loaded='1';
   });
 
-  // KKMChat external live-chat link + KiratiYH floating controls
-  (function initKiratiLiveChat(){
-    const chatUrl = 'https://kkmchat.com/c/pk_live_25d8d8264cf15c4c11d3dc24';
-    const contactWrap = document.getElementById('floatingContact');
-    const contactButton = document.getElementById('btnToggleContact');
-    const scrollTop = document.getElementById('btnScrollTop');
-    if (!contactWrap || !contactButton) return;
-
-    // Build one consistent mobile dock: scroll-to-top above, contact + live chat below.
-    const dock = document.createElement('div');
-    dock.id = 'kyhFloatingDock';
-    const topSlot = document.createElement('div');
-    topSlot.id = 'kyhFloatingTop';
-    const bottomRow = document.createElement('div');
-    bottomRow.id = 'kyhFloatingRow';
-
-    if (scrollTop) topSlot.appendChild(scrollTop);
-    bottomRow.appendChild(contactWrap);
-
-    const chatLink = document.createElement('a');
-    chatLink.id = 'kyhKkmChatButton';
-    chatLink.href = chatUrl;
-    chatLink.target = '_blank';
-    chatLink.rel = 'noopener noreferrer';
-    chatLink.textContent = '💬 แชทสดกับร้าน';
-    chatLink.setAttribute('aria-label', 'เปิดแชทสดกับร้านในแท็บใหม่');
-    bottomRow.appendChild(chatLink);
-
-    dock.append(topSlot, bottomRow);
-    document.body.appendChild(dock);
-
-    const style = document.createElement('style');
-    style.textContent = `
-      #kyhFloatingDock{position:fixed!important;left:0!important;right:0!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;width:100%!important;max-width:100vw!important;padding:0 8px!important;box-sizing:border-box!important;pointer-events:none!important;isolation:isolate!important}
-      #kyhFloatingTop{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:100%!important;min-height:46px!important;padding-right:12px!important;box-sizing:border-box!important;pointer-events:none!important}
-      #kyhFloatingRow{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:max-content!important;max-width:100%!important;pointer-events:auto!important}
-      #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;display:block!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;transform:none!important;float:none!important;z-index:3!important;pointer-events:auto!important}
-      #kyhFloatingRow #btnToggleContact,#kyhKkmChatButton{position:relative!important;inset:auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:calc(50vw - 16px)!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 13px!important;border:0!important;border-radius:999px!important;color:#fff!important;font-size:13px!important;font-weight:900!important;line-height:1!important;white-space:nowrap!important;text-decoration:none!important;box-sizing:border-box!important;transform:none!important;float:none!important;pointer-events:auto!important;touch-action:manipulation!important}
-      #kyhFloatingRow #btnToggleContact{background:linear-gradient(135deg,#0284c7,#1d4ed8)!important;box-shadow:0 5px 16px #1d4ed866!important}
-      #kyhKkmChatButton{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;box-shadow:0 5px 16px #dc262666!important}
-      #kyhFloatingTop #btnScrollTop{position:static!important;inset:auto!important;display:none!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;margin:0!important;padding:0!important;border-radius:50%!important;z-index:4!important;pointer-events:auto!important;box-shadow:0 4px 14px #0006!important}
-      #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
-      #floatingContact .contact-menu{position:fixed!important;left:50%!important;right:auto!important;bottom:calc(72px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(340px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;box-sizing:border-box!important;z-index:2147483001!important}
-      #floatingContact .contact-menu .contact-item{width:100%!important;max-width:100%!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important}
-      @media(max-width:480px){#kyhFloatingDock{bottom:calc(12px + env(safe-area-inset-bottom))!important}#kyhFloatingTop{padding-right:8px!important}#kyhFloatingRow{gap:6px!important}#kyhFloatingRow #btnToggleContact,#kyhKkmChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}}
-    `;
-    document.head.appendChild(style);
-
-    // Keep the existing contact menu behavior and label.
-    contactButton.textContent = 'ช่องทางติดต่อ';
-    contactButton.setAttribute('aria-label', 'ช่องทางติดต่อ');
+  // Hibira Live Chat
+  (function initHibiraLiveChat(){
+    if (document.getElementById('hibira-live-chat-script')) return;
+    const script = document.createElement('script');
+    script.id = 'hibira-live-chat-script';
+    script.src = 'https://api.hibira.io/live-chat/w/v1.js';
+    script.dataset.workspace = 'ws_qu7zq5fnp4cc6a';
+    script.async = true;
+    (document.head || document.body).appendChild(script);
   })();
 
 })();
