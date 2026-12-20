@@ -1754,18 +1754,21 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 }
 
 
-/* Manual shop status banner */
+/* Manual shop status banner: centered customer-facing message */
 .store-status-bar {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 9px;
   width: 100%;
   box-sizing: border-box;
   margin: 10px 0 14px;
-  padding: 12px 16px;
+  padding: 14px 16px 16px;
   border: 2px solid rgba(34, 211, 238, .9);
   border-radius: 16px;
   color: #f0f9ff;
+  text-align: center;
   background: linear-gradient(110deg, rgba(8, 47, 73, .97), rgba(12, 74, 110, .94));
   box-shadow: 0 0 16px rgba(6, 182, 212, .3), inset 0 1px 0 rgba(255,255,255,.12);
 }
@@ -1774,18 +1777,24 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   background: linear-gradient(110deg, rgba(69, 10, 10, .97), rgba(127, 29, 29, .94));
   box-shadow: 0 0 16px rgba(239, 68, 68, .25), inset 0 1px 0 rgba(255,255,255,.12);
 }
-.store-status-icon { font-size: 27px; flex: 0 0 auto; }
-.store-status-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.store-status-label { font-weight: 700; white-space: nowrap; }
+.store-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.store-status-icon { font-size: 25px; line-height: 1; }
+.store-status-label { font-weight: 800; font-size: 15px; white-space: nowrap; }
 .store-status-value {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
+  gap: 7px;
+  padding: 6px 14px;
   border-radius: 999px;
   color: #fff;
   background: #16a34a;
-  font-size: 15px;
+  font-size: 16px;
   white-space: nowrap;
 }
 .store-status-value::before {
@@ -1797,17 +1806,17 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 }
 .store-status-bar.is-closed .store-status-value { background: #dc2626; }
 .store-status-bar.is-closed .store-status-value::before { background: #fecaca; }
-.store-status-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-left: auto;
-  text-align: right;
-  min-width: 0;
+.store-status-message {
+  width: 100%;
+  max-width: 100%;
+  color: #fff;
+  font-size: clamp(17px, 3.4vw, 22px);
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 8px rgba(0,0,0,.35);
 }
-.store-status-hours { font-weight: 600; white-space: nowrap; }
-.store-status-hours b { color: #fde047; }
-.store-status-detail small { color: #bae6fd; font-size: 11px; line-height: 1.35; }
 .kyh-store-status-controls { display: grid; gap: 10px; }
 .kyh-store-status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .kyh-store-status-controls input {
@@ -1822,11 +1831,10 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 }
 .kyh-store-status-controls button:disabled { opacity: .55; }
 @media (max-width: 560px) {
-  .store-status-bar { gap: 8px; padding: 10px; flex-wrap: wrap; }
-  .store-status-icon { font-size: 23px; }
-  .store-status-main { gap: 6px; }
-  .store-status-label { font-size: 12px; }
-  .store-status-value { padding: 4px 9px; font-size: 13px; }
-  .store-status-detail { flex: 1 1 100%; margin-left: 31px; text-align: left; }
-  .store-status-hours { font-size: 12px; }
+  .store-status-bar { gap: 8px; padding: 12px 10px 14px; }
+  .store-status-heading { gap: 7px; }
+  .store-status-icon { font-size: 22px; }
+  .store-status-label { font-size: 13px; }
+  .store-status-value { padding: 5px 11px; font-size: 14px; }
+  .store-status-message { font-size: clamp(16px, 4.2vw, 20px); line-height: 1.4; }
 }

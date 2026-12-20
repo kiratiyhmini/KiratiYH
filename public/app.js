@@ -20,7 +20,7 @@ function renderStoreStatus(status) {
   bar.classList.toggle('is-closed', !currentStoreStatus.isOpen);
   value.textContent = currentStoreStatus.isOpen ? 'ร้านเปิด' : 'ร้านปิด';
   message.textContent = currentStoreStatus.message || (currentStoreStatus.isOpen
-    ? 'เวลาไม่แน่นอน / อาจมีการเปลี่ยนแปลง'
+    ? 'ยินดีต้อนรับครับ พร้อมให้บริการ'
     : 'ขออภัย ขณะนี้ร้านปิดให้บริการ');
 }
 
