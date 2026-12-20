@@ -5,6 +5,24 @@ let products = [];
 let currentFilter = 'all';
 let currentProductCategory = 'all';
 let searchQuery = '';
+let currentStoreStatus = { isOpen: true, message: '' };
+
+function renderStoreStatus(status) {
+  currentStoreStatus = {
+    isOpen: status && status.isOpen !== false,
+    message: String(status && status.message || '')
+  };
+  const bar = document.getElementById('storeStatusBar');
+  const value = document.getElementById('storeStatusValue');
+  const message = document.getElementById('storeStatusMessage');
+  if (!bar || !value || !message) return;
+  bar.classList.toggle('is-open', currentStoreStatus.isOpen);
+  bar.classList.toggle('is-closed', !currentStoreStatus.isOpen);
+  value.textContent = currentStoreStatus.isOpen ? 'ร้านเปิด' : 'ร้านปิด';
+  message.textContent = currentStoreStatus.message || (currentStoreStatus.isOpen
+    ? 'เวลาไม่แน่นอน / อาจมีการเปลี่ยนแปลง'
+    : 'ขออภัย ขณะนี้ร้านปิดให้บริการ');
+}
 
 const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้ทั่วไป';
 const PRODUCT_CATEGORIES = [
@@ -992,6 +1010,8 @@ socket.on('init_data', data => {
   render();
 });
 
+socket.on('store_status_update', status => renderStoreStatus(status));
+
 socket.on('update_products', data => {
   products = Array.isArray(data) ? data : [];
   renderProducts();
@@ -1370,6 +1390,19 @@ applyRoleUI();
   document.getElementById('kyhCartCheckout').onclick=()=>{if(!cart.length)return;cartModal.classList.remove('open');openCheckout();};
 
   const settingsBox = make('section',{class:'kyh-admin-box admin-only',id:'kyhAdminPanel'},`
+    <h2>🏪 จัดการสถานะร้านค้า</h2>
+    <div class="kyh-store-status-controls">
+      <p class="kyh-muted">เลือกเปิดหรือปิดร้านด้วยตนเอง ไม่ต้องกำหนดเวลา ระบบจะแสดงผลให้ลูกค้าทันที</p>
+      <div class="kyh-store-status-actions">
+        <button type="button" class="kyh-primary" id="kyhStoreOpenBtn">🟢 เปิดร้าน</button>
+        <button type="button" class="kyh-secondary" id="kyhStoreCloseBtn">🔴 ปิดร้าน</button>
+      </div>
+      <label for="kyhStoreStatusMessage">ข้อความแจ้งลูกค้า (ไม่บังคับ)</label>
+      <input id="kyhStoreStatusMessage" type="text" maxlength="180" placeholder="เช่น วันนี้เปิดช้า / พักร้านชั่วคราว">
+      <button type="button" class="kyh-primary" id="kyhSaveStoreMessage">บันทึกข้อความ</button>
+      <small id="kyhStoreStatusFeedback" class="kyh-muted" aria-live="polite"></small>
+    </div>
+    <hr>
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
       <form id="kyhSettingsForm">
@@ -1393,6 +1426,57 @@ applyRoleUI();
     productSection.parentNode.insertBefore(settingsBox, productSection);
   } else {
     document.body.appendChild(settingsBox);
+  }
+
+  async function saveStoreStatus(isOpen, message) {
+    if (!isAdmin) return;
+    const feedback = document.getElementById('kyhStoreStatusFeedback');
+    const buttons = [document.getElementById('kyhStoreOpenBtn'), document.getElementById('kyhStoreCloseBtn'), document.getElementById('kyhSaveStoreMessage')];
+    buttons.forEach(button => { if (button) button.disabled = true; });
+    if (feedback) feedback.textContent = 'กำลังบันทึก...';
+    try {
+      const response = await fetch('/api/store-status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: sessionStorage.getItem('queue_admin_pass') || '',
+          isOpen,
+          message: String(message || '').trim()
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'บันทึกสถานะไม่สำเร็จ');
+      renderStoreStatus(result.storeStatus);
+      if (feedback) feedback.textContent = 'บันทึกสถานะร้านค้าแล้ว';
+      showToast(isOpen ? '🟢 เปิดร้านแล้ว' : '🔴 ปิดร้านแล้ว');
+    } catch (error) {
+      if (feedback) feedback.textContent = error.message;
+      alert(error.message);
+    } finally {
+      buttons.forEach(button => { if (button) button.disabled = false; });
+    }
+  }
+  document.getElementById('kyhStoreOpenBtn').addEventListener('click', () => {
+    saveStoreStatus(true, document.getElementById('kyhStoreStatusMessage').value);
+  });
+  document.getElementById('kyhStoreCloseBtn').addEventListener('click', () => {
+    saveStoreStatus(false, document.getElementById('kyhStoreStatusMessage').value);
+  });
+  document.getElementById('kyhSaveStoreMessage').addEventListener('click', () => {
+    saveStoreStatus(currentStoreStatus.isOpen, document.getElementById('kyhStoreStatusMessage').value);
+  });
+
+  async function loadStoreStatus() {
+    try {
+      const response = await fetch('/api/store-status', { cache: 'no-store' });
+      if (!response.ok) throw new Error('โหลดสถานะร้านค้าไม่สำเร็จ');
+      const status = await response.json();
+      renderStoreStatus(status);
+      const input = document.getElementById('kyhStoreStatusMessage');
+      if (input) input.value = status.message || '';
+    } catch (error) {
+      console.warn(error);
+    }
   }
 
   async function loadPaymentSettings(){
@@ -1525,6 +1609,7 @@ applyRoleUI();
   });
   if(productGridEl)renderObserver.observe(productGridEl,{childList:true,subtree:true});
   updateCartButton();
+  loadStoreStatus();
   loadPaymentSettings().then(()=>{
     const f=document.getElementById('kyhSettingsForm');
     Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
