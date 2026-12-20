@@ -677,24 +677,50 @@ function resizeImageForUpload(file, maxDimension = 1600) {
 // อัปโหลดรูปแชทโดยส่งไฟล์ต้นฉบับตรงไป Cloudinary เพื่อรองรับรูปจากมือถือ
 // (เช่น HEIC/HEIF หรือไฟล์ที่เบราว์เซอร์ถอดรหัสผ่าน canvas ไม่ได้)
 async function uploadChatImage(file) {
-  // Android/iOS บางรุ่นส่ง MIME type ว่างหรือเป็น application/octet-stream
-  // แม้ไฟล์จะเป็นรูปจริง จึงตรวจนามสกุลร่วมด้วย ไม่ปฏิเสธไฟล์จาก file.type ที่ว่าง
   if (!file) throw new Error('กรุณาเลือกรูปภาพก่อนส่ง');
+
   const originalName = String(file.name || 'chat-image');
   const extension = (originalName.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
   const imageExtensions = ['jpg','jpeg','png','gif','webp','bmp','avif','heic','heif','tif','tiff'];
   const mimeType = String(file.type || '').toLowerCase();
+
   if (mimeType && !mimeType.startsWith('image/') && mimeType !== 'application/octet-stream') {
     throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพ');
   }
   if ((!mimeType || mimeType === 'application/octet-stream') && !imageExtensions.includes(extension)) {
     throw new Error('ไม่สามารถตรวจสอบชนิดรูปภาพได้ กรุณาเลือกรูป JPG, PNG, WEBP หรือ HEIC');
   }
-  if (file.size > 20 * 1024 * 1024) throw new Error('รูปภาพมีขนาดใหญ่เกิน 20 MB กรุณาเลือกรูปที่เล็กกว่านี้');
+  // ยอมรับไฟล์ต้นฉบับได้ถึง 30 MB เพราะจะพยายามบีบอัดก่อนอัปโหลด
+  if (file.size > 30 * 1024 * 1024) {
+    throw new Error('รูปภาพมีขนาดใหญ่เกิน 30 MB กรุณาเลือกรูปที่เล็กกว่านี้');
+  }
+
+  let uploadBlob = file;
+  let uploadName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'chat-image';
+  const isAnimatedGif = extension === 'gif';
+
+  // พยายามย่อ/แปลงรูปทุกชนิดที่เบราว์เซอร์อ่านได้ รวมถึง HEIC/HEIF
+  // ยกเว้น GIF เพื่อรักษาภาพเคลื่อนไหว; ถ้าเบราว์เซอร์อ่านไม่ได้จะส่งต้นฉบับต่อ
+  if (!isAnimatedGif) {
+    try {
+      const compressed = await resizeImageForUpload(file, 1600);
+      if (compressed && compressed.size > 0) {
+        uploadBlob = compressed;
+        uploadName = `chat-image.${compressed.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      }
+    } catch (error) {
+      // บางเบราว์เซอร์อ่านรูปบางชนิดไม่ได้ ให้ลองส่งไฟล์ต้นฉบับต่อ
+      console.warn('[Chat image] Browser compression unavailable; uploading original file.', error);
+    }
+  }
+
+  // Cloudinary image upload จำกัดขนาดตามบัญชี/preset; อย่าส่งไฟล์ใหญ่เกินไปโดยไม่จำเป็น
+  if (uploadBlob.size > 10 * 1024 * 1024) {
+    throw new Error('รูปภาพยังมีขนาดใหญ่เกิน 10 MB หลังบีบอัด กรุณาเลือกรูปที่เล็กลงหรือแคปหน้าจอส่งแทน');
+  }
 
   const formData = new FormData();
-  const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || `chat-image${extension ? '.' + extension : '.jpg'}`;
-  formData.append('file', file, safeName);
+  formData.append('file', uploadBlob, uploadName);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
   let response;
@@ -704,17 +730,21 @@ async function uploadChatImage(file) {
       body: formData
     });
   } catch (error) {
-    throw new Error('เชื่อมต่อบริการอัปโหลดรูปไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+    throw new Error('เชื่อมต่อ Cloudinary ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
   }
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.secure_url) {
-    const detail = data.error?.message || `HTTP ${response.status}`;
+    const detail = data.error && data.error.message ? data.error.message : `HTTP ${response.status}`;
+    console.error('[Chat image upload failed]', response.status, data);
     throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${detail}`);
   }
-  // ส่ง URL มาตรฐานให้ server ตรวจสอบและบันทึกได้แน่นอน
+
+  if (!/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(data.secure_url)) {
+    throw new Error('Cloudinary ส่งลิงก์รูปภาพกลับมาไม่ถูกต้อง กรุณาลองใหม่');
+  }
   return data.secure_url;
 }
-
 async function uploadToCloudinary(file) {
   const resizedBlob = await resizeImageForUpload(file, 1600);
 
