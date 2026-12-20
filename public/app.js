@@ -1095,6 +1095,9 @@ tabButtons.forEach(btn => {
   const discordBtn = document.getElementById('btnCopyDiscord');
 
   if (toggleBtn && wrap) {
+    // ปรับชื่อปุ่มติดต่อหลักตามข้อความที่ต้องการ
+    toggleBtn.textContent = 'ช่องทางติดต่อ';
+    toggleBtn.setAttribute('aria-label', 'ช่องทางติดต่อ');
     toggleBtn.addEventListener('click', function(e) {
       e.stopPropagation();
       wrap.classList.toggle('open');
@@ -1249,15 +1252,6 @@ applyRoleUI();
     .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
     .kyh-order img{max-width:120px;display:block;border-radius:8px;margin:8px 0}
     .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
-    .kyh-refresh-wrap{margin:14px 0 16px}
-    #kyhRefreshOrders{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 20px!important;border:1px solid #7dd3fc!important;border-radius:14px!important;background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 58%,#4f46e5 100%)!important;color:#fff!important;font-size:15px;font-weight:800;letter-spacing:.2px;box-shadow:0 4px 0 #1e40af,0 8px 18px #0284c755;transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
-    #kyhRefreshOrders:before{content:'↻';font-size:22px;line-height:1;font-weight:900}
-    #kyhRefreshOrders:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 5px 0 #1e40af,0 10px 22px #0284c777}
-    #kyhRefreshOrders:active{transform:translateY(2px);box-shadow:0 1px 0 #1e40af,0 3px 8px #0284c755}
-    #kyhRefreshOrders:disabled{opacity:.78;cursor:wait;transform:none}
-    #kyhRefreshOrders.is-loading:before{content:'⟳';animation:kyh-refresh-spin .8s linear infinite}
-    @keyframes kyh-refresh-spin{to{transform:rotate(360deg)}}
-    @media(max-width:480px){#kyhRefreshOrders{width:100%;min-height:48px;font-size:15px}}
   `);
   document.head.appendChild(style);
 
@@ -1319,15 +1313,11 @@ applyRoleUI();
         <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
       </form>
     </details>
-    <div class="kyh-refresh-wrap"><button id="kyhRefreshOrders" type="button" aria-label="รีเฟรชรายการคำสั่งซื้อ">รีเฟรชคำสั่งซื้อ</button></div>
+    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
-  if (productSection && productSection.parentNode) {
-    productSection.parentNode.insertBefore(settingsBox, productSection);
-  } else if (productSection) {
-    productSection.prepend(settingsBox);
-  }
+  if (productSection) productSection.appendChild(settingsBox);
 
   async function loadPaymentSettings(){
     try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
@@ -1367,7 +1357,7 @@ applyRoleUI();
     try{
       const slipUrl=await uploadToCloudinary(file);
       const fd=new FormData(form);
-      const payload={gameName:fd.get('gameName'),items:cart.map(row=>({productId:row.productId,quantity:Number(row.quantity)})),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note')};
+      const payload={gameName:fd.get('gameName'),items:cart.map(row=>({productId:row.productId,quantity:Number(row.quantity)})),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),chatId:window.KYH_CHAT_ID||''};
       const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
@@ -1378,16 +1368,11 @@ applyRoleUI();
     finally{btn.disabled=false;btn.textContent='ส่งคำสั่งซื้อ'}
   });
 
-  let isLoadingOrders = false;
   async function loadOrders(){
     const target=document.getElementById('kyhOrders');
-    const refreshButton=document.getElementById('kyhRefreshOrders');
     if(!isAdmin){target.innerHTML='<p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p>';return}
-    if(isLoadingOrders)return;
-    isLoadingOrders=true;
-    if(refreshButton){refreshButton.disabled=true;refreshButton.classList.add('is-loading');refreshButton.textContent='กำลังรีเฟรช...';refreshButton.setAttribute('aria-busy','true')}
     try{
-      const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},cache:'no-store'});
+      const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
       if(!r.ok)throw new Error('ไม่สามารถโหลดคำสั่งซื้อได้');
       const data=await r.json();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
@@ -1406,10 +1391,6 @@ applyRoleUI();
           </div>
         </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
     }catch(err){target.textContent=err.message}
-    finally{
-      isLoadingOrders=false;
-      if(refreshButton){refreshButton.disabled=false;refreshButton.classList.remove('is-loading');refreshButton.textContent='รีเฟรชคำสั่งซื้อ';refreshButton.removeAttribute('aria-busy')}
-    }
   }
   window.kyhSetOrder=async(id,status)=>{
     const deliveryNote=document.getElementById('kyh-note-'+id)?.value||'';
@@ -1465,4 +1446,71 @@ applyRoleUI();
     Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
     f.dataset.loaded='1';
   });
+
+  // Tawk.to live chat + KiratiYH floating button layout
+  (function initTawkLiveChat(){
+    const propertyId = '6b2791bf763e88440a62e138';
+    const widgetId = 'default';
+    const contactWrap = document.getElementById('floatingContact');
+    const contactButton = document.getElementById('btnToggleContact');
+    const scrollTop = document.getElementById('btnScrollTop');
+    if (!contactWrap || !contactButton) return;
+
+    // Rebuild only the floating controls; preserve the existing contact menu and its handlers.
+    const dock = document.createElement('div');
+    dock.id = 'kyhFloatingDock';
+    const topSlot = document.createElement('div');
+    topSlot.id = 'kyhFloatingTop';
+    const bottomRow = document.createElement('div');
+    bottomRow.id = 'kyhFloatingRow';
+    if (scrollTop) topSlot.appendChild(scrollTop);
+    bottomRow.appendChild(contactWrap);
+    const chatButton = document.createElement('button');
+    chatButton.type = 'button';
+    chatButton.id = 'kyhTawkChatButton';
+    chatButton.textContent = '💬 แชทสดกับร้าน';
+    chatButton.setAttribute('aria-label', 'เปิดแชทสดกับร้าน');
+    bottomRow.appendChild(chatButton);
+    dock.append(topSlot, bottomRow);
+    document.body.appendChild(dock);
+
+    const style = document.createElement('style');
+    style.textContent = `
+      #kyhFloatingDock{position:fixed!important;right:12px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;z-index:2147483000!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:9px!important;isolation:isolate!important;pointer-events:none!important}
+      #kyhFloatingTop,#kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;pointer-events:auto!important}
+      #kyhFloatingTop #btnScrollTop{position:static!important;inset:auto!important;display:none; width:48px!important;min-width:48px!important;height:48px!important;margin:0 4px 0 0!important;border-radius:50%!important;z-index:2!important;box-shadow:0 4px 14px #0005!important;pointer-events:auto!important}
+      #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
+      #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;right:auto!important;bottom:auto!important;display:block!important;margin:0!important;z-index:3!important;pointer-events:auto!important}
+      #kyhFloatingRow #btnToggleContact{position:static!important;inset:auto!important;min-height:48px!important;height:48px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;background:linear-gradient(135deg,#0284c7,#1d4ed8)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;white-space:nowrap!important;box-shadow:0 5px 16px #1d4ed866!important;pointer-events:auto!important}
+      #kyhFloatingRow #kyhTawkChatButton{height:48px!important;min-height:48px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;white-space:nowrap!important;box-shadow:0 5px 16px #dc262666!important;cursor:pointer!important;touch-action:manipulation!important;pointer-events:auto!important}
+      #floatingContact .contact-menu{bottom:calc(100% + 10px)!important;right:0!important;z-index:5!important}
+      @media(max-width:480px){#kyhFloatingDock{right:8px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;gap:7px!important}#kyhFloatingRow{gap:6px!important}#kyhFloatingTop #btnScrollTop{width:44px!important;min-width:44px!important;height:44px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhTawkChatButton{height:46px!important;min-height:46px!important;padding:0 11px!important;font-size:12px!important}}
+    `;
+    document.head.appendChild(style);
+
+    // Load the store's Tawk.to widget once. The custom red button opens it.
+    window.Tawk_API = window.Tawk_API || {};
+    window.Tawk_LoadStart = window.Tawk_LoadStart || new Date();
+    window.Tawk_API.onLoad = function(){
+      try { window.Tawk_API.hideWidget(); } catch(e) {}
+    };
+    if (!document.querySelector('script[data-kirati-tawk="1"]')) {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://embed.tawk.to/' + propertyId + '/' + widgetId;
+      script.charset = 'UTF-8';
+      script.setAttribute('crossorigin', '*');
+      script.dataset.kiratiTawk = '1';
+      (document.head || document.body).appendChild(script);
+    }
+    chatButton.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        if (window.Tawk_API && typeof window.Tawk_API.showWidget === 'function') window.Tawk_API.showWidget();
+        if (window.Tawk_API && typeof window.Tawk_API.maximize === 'function') window.Tawk_API.maximize();
+      } catch(err) { console.warn('Tawk.to is not ready yet', err); }
+    });
+  })();
+
 })();
