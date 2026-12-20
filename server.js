@@ -407,19 +407,24 @@ io.on('connection', (socket) => {
   });
 
   socket.on('chat:send', async (payload, callback) => {
-    const chatId = socket.data.isAdmin ? socket.data.activeChatId : socket.data.chatId;
-    if (!validChatId(chatId) || !payload || typeof payload !== 'object') return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
-    const text = String(payload.text || '').trim().slice(0, 2000);
-    const imageUrl = String(payload.imageUrl || '');
-    if (!text && !imageUrl) return callback && callback({ success: false, error: 'ไม่มีข้อความหรือรูปภาพ' });
-    if (imageUrl && !/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(imageUrl)) return callback && callback({ success: false, error: 'ลิงก์รูปภาพไม่ถูกต้อง' });
-    const thread = getChatThread(chatId);
-    const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: socket.data.isAdmin ? 'admin' : 'customer', type: imageUrl ? (text ? 'mixed' : 'image') : 'text', text, imageUrl, createdAt: new Date().toISOString() };
-    thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
-    await saveDataToCloud();
-    io.to('chat:' + chatId).emit('chat:message', message);
-    io.to('admins').emit('chat:list_update', chatSummary(thread));
-    if (typeof callback === 'function') callback({ success: true, message });
+    try {
+      const chatId = socket.data.isAdmin ? socket.data.activeChatId : socket.data.chatId;
+      if (!validChatId(chatId) || !payload || typeof payload !== 'object') return callback && callback({ success: false, error: 'กรุณาเปิดห้องแชทก่อน' });
+      const text = String(payload.text || '').trim().slice(0, 2000);
+      const imageUrl = String(payload.imageUrl || '').trim();
+      if (!text && !imageUrl) return callback && callback({ success: false, error: 'ไม่มีข้อความหรือรูปภาพ' });
+      if (imageUrl && !/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(imageUrl)) return callback && callback({ success: false, error: 'ลิงก์รูปภาพไม่ถูกต้อง' });
+      const thread = getChatThread(chatId);
+      const message = { chatId, id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), sender: socket.data.isAdmin ? 'admin' : 'customer', type: imageUrl ? (text ? 'mixed' : 'image') : 'text', text, imageUrl, createdAt: new Date().toISOString() };
+      thread.messages.push(message); thread.messages = thread.messages.slice(-300); thread.updatedAt = message.createdAt;
+      await saveDataToCloud();
+      io.to('chat:' + chatId).emit('chat:message', message);
+      io.to('admins').emit('chat:list_update', chatSummary(thread));
+      if (typeof callback === 'function') callback({ success: true, message });
+    } catch (error) {
+      console.error('chat:send failed:', error);
+      if (typeof callback === 'function') callback({ success: false, error: 'บันทึกข้อความไม่สำเร็จ กรุณาลองใหม่' });
+    }
   });
 
   socket.on('chat:send_order', async (orderId, callback) => {
