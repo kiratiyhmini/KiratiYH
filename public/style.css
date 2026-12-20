@@ -1840,58 +1840,59 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 }
 
 
-/* Store message: bold, unmistakably centered customer announcement */
-.store-status-bar {
+/* v6: force customer notice onto its own centered row; cache-busted by index.html */
+#storeStatusBar.store-status-bar {
   display: flex !important;
   flex-direction: column !important;
-  align-items: stretch !important;
+  align-items: center !important;
   justify-content: center !important;
-  text-align: center !important;
+  width: 100% !important;
   gap: 14px !important;
-  padding: 20px 16px 24px !important;
+  padding: 20px 16px 22px !important;
+  text-align: center !important;
 }
-.store-status-heading {
-  width: 100% !important;
+#storeStatusBar .store-status-heading {
   display: flex !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
   align-items: center !important;
   justify-content: center !important;
   text-align: center !important;
-  gap: 12px !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
 }
-.store-status-message {
+#storeStatusBar #storeStatusMessage.store-status-message {
   display: flex !important;
+  flex: 0 0 100% !important;
   align-items: center !important;
   justify-content: center !important;
+  align-self: stretch !important;
   width: 100% !important;
-  min-height: 76px !important;
+  max-width: 100% !important;
+  min-height: 88px !important;
   box-sizing: border-box !important;
   margin: 0 auto !important;
-  padding: 14px 12px !important;
+  padding: 18px 12px !important;
   border-radius: 14px !important;
-  background: rgba(0, 12, 28, .34) !important;
-  color: #ffffff !important;
-  font-size: clamp(28px, 7.2vw, 42px) !important;
+  background: rgba(0, 8, 24, .38) !important;
+  color: #fff !important;
+  font-size: clamp(30px, 8vw, 42px) !important;
   font-weight: 900 !important;
-  line-height: 1.28 !important;
-  letter-spacing: .15px !important;
+  line-height: 1.25 !important;
   text-align: center !important;
-  text-wrap: balance !important;
   overflow-wrap: anywhere !important;
-  text-shadow: 0 2px 10px rgba(0,0,0,.65) !important;
+  white-space: normal !important;
+  text-shadow: 0 2px 10px rgba(0,0,0,.7) !important;
 }
 @media (max-width: 560px) {
-  .store-status-bar {
-    gap: 12px !important;
+  #storeStatusBar.store-status-bar {
+    gap: 13px !important;
     padding: 18px 12px 20px !important;
   }
-  .store-status-heading { gap: 8px !important; }
-  .store-status-icon { font-size: 25px !important; }
-  .store-status-label { font-size: 16px !important; }
-  .store-status-value { font-size: 18px !important; padding: 7px 14px !important; }
-  .store-status-message {
-    min-height: 82px !important;
-    padding: 16px 10px !important;
-    font-size: clamp(27px, 7.4vw, 36px) !important;
-    line-height: 1.3 !important;
+  #storeStatusBar #storeStatusMessage.store-status-message {
+    min-height: 92px !important;
+    padding: 18px 10px !important;
+    font-size: clamp(29px, 8.2vw, 36px) !important;
+    line-height: 1.28 !important;
   }
 }
