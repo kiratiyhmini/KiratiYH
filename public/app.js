@@ -1333,7 +1333,10 @@ applyRoleUI();
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
-  if (productSection) productSection.appendChild(settingsBox);
+  // วางแผงจัดการคำสั่งซื้อและกล่องข้อความไว้ก่อนหัวข้อหมวดสินค้า
+  if (productSection && productSection.parentNode) {
+    productSection.parentNode.insertBefore(settingsBox, productSection);
+  }
 
   async function loadPaymentSettings(){
     try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
