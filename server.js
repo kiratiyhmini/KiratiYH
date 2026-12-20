@@ -37,8 +37,8 @@ let orders = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 
 function sanitizeProductForViewer(item) {
-  const { stock, ...publicProduct } = item || {};
-  return { ...publicProduct, available: Number(item.stock || 0) > 0 };
+  const { ...publicProduct } = item || {};
+  return { ...publicProduct, stock: Math.max(0, Math.floor(Number(item.stock) || 0)), available: Number(item.stock || 0) > 0 };
 }
 
 function emitProductsUpdate() {
