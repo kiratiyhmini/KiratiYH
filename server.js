@@ -178,43 +178,47 @@ app.put('/api/payment-settings', async (req, res) => {
 });
 
 app.post('/api/orders', async (req, res) => {
-  const { gameName, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
-  const product = products.find(p => p.id === String(productId || ''));
-  const qty = Number(quantity);
-  if (!gameName || !String(gameName).trim() || !product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
-    return res.status(400).json({ error: 'กรุณาตรวจสอบข้อมูลคำสั่งซื้อ' });
+  const { gameName, items, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
+  if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
+  const requested = Array.isArray(items) && items.length
+    ? items.map(x => ({ productId: String(x.productId || x.id || ''), quantity: Number(x.quantity) }))
+    : [{ productId: String(productId || ''), quantity: Number(quantity) }];
+  if (!requested.length || requested.length > 50) return res.status(400).json({ error: 'รายการสินค้าไม่ถูกต้อง' });
+  const merged = new Map();
+  for (const item of requested) {
+    if (!item.productId || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) return res.status(400).json({ error: 'จำนวนสินค้าไม่ถูกต้อง' });
+    merged.set(item.productId, (merged.get(item.productId) || 0) + item.quantity);
   }
-  const rawPrice = String(product.price || '').replace(/[^0-9.]/g, '');
-  const unitPrice = Number(rawPrice);
-  if (!Number.isFinite(unitPrice) || unitPrice <= 0) return res.status(400).json({ error: 'ราคาสินค้าไม่ถูกต้อง กรุณาติดต่อร้านค้า' });
-  if (Number(product.stock) < qty) return res.status(409).json({ error: 'สินค้าในสต๊อกไม่เพียงพอ' });
+  const orderItems = [];
+  for (const [id, qty] of merged) {
+    const product = products.find(p => p.id === id);
+    if (!product) return res.status(400).json({ error: 'ไม่พบสินค้าบางรายการ กรุณาตรวจสอบตะกร้า' });
+    if (qty > 20 || Number(product.stock) < qty) return res.status(409).json({ error: `สินค้า ${product.name} มีสต๊อกไม่เพียงพอ` });
+    const unitPrice = Number(String(product.price || '').replace(/[^0-9.]/g, ''));
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) return res.status(400).json({ error: `ราคาสินค้า ${product.name} ไม่ถูกต้อง` });
+    orderItems.push({ productId: product.id, productName: product.name, unitPrice, quantity: qty, total: unitPrice * qty });
+  }
   if (!['qr', 'wallet', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
   if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่ารูป QR PromptPay' });
   if (paymentMethod === 'wallet' && (!paymentSettings.walletNumber || !paymentSettings.walletName)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าบัญชีวอลเล็ตไม่ครบ' });
   if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ' });
   if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
-
+  const total = orderItems.reduce((sum, item) => sum + item.total, 0);
   const order = {
     id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-    orderNo: 'KYH-' + Date.now().toString().slice(-8),
-    createdAt: new Date().toISOString(),
-    gameName: String(gameName).trim().slice(0, 100),
-    productId: product.id,
-    productName: product.name,
-    unitPrice,
-    quantity: qty,
-    total: unitPrice * qty,
-    paymentMethod,
-    slipUrl: String(slipUrl),
-    note: String(note || '').trim().slice(0, 500),
-    status: 'awaiting_review',
-    deliveryNote: ''
+    orderNo: 'KYH-' + Date.now().toString().slice(-8), createdAt: new Date().toISOString(),
+    gameName: String(gameName).trim().slice(0, 100), items: orderItems,
+    productId: orderItems.length === 1 ? orderItems[0].productId : null,
+    productName: orderItems.length === 1 ? orderItems[0].productName : `${orderItems.length} รายการ`,
+    unitPrice: orderItems.length === 1 ? orderItems[0].unitPrice : null,
+    quantity: orderItems.reduce((sum, item) => sum + item.quantity, 0), total,
+    paymentMethod, slipUrl: String(slipUrl), note: String(note || '').trim().slice(0, 500),
+    status: 'awaiting_review', deliveryNote: ''
   };
-  product.stock = Math.max(0, Number(product.stock || 0) - qty);
+  orderItems.forEach(item => { const product = products.find(p => p.id === item.productId); product.stock = Math.max(0, Number(product.stock || 0) - item.quantity); });
   orders.unshift(order);
-  await saveDataToCloud();
-  emitProductsUpdate();
-  res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status } });
+  await saveDataToCloud(); emitProductsUpdate();
+  res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status, total } });
 });
 
 app.get('/api/admin/orders', (req, res) => {
@@ -228,13 +232,13 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
   if (!order) return res.status(404).json({ error: 'Order not found' });
   const { status, deliveryNote } = req.body || {};
   if (!['awaiting_review', 'paid', 'delivered', 'rejected'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
   if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
-    const product = products.find(p => p.id === order.productId);
-    if (product) product.stock = Math.max(0, Number(product.stock || 0) + order.quantity);
+    stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0)); });
   }
   if (order.status === 'rejected' && status !== 'rejected') {
-    const product = products.find(p => p.id === order.productId);
-    if (product) product.stock = Math.max(0, Number(product.stock || 0) - order.quantity);
+    for (const item of stockItems) { const product = products.find(p => p.id === item.productId); if (!product || Number(product.stock || 0) < Number(item.quantity || 0)) return res.status(409).json({ error: `สต๊อก ${item.productName || product?.name || ''} ไม่เพียงพอสำหรับเปิดคำสั่งซื้ออีกครั้ง` }); }
+    stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) - Number(item.quantity || 0)); });
   }
   order.status = status;
   order.deliveryNote = String(deliveryNote || order.deliveryNote || '').trim().slice(0, 1000);
