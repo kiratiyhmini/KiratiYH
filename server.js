@@ -33,10 +33,12 @@ let queues = [];
 let currentCoin = '0';
 let products = [];
 let totalVisitors = 0;
+let orders = [];
+let paymentSettings = { qrImageUrl: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 
 function sanitizeProductForViewer(item) {
   const { stock, ...publicProduct } = item || {};
-  return publicProduct;
+  return { ...publicProduct, available: Number(item.stock || 0) > 0 };
 }
 
 function emitProductsUpdate() {
@@ -144,6 +146,101 @@ app.put('/api/products/:id', async (req, res) => {
   res.json({ success: true, products });
 });
 
+
+// Checkout: manual payment by PromptPay QR or bank transfer; delivery is handled by admin.
+app.get('/api/payment-settings', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    qrImageUrl: paymentSettings.qrImageUrl || '',
+    bankName: paymentSettings.bankName || '',
+    accountName: paymentSettings.accountName || '',
+    accountNumber: paymentSettings.accountNumber || '',
+    instructions: paymentSettings.instructions || ''
+  });
+});
+
+app.put('/api/payment-settings', async (req, res) => {
+  const { password, qrImageUrl, bankName, accountName, accountNumber, instructions } = req.body || {};
+  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  paymentSettings = {
+    qrImageUrl: String(qrImageUrl || '').trim(),
+    bankName: String(bankName || '').trim(),
+    accountName: String(accountName || '').trim(),
+    accountNumber: String(accountNumber || '').trim(),
+    instructions: String(instructions || '').trim()
+  };
+  await saveDataToCloud();
+  res.json({ success: true, settings: paymentSettings });
+});
+
+app.post('/api/orders', async (req, res) => {
+  const { customerName, contact, gameName, productId, quantity, paymentMethod, slipUrl, note } = req.body || {};
+  const product = products.find(p => p.id === String(productId || ''));
+  const qty = Number(quantity);
+  if (!customerName || !contact || !product || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+    return res.status(400).json({ error: 'กรุณาตรวจสอบข้อมูลคำสั่งซื้อ' });
+  }
+  const rawPrice = String(product.price || '').replace(/[^0-9.]/g, '');
+  const unitPrice = Number(rawPrice);
+  if (!Number.isFinite(unitPrice) || unitPrice <= 0) return res.status(400).json({ error: 'ราคาสินค้าไม่ถูกต้อง กรุณาติดต่อร้านค้า' });
+  if (Number(product.stock) < qty) return res.status(409).json({ error: 'สินค้าในสต๊อกไม่เพียงพอ' });
+  if (!['qr', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
+  if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่า QR PromptPay กรุณาเลือกโอนบัญชีหรือติดต่อร้านค้า' });
+  if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ กรุณาติดต่อร้านค้า' });
+  if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
+
+  const order = {
+    id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+    orderNo: 'KYH-' + Date.now().toString().slice(-8),
+    createdAt: new Date().toISOString(),
+    customerName: String(customerName).trim().slice(0, 100),
+    contact: String(contact).trim().slice(0, 100),
+    gameName: String(gameName || '').trim().slice(0, 100),
+    productId: product.id,
+    productName: product.name,
+    unitPrice,
+    quantity: qty,
+    total: unitPrice * qty,
+    paymentMethod,
+    slipUrl: String(slipUrl),
+    note: String(note || '').trim().slice(0, 500),
+    status: 'awaiting_review',
+    deliveryNote: ''
+  };
+  product.stock = Math.max(0, Number(product.stock || 0) - qty);
+  orders.unshift(order);
+  await saveDataToCloud();
+  emitProductsUpdate();
+  res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status } });
+});
+
+app.get('/api/admin/orders', (req, res) => {
+  if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  res.json({ orders });
+});
+
+app.patch('/api/admin/orders/:id', async (req, res) => {
+  if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  const order = orders.find(item => item.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  const { status, deliveryNote } = req.body || {};
+  if (!['awaiting_review', 'paid', 'delivered', 'rejected'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
+    const product = products.find(p => p.id === order.productId);
+    if (product) product.stock = Math.max(0, Number(product.stock || 0) + order.quantity);
+  }
+  if (order.status === 'rejected' && status !== 'rejected') {
+    const product = products.find(p => p.id === order.productId);
+    if (product) product.stock = Math.max(0, Number(product.stock || 0) - order.quantity);
+  }
+  order.status = status;
+  order.deliveryNote = String(deliveryNote || order.deliveryNote || '').trim().slice(0, 1000);
+  order.updatedAt = new Date().toISOString();
+  await saveDataToCloud();
+  emitProductsUpdate();
+  res.json({ success: true, order });
+});
+
 app.get('/queue', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'queue.html'));
 });
@@ -188,13 +285,19 @@ async function loadDataFromCloud() {
     if (visitRecord && visitRecord.value !== undefined) {
       totalVisitors = Number(visitRecord.value) || 0;
     }
+    const ordersRecord = records.find(item => item && item.id === '__ORDERS__');
+    if (ordersRecord && Array.isArray(ordersRecord.items)) orders = ordersRecord.items;
+    const paymentRecord = records.find(item => item && item.id === '__PAYMENT_SETTINGS__');
+    if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
 
     queues = records.filter(
       item =>
         item &&
         item.id !== '__COIN_STOCK__' &&
         item.id !== '__PRODUCTS__' &&
-        item.id !== '__VISITOR_COUNT__'
+        item.id !== '__VISITOR_COUNT__' &&
+        item.id !== '__ORDERS__' &&
+        item.id !== '__PAYMENT_SETTINGS__'
     );
   } catch (err) {
     console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
@@ -207,6 +310,8 @@ async function saveDataToCloud() {
       { id: '__COIN_STOCK__', value: currentCoin },
       { id: '__PRODUCTS__', items: products },
       { id: '__VISITOR_COUNT__', value: totalVisitors },
+      { id: '__ORDERS__', items: orders },
+      { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
       ...queues
     ];
 
