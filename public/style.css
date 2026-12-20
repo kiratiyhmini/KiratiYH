@@ -1896,3 +1896,54 @@ input:focus, textarea:focus, #productCategoryInput:focus {
     line-height: 1.28 !important;
   }
 }
+
+
+/* v7: enlarge the shop-status title and open/closed pill */
+#storeStatusBar .store-status-heading {
+  min-height: 54px !important;
+  gap: 12px !important;
+}
+#storeStatusBar .store-status-icon {
+  font-size: 34px !important;
+  line-height: 1 !important;
+}
+#storeStatusBar .store-status-label {
+  display: inline-block !important;
+  font-size: clamp(19px, 5.2vw, 25px) !important;
+  font-weight: 900 !important;
+  line-height: 1.2 !important;
+  letter-spacing: .2px !important;
+}
+#storeStatusBar .store-status-value {
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 9px 20px !important;
+  border-radius: 999px !important;
+  font-size: clamp(20px, 5.4vw, 25px) !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+}
+#storeStatusBar .store-status-value::before {
+  width: 12px !important;
+  height: 12px !important;
+}
+@media (max-width: 560px) {
+  #storeStatusBar .store-status-heading {
+    min-height: 58px !important;
+    gap: 9px !important;
+  }
+  #storeStatusBar .store-status-icon {
+    font-size: 30px !important;
+  }
+  #storeStatusBar .store-status-label {
+    font-size: clamp(18px, 5.1vw, 22px) !important;
+  }
+  #storeStatusBar .store-status-value {
+    min-height: 42px !important;
+    padding: 8px 16px !important;
+    font-size: clamp(19px, 5.2vw, 22px) !important;
+  }
+}
