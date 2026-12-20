@@ -1220,6 +1220,10 @@ applyRoleUI();
 (() => {
   let checkoutProduct = null;
   let paymentConfig = {};
+  const CART_KEY = 'kiratiyh_cart_v1';
+  let cart = loadCart();
+  function loadCart(){ try { const v=JSON.parse(localStorage.getItem(CART_KEY)||'[]'); return Array.isArray(v)?v:[]; } catch(e){ return []; } }
+  function saveCart(){ localStorage.setItem(CART_KEY, JSON.stringify(cart)); updateCartButton(); }
   const money = n => '฿' + Number(n || 0).toLocaleString('th-TH');
   const make = (tag, attrs = {}, html = '') => {
     const el = document.createElement(tag);
@@ -1229,6 +1233,8 @@ applyRoleUI();
   };
   const style = make('style', {}, `
     .kyh-buy-btn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:white;font-weight:700;cursor:pointer}
+    .kyh-cart-fab{position:fixed;right:16px;bottom:18px;z-index:10040;border:0;border-radius:999px;padding:13px 18px;background:#0ea5e9;color:white;font-weight:800;box-shadow:0 8px 28px #0008;cursor:pointer}
+    .kyh-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border:1px solid #475569;border-radius:12px;margin:8px 0;background:#1e293b}.kyh-cart-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.kyh-cart-controls button{padding:6px 10px!important;background:#334155;color:white}.kyh-cart-total{font-size:19px;font-weight:800;text-align:right;margin:14px 0}
     .kyh-buy-btn:disabled{opacity:.45;cursor:not-allowed}
     .kyh-modal{position:fixed;inset:0;z-index:10050;background:#020617c9;display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}
     .kyh-modal.open{display:flex}.kyh-panel{width:min(560px,100%);max-height:94vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000a}
@@ -1252,7 +1258,6 @@ applyRoleUI();
       <div id="kyhProductSummary" class="kyh-pay-info"></div>
       <form id="kyhOrderForm">
         <label>ชื่อในเกม *</label><input name="gameName" required maxlength="100" placeholder="กรอกชื่อในเกมสำหรับส่งมอบสินค้า">
-        <label>จำนวน *</label><input name="quantity" type="number" min="1" max="20" value="1" required>
         <label>เลือกวิธีชำระเงิน *</label>
         <div class="kyh-pay-choice">
           <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label>
@@ -1267,6 +1272,28 @@ applyRoleUI();
       </form>
     </div>`);
   document.body.appendChild(modal);
+  const cartModal = make('div',{class:'kyh-modal',id:'kyhCart'},`<div class="kyh-panel"><h2>🛒 ตะกร้าสินค้าของคุณ</h2><div id="kyhCartItems"></div><div id="kyhCartTotal" class="kyh-cart-total"></div><div class="kyh-actions"><button class="kyh-primary" id="kyhCartCheckout" type="button">ดำเนินการชำระเงิน</button><button class="kyh-secondary" id="kyhCartClear" type="button">ล้างตะกร้า</button><button class="kyh-secondary" id="kyhCartClose" type="button">ปิด</button></div></div>`);
+  document.body.appendChild(cartModal);
+  const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)'); document.body.appendChild(cartButton);
+  function productById(id){ return products.find(p=>String(p.id)===String(id)); }
+  function cartCount(){ return cart.reduce((n,x)=>n+Number(x.quantity||0),0); }
+  function updateCartButton(){ cartButton.textContent=`🛒 ตะกร้า (${cartCount()})`; }
+  function addToCart(id){ const p=productById(id); if(!p)return; const row=cart.find(x=>String(x.productId)===String(id)); if(row)row.quantity=Math.min(20,row.quantity+1); else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
+  function renderCart(){
+    const host=document.getElementById('kyhCartItems');
+    cart=cart.filter(x=>productById(x.productId));
+    if(!cart.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีสินค้าในตะกร้า</p>';document.getElementById('kyhCartTotal').textContent='';document.getElementById('kyhCartCheckout').disabled=true;saveCart();return;}
+    let total=0;
+    host.innerHTML=cart.map(row=>{const p=productById(row.productId);const price=Number(String(p.price||'').replace(/[^0-9.]/g,''))||0;const line=price*row.quantity;total+=line;return `<div class="kyh-cart-row"><div><b>${escapeHtml(p.name)}</b><div class="kyh-muted">${escapeHtml(p.price)} × ${row.quantity} = ${money(line)}</div><div class="kyh-muted">คงเหลือ ${Number(p.stock||0)}</div></div><div class="kyh-cart-controls"><button type="button" data-cart-dec="${escapeHtml(row.productId)}">−</button><b>${row.quantity}</b><button type="button" data-cart-inc="${escapeHtml(row.productId)}">+</button><button type="button" data-cart-remove="${escapeHtml(row.productId)}">ลบ</button></div></div>`;}).join('');
+    document.getElementById('kyhCartTotal').textContent='รวม '+money(total);document.getElementById('kyhCartCheckout').disabled=false;
+  }
+  cartButton.onclick=()=>{renderCart();cartModal.classList.add('open')};
+  document.getElementById('kyhCartClose').onclick=()=>cartModal.classList.remove('open');
+  cartModal.addEventListener('click',e=>{if(e.target===cartModal)cartModal.classList.remove('open')});
+  document.getElementById('kyhCartItems').addEventListener('click',e=>{const id=e.target.dataset.cartInc||e.target.dataset.cartDec||e.target.dataset.cartRemove;if(!id)return;const row=cart.find(x=>String(x.productId)===String(id));if(!row)return;if(e.target.dataset.cartInc)row.quantity=Math.min(20,row.quantity+1);if(e.target.dataset.cartDec)row.quantity-=1;if(e.target.dataset.cartRemove||row.quantity<1)cart=cart.filter(x=>String(x.productId)!==String(id));saveCart();renderCart();});
+  document.getElementById('kyhCartClear').onclick=()=>{if(confirm('ล้างสินค้าทั้งหมดในตะกร้า?')){cart=[];saveCart();renderCart();}};
+  document.getElementById('kyhCartCheckout').onclick=()=>{if(!cart.length)return;cartModal.classList.remove('open');openCheckout();};
+
   const settingsBox = make('section',{class:'kyh-admin-box admin-only',id:'kyhAdminPanel'},`
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
@@ -1303,9 +1330,12 @@ applyRoleUI();
     }
   }
   function openCheckout(id){
-    checkoutProduct=products.find(p=>String(p.id)===String(id));
-    if(!checkoutProduct) return;
-    document.getElementById('kyhProductSummary').innerHTML=`<b>${escapeHtml(checkoutProduct.name)}</b><br>${escapeHtml(checkoutProduct.price)} / ชิ้น`;
+    if(id){ const p=productById(id); if(!p)return; const existing=cart.find(x=>String(x.productId)===String(id)); if(existing)existing.quantity=Math.min(20,existing.quantity+1);else cart.push({productId:id,quantity:1}); saveCart(); }
+    if(!cart.length)return;
+    checkoutProduct=null;
+    const summary=cart.map(row=>{const p=productById(row.productId);return `<div>${escapeHtml(p.name)} × ${row.quantity} = ${money((Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity)}</div>`;}).join('');
+    const total=cart.reduce((sum,row)=>{const p=productById(row.productId);return sum+(Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity;},0);
+    document.getElementById('kyhProductSummary').innerHTML=summary+`<hr><b>ยอดรวม ${money(total)}</b>`;
     document.getElementById('kyhOrderForm').reset();
     modal.classList.add('open'); updatePaymentInfo();
   }
@@ -1314,7 +1344,7 @@ applyRoleUI();
   modal.querySelectorAll('[name="paymentMethod"]').forEach(el=>el.addEventListener('change',updatePaymentInfo));
   document.getElementById('kyhOrderForm').addEventListener('submit',async e=>{
     e.preventDefault();
-    if(!checkoutProduct)return;
+    if(!cart.length)return;
     const form=e.currentTarget, btn=document.getElementById('kyhSubmit'), file=document.getElementById('kyhSlip').files[0];
     if(!file){alert('กรุณาแนบสลิป');return}
     btn.disabled=true;btn.textContent='กำลังส่งคำสั่งซื้อ...';
@@ -1327,7 +1357,7 @@ applyRoleUI();
       if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
       modal.classList.remove('open');form.reset();
       alert(`ส่งคำสั่งซื้อสำเร็จ\\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\\nสถานะ: รอแอดมินตรวจสอบการชำระเงิน`);
-      checkoutProduct=null;
+      checkoutProduct=null; cart=[]; saveCart();
     }catch(err){alert('เกิดข้อผิดพลาด: '+err.message)}
     finally{btn.disabled=false;btn.textContent='ส่งคำสั่งซื้อ'}
   });
@@ -1342,7 +1372,7 @@ applyRoleUI();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
-          <p>${escapeHtml(o.productName)} × ${o.quantity} = <b>${money(o.total)}</b></p>
+          <div>${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total}]).map(i=>`<p>${escapeHtml(i.productName)} × ${i.quantity} = ${money(i.total)}</p>`).join('')}<b>รวม ${money(o.total)}</b></div>
           <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
@@ -1396,14 +1426,15 @@ applyRoleUI();
       if(card.querySelector('.kyh-buy-btn'))return;
       const id=card.dataset.productId, product=products.find(p=>String(p.id)===String(id));
       if(!product)return;
-      const btn=make('button',{type:'button',class:'kyh-buy-btn'},'🛒 สั่งซื้อสินค้า');
+      const btn=make('button',{type:'button',class:'kyh-buy-btn'},'➕ เพิ่มลงตะกร้า');
       btn.disabled=product.available===false;
-      btn.textContent=btn.disabled?'สินค้าหมด':'🛒 สั่งซื้อสินค้า';
-      btn.addEventListener('click',()=>openCheckout(id));
+      btn.textContent=btn.disabled?'สินค้าหมด':'➕ เพิ่มลงตะกร้า';
+      btn.addEventListener('click',()=>addToCart(id));
       card.appendChild(btn);
     });
   });
   if(productGridEl)renderObserver.observe(productGridEl,{childList:true,subtree:true});
+  updateCartButton();
   loadPaymentSettings().then(()=>{
     const f=document.getElementById('kyhSettingsForm');
     Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
