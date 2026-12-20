@@ -44,6 +44,8 @@ let products = [];
 let totalVisitors = 0;
 let orders = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
+// Store status is controlled manually by the admin; no fixed opening hours.
+let storeStatus = { isOpen: true, message: '' };
 
 // Visitor counts are updated in memory immediately, but writing the entire
 // JSONBin record for every visit creates unnecessary outbound traffic.
@@ -178,6 +180,22 @@ app.put('/api/products/:id', async (req, res) => {
   res.json({ success: true, products });
 });
 
+
+// Public shop status and admin-only manual updates (no scheduled hours).
+app.get('/api/store-status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(storeStatus);
+});
+
+app.put('/api/store-status', async (req, res) => {
+  const { password, isOpen, message } = req.body || {};
+  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  if (typeof isOpen !== 'boolean') return res.status(400).json({ error: 'Invalid store status' });
+  storeStatus = { isOpen, message: String(message || '').trim().slice(0, 180) };
+  await saveDataToCloud();
+  io.emit('store_status_update', storeStatus);
+  res.json({ success: true, storeStatus });
+});
 
 // Checkout: manual payment by PromptPay QR or bank transfer; delivery is handled by admin.
 app.get('/api/payment-settings', (req, res) => {
@@ -328,6 +346,10 @@ async function loadDataFromCloud() {
     if (ordersRecord && Array.isArray(ordersRecord.items)) orders = ordersRecord.items;
     const paymentRecord = records.find(item => item && item.id === '__PAYMENT_SETTINGS__');
     if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
+    const storeStatusRecord = records.find(item => item && item.id === '__STORE_STATUS__');
+    if (storeStatusRecord && storeStatusRecord.value) {
+      storeStatus = { isOpen: storeStatusRecord.value.isOpen !== false, message: String(storeStatusRecord.value.message || '').slice(0, 180) };
+    }
 
     queues = records.filter(
       item =>
@@ -337,6 +359,7 @@ async function loadDataFromCloud() {
         item.id !== '__VISITOR_COUNT__' &&
         item.id !== '__ORDERS__' &&
         item.id !== '__PAYMENT_SETTINGS__' &&
+        item.id !== '__STORE_STATUS__' &&
         item.id !== '__CHAT_THREADS__'
     );
   } catch (err) {
@@ -352,6 +375,7 @@ async function saveDataToCloud() {
       { id: '__VISITOR_COUNT__', value: totalVisitors },
       { id: '__ORDERS__', items: orders },
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
+      { id: '__STORE_STATUS__', value: storeStatus },
       ...queues
     ];
 
@@ -383,6 +407,7 @@ io.on('connection', (socket) => {
   socket.emit('update_coin', currentCoin);
   socket.emit('update_products', products.map(sanitizeProductForViewer));
   socket.emit('visitor_count', totalVisitors);
+  socket.emit('store_status_update', storeStatus);
 
   socket.on('register_visit', () => {
     totalVisitors += 1;
@@ -398,6 +423,7 @@ io.on('connection', (socket) => {
       socket.emit('init_data', queues);
       socket.emit('update_coin', currentCoin);
       socket.emit('update_products', products);
+      socket.emit('store_status_update', storeStatus);
       if (typeof callback === 'function') callback({ success: true });
     } else {
       if (typeof callback === 'function') callback({ success: false });
