@@ -365,7 +365,13 @@ function publicOrderCard(order) {
 }
 function chatSummary(thread) {
   const last = thread.messages[thread.messages.length - 1];
-  return { chatId: thread.chatId, updatedAt: thread.updatedAt, lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '', messageCount: thread.messages.length };
+  return {
+    chatId: thread.chatId,
+    updatedAt: thread.updatedAt,
+    lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '',
+    lastSender: last ? last.sender : '',
+    messageCount: thread.messages.length
+  };
 }
 
 io.on('connection', (socket) => {
