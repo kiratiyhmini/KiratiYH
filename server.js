@@ -365,13 +365,7 @@ function publicOrderCard(order) {
 }
 function chatSummary(thread) {
   const last = thread.messages[thread.messages.length - 1];
-  return {
-    chatId: thread.chatId,
-    updatedAt: thread.updatedAt,
-    lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '',
-    lastSender: last ? last.sender : '',
-    messageCount: thread.messages.length
-  };
+  return { chatId: thread.chatId, updatedAt: thread.updatedAt, lastMessage: last ? (last.text || (last.type === 'image' ? 'ส่งรูปภาพ' : last.type === 'order' ? 'ส่งรายละเอียดคำสั่งซื้อ' : '')) : '', messageCount: thread.messages.length };
 }
 
 io.on('connection', (socket) => {
@@ -398,6 +392,18 @@ io.on('connection', (socket) => {
     socket.join('chat:' + chatId);
     const thread = getChatThread(chatId);
     if (typeof callback === 'function') callback({ success: true, messages: thread.messages.slice(-100) });
+  });
+
+  socket.on('chat:admin_delete', async (chatId, callback) => {
+    if (!socket.data.isAdmin || !validChatId(chatId)) return callback && callback({ success: false, error: 'ไม่มีสิทธิ์ลบแชทนี้' });
+    const index = chatThreads.findIndex(item => item.chatId === chatId);
+    if (index < 0) return callback && callback({ success: false, error: 'ไม่พบห้องแชทนี้' });
+    chatThreads.splice(index, 1);
+    await saveDataToCloud();
+    io.to('admins').emit('chat:list_update');
+    io.to('chat:' + chatId).emit('chat:deleted');
+    if (socket.data.activeChatId === chatId) socket.data.activeChatId = null;
+    if (typeof callback === 'function') callback({ success: true });
   });
 
   socket.on('chat:send', async (payload, callback) => {
