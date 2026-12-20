@@ -1,5 +1,21 @@
 const socket = io();
 let isAdmin = false;
+// Stable per-browser chat identity; generated locally and reused for checkout links.
+(function initKiratiChatIdentity(){
+  try {
+    let id = localStorage.getItem('kyh_customer_chat_id');
+    if (!/^[a-zA-Z0-9_-]{20,80}$/.test(id || '')) {
+      const bytes = new Uint8Array(24);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+      id = Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem('kyh_customer_chat_id', id);
+    }
+    window.KYH_CHAT_ID = id;
+  } catch (_) {
+    window.KYH_CHAT_ID = 'kyh-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+})();
 
 let queues = [];
 let products = [];
@@ -1447,15 +1463,84 @@ applyRoleUI();
     f.dataset.loaded='1';
   });
 
-  // Hibira Live Chat
-  (function initHibiraLiveChat(){
-    if (document.getElementById('hibira-live-chat-script')) return;
-    const script = document.createElement('script');
-    script.id = 'hibira-live-chat-script';
-    script.src = 'https://api.hibira.io/live-chat/w/v1.js';
-    script.dataset.workspace = 'ws_qu7zq5fnp4cc6a';
-    script.async = true;
-    (document.head || document.body).appendChild(script);
+  // KiratiYH native live chat (Socket.IO + JSONBin history; no third-party widget).
+  (function initKiratiNativeChat(){
+    const contactWrap = document.getElementById('floatingContact');
+    const contactButton = document.getElementById('btnToggleContact');
+    const scrollTop = document.getElementById('btnScrollTop');
+    if (!contactWrap || !contactButton) return;
+
+    const chatPanel = document.createElement('section');
+    chatPanel.id = 'kyhChatPanel';
+    chatPanel.setAttribute('aria-label', 'แชทสดกับร้าน');
+    chatPanel.innerHTML = `
+      <header class="kyh-chat-head"><div><b>💬 แชทสดกับร้าน</b><small id="kyhChatStatus">กำลังเชื่อมต่อ...</small></div><button type="button" id="kyhChatClose" aria-label="ปิดแชท">✕</button></header>
+      <div class="kyh-chat-messages" id="kyhChatMessages"><p class="kyh-chat-empty">สวัสดีครับ 😊 พิมพ์ข้อความเพื่อพูดคุยกับร้านได้เลย</p></div>
+      <form class="kyh-chat-compose" id="kyhChatForm"><input id="kyhChatInput" maxlength="2000" autocomplete="off" placeholder="พิมพ์ข้อความ..." aria-label="ข้อความแชท"><button type="submit">ส่ง</button></form>`;
+    document.body.appendChild(chatPanel);
+
+    const dock = document.createElement('div'); dock.id = 'kyhFloatingDock';
+    const topSlot = document.createElement('div'); topSlot.id = 'kyhFloatingTop';
+    const bottomRow = document.createElement('div'); bottomRow.id = 'kyhFloatingRow';
+    if (scrollTop) topSlot.appendChild(scrollTop);
+    bottomRow.appendChild(contactWrap);
+    const chatButton = document.createElement('button');
+    chatButton.type='button'; chatButton.id='kyhNativeChatButton'; chatButton.textContent='💬 แชทสดกับร้าน';
+    chatButton.setAttribute('aria-label','เปิดหรือปิดแชทสดกับร้าน');
+    bottomRow.appendChild(chatButton); dock.append(topSlot,bottomRow); document.body.appendChild(dock);
+
+    const style=document.createElement('style');
+    style.textContent=`
+      #kyhFloatingDock{position:fixed!important;left:0!important;right:0!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;width:100%!important;padding:0 8px!important;box-sizing:border-box!important;pointer-events:none!important}
+      #kyhFloatingTop{display:flex!important;justify-content:flex-end!important;width:100%!important;min-height:46px!important;padding-right:12px!important;box-sizing:border-box!important;pointer-events:none!important}
+      #kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;max-width:100%!important;pointer-events:auto!important}
+      #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;display:block!important;width:auto!important;margin:0!important;z-index:3!important;pointer-events:auto!important}
+      #kyhFloatingRow #btnToggleContact,#kyhNativeChatButton{position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:auto!important;max-width:calc(50vw - 16px)!important;height:46px!important;min-height:46px!important;margin:0!important;padding:0 13px!important;border:0!important;border-radius:999px!important;color:#fff!important;font-size:13px!important;font-weight:900!important;white-space:nowrap!important;box-sizing:border-box!important;touch-action:manipulation!important}
+      #kyhFloatingRow #btnToggleContact{background:linear-gradient(135deg,#0284c7,#1d4ed8)!important;box-shadow:0 5px 16px #1d4ed866!important}
+      #kyhNativeChatButton{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;box-shadow:0 5px 16px #dc262666!important;cursor:pointer!important}
+      #kyhFloatingTop #btnScrollTop{position:static!important;display:none!important;flex:0 0 44px!important;width:44px!important;height:44px!important;border-radius:50%!important;pointer-events:auto!important}
+      #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
+      #floatingContact .contact-menu{position:fixed!important;left:50%!important;right:auto!important;bottom:calc(72px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(340px,calc(100vw - 24px))!important;z-index:2147483001!important}
+      #kyhChatPanel{display:none;position:fixed;right:14px;bottom:calc(72px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px));height:min(520px,calc(100dvh - 110px));z-index:2147482500;background:#082f49;border:1px solid #38bdf8;border-radius:18px;box-shadow:0 18px 55px #02061799;overflow:hidden;color:#e0f2fe;font-family:Prompt,sans-serif;flex-direction:column}
+      #kyhChatPanel.open{display:flex}.kyh-chat-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(135deg,#0369a1,#0e7490);color:white}.kyh-chat-head small{display:block;font-size:11px;opacity:.85}.kyh-chat-head button{border:0;background:#ffffff22;color:white;border-radius:9px;width:34px;height:34px;font-size:17px}
+      .kyh-chat-messages{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#082f49,#0c4a6e)}.kyh-chat-empty{margin:auto;text-align:center;color:#bae6fd;font-size:13px}.kyh-chat-bubble{max-width:84%;padding:9px 11px;border-radius:13px;background:#164e63;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.kyh-chat-bubble.mine{align-self:flex-end;background:#0369a1;color:white}.kyh-chat-time{display:block;font-size:10px;opacity:.65;margin-top:4px;text-align:right}.kyh-chat-compose{display:flex;gap:7px;padding:10px;background:#082f49;border-top:1px solid #38bdf855}.kyh-chat-compose input{flex:1;min-width:0;border:1px solid #38bdf8aa;border-radius:10px;padding:10px;background:#f0f9ff;color:#082f49;font:inherit}.kyh-chat-compose button{border:0;border-radius:10px;padding:0 16px;background:#06b6d4;color:white;font-weight:800}
+      #kyhAdminChat{margin-top:18px;padding:14px;border:1px solid #38bdf855;border-radius:14px;background:#082f4933}#kyhAdminChat h3{margin:0 0 10px;color:#7dd3fc}#kyhAdminChatLayout{display:grid;grid-template-columns:minmax(110px, .8fr) minmax(0,1.5fr);gap:10px}#kyhAdminChatList{max-height:330px;overflow:auto;display:flex;flex-direction:column;gap:6px}#kyhAdminChatList button{padding:9px;text-align:left;border:1px solid #38bdf855;border-radius:9px;background:#075985;color:white;font:inherit;font-size:12px;overflow-wrap:anywhere}#kyhAdminChatList button.active{background:#0e7490;border-color:#67e8f9}#kyhAdminChatRoom{min-width:0}#kyhAdminChatMessages{height:250px;overflow:auto;padding:9px;background:#082f49;border-radius:10px;display:flex;flex-direction:column;gap:7px}#kyhAdminChatForm{display:flex;gap:6px;margin-top:7px}#kyhAdminChatForm input{flex:1;min-width:0;padding:9px;border-radius:8px;border:1px solid #38bdf8}#kyhAdminChatForm button,#kyhAdminChatRefresh{border:0;border-radius:8px;padding:8px 12px;background:#0891b2;color:white;font-weight:700}
+      @media(max-width:480px){#kyhFloatingRow{gap:6px}#kyhFloatingRow #btnToggleContact,#kyhNativeChatButton{padding:0 10px!important;font-size:12px!important;max-width:calc(50vw - 13px)!important}#kyhChatPanel{right:12px;bottom:calc(70px + env(safe-area-inset-bottom));height:min(480px,calc(100dvh - 100px))}#kyhAdminChatLayout{grid-template-columns:1fr}#kyhAdminChatList{max-height:120px}}
+    `; document.head.appendChild(style);
+
+    const messagesEl=document.getElementById('kyhChatMessages');
+    const statusEl=document.getElementById('kyhChatStatus');
+    let currentAdminChat='';
+    function appendMessage(host,msg,adminView=false){
+      const empty=host.querySelector('.kyh-chat-empty'); if(empty)empty.remove();
+      const bubble=document.createElement('div'); bubble.className='kyh-chat-bubble'+((adminView?msg.sender==='admin':msg.sender==='customer')?' mine':'');
+      const body=document.createElement('span'); body.textContent=msg.text || (msg.type==='image'?'ส่งรูปภาพ':msg.type==='order'?'ส่งรายละเอียดคำสั่งซื้อ':''); bubble.appendChild(body);
+      const time=document.createElement('small'); time.className='kyh-chat-time'; time.textContent=new Date(msg.createdAt||Date.now()).toLocaleString('th-TH',{hour:'2-digit',minute:'2-digit'}); bubble.appendChild(time); host.appendChild(bubble); host.scrollTop=host.scrollHeight;
+    }
+    function showCustomerHistory(items){messagesEl.innerHTML=''; if(!items||!items.length){messagesEl.innerHTML='<p class="kyh-chat-empty">สวัสดีครับ 😊 พิมพ์ข้อความเพื่อพูดคุยกับร้านได้เลย</p>';return;} items.forEach(m=>appendMessage(messagesEl,m));}
+    function joinCustomer(){if(!window.KYH_CHAT_ID)return;socket.emit('chat:customer_join',window.KYH_CHAT_ID,res=>{if(res&&res.success){statusEl.textContent='พร้อมพูดคุยกับร้าน';showCustomerHistory(res.messages||[])}else statusEl.textContent=(res&&res.error)||'เชื่อมต่อแชทไม่สำเร็จ'});}
+    socket.on('connect',()=>{statusEl.textContent='เชื่อมต่อแล้ว';if(!isAdmin)joinCustomer();else refreshAdminChats();});
+    socket.on('disconnect',()=>{statusEl.textContent='กำลังเชื่อมต่อใหม่...'});
+    socket.on('chat:message',msg=>{if(msg.chatId===window.KYH_CHAT_ID&&!isAdmin){appendMessage(messagesEl,msg);} if(isAdmin&&msg.chatId===currentAdminChat){appendMessage(document.getElementById('kyhAdminChatMessages'),msg,true);}});
+    document.getElementById('kyhChatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('kyhChatInput');const text=input.value.trim();if(!text)return;socket.emit('chat:send',{text},res=>{if(res&&res.success)input.value='';else alert((res&&res.error)||'ส่งข้อความไม่สำเร็จ');});});
+    function toggleChat(force){const open=typeof force==='boolean'?force:!chatPanel.classList.contains('open');chatPanel.classList.toggle('open',open);chatButton.textContent=open?'✕ ปิดแชท':'💬 แชทสดกับร้าน';if(open){joinCustomer();setTimeout(()=>document.getElementById('kyhChatInput').focus(),80);}}
+    chatButton.addEventListener('click',()=>toggleChat());document.getElementById('kyhChatClose').addEventListener('click',()=>toggleChat(false));
+
+    // Admin inbox is visible only in the existing authenticated admin panel.
+    const adminBox=document.createElement('section');adminBox.id='kyhAdminChat';adminBox.innerHTML='<h3>💬 กล่องข้อความลูกค้า</h3><button type="button" id="kyhAdminChatRefresh">↻ รีเฟรชห้องแชท</button><div id="kyhAdminChatLayout"><div id="kyhAdminChatList"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูแชท</p></div><div id="kyhAdminChatRoom"><p class="kyh-muted">เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา</p></div></div>';
+    const adminPanel=document.getElementById('kyhAdminPanel');if(adminPanel)adminPanel.appendChild(adminBox);
+    function renderAdminMessages(items){const host=document.getElementById('kyhAdminChatMessages');if(!host)return;host.innerHTML='';if(!items.length)host.innerHTML='<p class="kyh-chat-empty">ยังไม่มีข้อความ</p>';else items.forEach(m=>appendMessage(host,m,true));}
+    function openAdminChat(chatId){currentAdminChat=chatId;socket.emit('chat:admin_open',chatId,res=>{if(!res||!res.success){alert((res&&res.error)||'เปิดห้องแชทไม่สำเร็จ');return;}document.getElementById('kyhAdminChatRoom').innerHTML='<div id="kyhAdminChatMessages"></div><form id="kyhAdminChatForm"><input id="kyhAdminChatInput" maxlength="2000" placeholder="ตอบลูกค้า..."><button type="submit">ส่ง</button></form>';renderAdminMessages(res.messages||[]);document.getElementById('kyhAdminChatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('kyhAdminChatInput');const text=input.value.trim();if(!text)return;socket.emit('chat:send',{text},r=>{if(r&&r.success)input.value='';else alert((r&&r.error)||'ส่งไม่สำเร็จ');});});});}
+    function refreshAdminChats(){if(!isAdmin)return;socket.emit('chat:admin_list',res=>{const host=document.getElementById('kyhAdminChatList');if(!host)return;if(!res||!res.success){host.textContent=(res&&res.error)||'โหลดรายการแชทไม่สำเร็จ';return;}host.innerHTML='';if(!res.chats.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีลูกค้าทักเข้ามา</p>';return;}res.chats.forEach(c=>{const b=document.createElement('button');b.type='button';b.className=c.chatId===currentAdminChat?'active':'';const title=document.createElement('b');title.textContent='ลูกค้า '+c.chatId.slice(0,8);const preview=document.createElement('small');preview.style.display='block';preview.textContent=(c.lastMessage||'ยังไม่มีข้อความ').slice(0,70);b.append(title,preview);b.addEventListener('click',()=>openAdminChat(c.chatId));host.appendChild(b);});});}
+    document.getElementById('kyhAdminChatRefresh').addEventListener('click',refreshAdminChats);
+    socket.on('chat:list_update',()=>refreshAdminChats());
+    const oldLogin=loginToServer;
+    loginToServer=function(password,silent=false){oldLogin(password,silent);setTimeout(refreshAdminChats,350);};
+    const roleObserver=new MutationObserver(()=>{adminBox.style.display=isAdmin?'block':'none';if(isAdmin)refreshAdminChats();else{currentAdminChat='';document.getElementById('kyhAdminChatList').textContent='เข้าสู่ระบบแอดมินเพื่อดูแชท';document.getElementById('kyhAdminChatRoom').textContent='เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา';}});
+    roleObserver.observe(document.body,{attributes:true,attributeFilter:['class']});adminBox.style.display=isAdmin?'block':'none';
+    if(socket.connected)joinCustomer();
   })();
+
+  // Native KiratiYH chat is initialized above; no third-party chat widget is loaded.
 
 })();
