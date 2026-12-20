@@ -677,23 +677,42 @@ function resizeImageForUpload(file, maxDimension = 1600) {
 // อัปโหลดรูปแชทโดยส่งไฟล์ต้นฉบับตรงไป Cloudinary เพื่อรองรับรูปจากมือถือ
 // (เช่น HEIC/HEIF หรือไฟล์ที่เบราว์เซอร์ถอดรหัสผ่าน canvas ไม่ได้)
 async function uploadChatImage(file) {
-  if (!file || !file.type || !file.type.startsWith('image/')) {
-    throw new Error('กรุณาเลือกไฟล์รูปภาพ');
+  // Android/iOS บางรุ่นส่ง MIME type ว่างหรือเป็น application/octet-stream
+  // แม้ไฟล์จะเป็นรูปจริง จึงตรวจนามสกุลร่วมด้วย ไม่ปฏิเสธไฟล์จาก file.type ที่ว่าง
+  if (!file) throw new Error('กรุณาเลือกรูปภาพก่อนส่ง');
+  const originalName = String(file.name || 'chat-image');
+  const extension = (originalName.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
+  const imageExtensions = ['jpg','jpeg','png','gif','webp','bmp','avif','heic','heif','tif','tiff'];
+  const mimeType = String(file.type || '').toLowerCase();
+  if (mimeType && !mimeType.startsWith('image/') && mimeType !== 'application/octet-stream') {
+    throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพ');
   }
+  if ((!mimeType || mimeType === 'application/octet-stream') && !imageExtensions.includes(extension)) {
+    throw new Error('ไม่สามารถตรวจสอบชนิดรูปภาพได้ กรุณาเลือกรูป JPG, PNG, WEBP หรือ HEIC');
+  }
+  if (file.size > 20 * 1024 * 1024) throw new Error('รูปภาพมีขนาดใหญ่เกิน 20 MB กรุณาเลือกรูปที่เล็กกว่านี้');
+
   const formData = new FormData();
-  const safeName = (file.name || 'chat-image').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || `chat-image${extension ? '.' + extension : '.jpg'}`;
   formData.append('file', file, safeName);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
-    method: 'POST',
-    body: formData
-  });
+  let response;
+  try {
+    response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+      method: 'POST',
+      body: formData
+    });
+  } catch (error) {
+    throw new Error('เชื่อมต่อบริการอัปโหลดรูปไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.secure_url) {
-    throw new Error(data.error?.message || `อัปโหลดรูปไม่สำเร็จ (HTTP ${response.status})`);
+    const detail = data.error?.message || `HTTP ${response.status}`;
+    throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${detail}`);
   }
-  return data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/');
+  // ส่ง URL มาตรฐานให้ server ตรวจสอบและบันทึกได้แน่นอน
+  return data.secure_url;
 }
 
 async function uploadToCloudinary(file) {
@@ -1512,7 +1531,7 @@ applyRoleUI();
     chatPanel.innerHTML = `
       <header class="kyh-chat-head"><div><b>💬 แชทสดกับร้าน</b><small id="kyhChatStatus">กำลังเชื่อมต่อ...</small></div><button type="button" id="kyhChatClose" aria-label="ปิดแชท">✕</button></header>
       <div class="kyh-chat-messages" id="kyhChatMessages"><p class="kyh-chat-empty">สวัสดีครับ 😊 พิมพ์ข้อความเพื่อพูดคุยกับร้านได้เลย</p></div>
-      <form class="kyh-chat-compose" id="kyhChatForm"><label class="kyh-chat-attach" for="kyhChatFile" title="แนบรูปภาพ">📷</label><input id="kyhChatFile" type="file" accept="image/*" hidden><input id="kyhChatInput" maxlength="2000" autocomplete="off" placeholder="พิมพ์ข้อความ..." aria-label="ข้อความแชท"><button type="submit">ส่ง</button></form>`;
+      <form class="kyh-chat-compose" id="kyhChatForm"><label class="kyh-chat-attach" for="kyhChatFile" title="แนบรูปภาพ">📷</label><input id="kyhChatFile" type="file" accept="image/*,.heic,.heif" hidden><input id="kyhChatInput" maxlength="2000" autocomplete="off" placeholder="พิมพ์ข้อความ..." aria-label="ข้อความแชท"><button type="submit">ส่ง</button></form>`;
     document.body.appendChild(chatPanel);
 
     const dock = document.createElement('div'); dock.id = 'kyhFloatingDock';
@@ -1570,21 +1589,29 @@ applyRoleUI();
     socket.on('disconnect',()=>{statusEl.textContent='กำลังเชื่อมต่อใหม่...'});
     socket.on('chat:message',msg=>{if(msg.chatId===window.KYH_CHAT_ID&&!isAdmin){appendMessage(messagesEl,msg);} if(isAdmin&&msg.chatId===currentAdminChat){appendMessage(document.getElementById('kyhAdminChatMessages'),msg,true);}});
     async function submitChatMessage(textInput,fileInput,sendButton){
-      const text=textInput.value.trim();
-      const file=fileInput.files&&fileInput.files[0];
+      const text=(textInput&&textInput.value||'').trim();
+      const file=fileInput&&fileInput.files&&fileInput.files[0];
       if(!text&&!file)return;
       if(sendButton)sendButton.disabled=true;
       try{
+        if(!socket.connected)throw new Error('แชทยังไม่เชื่อมต่อ กรุณารอสักครู่แล้วลองส่งใหม่');
         let imageUrl='';
         if(file)imageUrl=await uploadChatImage(file);
-        socket.emit('chat:send',{text,imageUrl},res=>{
-          if(sendButton)sendButton.disabled=false;
-          if(res&&res.success){textInput.value='';fileInput.value='';}
-          else alert((res&&res.error)||'ส่งข้อความไม่สำเร็จ กรุณาลองใหม่');
+        const result=await new Promise((resolve,reject)=>{
+          let settled=false;
+          const timeout=setTimeout(()=>{if(!settled){settled=true;reject(new Error('ส่งข้อความไม่สำเร็จ: เซิร์ฟเวอร์ไม่ตอบกลับ กรุณาลองใหม่'));}},20000);
+          socket.emit('chat:send',{text,imageUrl},res=>{
+            if(settled)return;
+            settled=true;clearTimeout(timeout);
+            if(res&&res.success)resolve(res);
+            else reject(new Error((res&&res.error)||'บันทึกข้อความไม่สำเร็จ กรุณาลองใหม่'));
+          });
         });
+        if(result&&result.success){textInput.value='';if(fileInput)fileInput.value='';}
       }catch(err){
+        alert(err.message||'ส่งข้อความหรืออัปโหลดรูปไม่สำเร็จ');
+      }finally{
         if(sendButton)sendButton.disabled=false;
-        alert(err.message||'อัปโหลดรูปไม่สำเร็จ');
       }
     }
     document.getElementById('kyhChatForm').addEventListener('submit',e=>{e.preventDefault();submitChatMessage(document.getElementById('kyhChatInput'),document.getElementById('kyhChatFile'),e.submitter||e.currentTarget.querySelector('button[type=submit]'));});
@@ -1595,7 +1622,7 @@ applyRoleUI();
     const adminBox=document.createElement('section');adminBox.id='kyhAdminChat';adminBox.innerHTML='<h3>💬 กล่องข้อความลูกค้า</h3><button type="button" id="kyhAdminChatRefresh">↻ รีเฟรชห้องแชท</button><div id="kyhAdminChatLayout"><div id="kyhAdminChatList"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูแชท</p></div><div id="kyhAdminChatRoom"><p class="kyh-muted">เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา</p></div></div>';
     const adminPanel=document.getElementById('kyhAdminPanel');if(adminPanel)adminPanel.appendChild(adminBox);
     function renderAdminMessages(items){const host=document.getElementById('kyhAdminChatMessages');if(!host)return;host.innerHTML='';if(!items.length)host.innerHTML='<p class="kyh-chat-empty">ยังไม่มีข้อความ</p>';else items.forEach(m=>appendMessage(host,m,true));}
-    function openAdminChat(chatId){currentAdminChat=chatId;socket.emit('chat:admin_open',chatId,res=>{if(!res||!res.success){alert((res&&res.error)||'เปิดห้องแชทไม่สำเร็จ');return;}document.getElementById('kyhAdminChatRoom').innerHTML='<div id="kyhAdminChatMessages"></div><form id="kyhAdminChatForm"><label class="kyh-chat-attach" for="kyhAdminChatFile" title="แนบรูปภาพ">📷</label><input id="kyhAdminChatFile" type="file" accept="image/*"><input id="kyhAdminChatInput" maxlength="2000" placeholder="ตอบลูกค้า..."><button type="submit">ส่ง</button></form>';renderAdminMessages(res.messages||[]);document.getElementById('kyhAdminChatForm').addEventListener('submit',e=>{e.preventDefault();submitChatMessage(document.getElementById('kyhAdminChatInput'),document.getElementById('kyhAdminChatFile'),e.submitter||e.currentTarget.querySelector('button[type=submit]'));});});}
+    function openAdminChat(chatId){currentAdminChat=chatId;socket.emit('chat:admin_open',chatId,res=>{if(!res||!res.success){alert((res&&res.error)||'เปิดห้องแชทไม่สำเร็จ');return;}document.getElementById('kyhAdminChatRoom').innerHTML='<div id="kyhAdminChatMessages"></div><form id="kyhAdminChatForm"><label class="kyh-chat-attach" for="kyhAdminChatFile" title="แนบรูปภาพ">📷</label><input id="kyhAdminChatFile" type="file" accept="image/*,.heic,.heif"><input id="kyhAdminChatInput" maxlength="2000" placeholder="ตอบลูกค้า..."><button type="submit">ส่ง</button></form>';renderAdminMessages(res.messages||[]);document.getElementById('kyhAdminChatForm').addEventListener('submit',e=>{e.preventDefault();submitChatMessage(document.getElementById('kyhAdminChatInput'),document.getElementById('kyhAdminChatFile'),e.submitter||e.currentTarget.querySelector('button[type=submit]'));});});}
     function refreshAdminChats(){if(!isAdmin)return;socket.emit('chat:admin_list',res=>{const host=document.getElementById('kyhAdminChatList');if(!host)return;if(!res||!res.success){host.textContent=(res&&res.error)||'โหลดรายการแชทไม่สำเร็จ';return;}host.innerHTML='';if(!res.chats.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีลูกค้าทักเข้ามา</p>';return;}res.chats.forEach(c=>{const row=document.createElement('div');row.className='kyh-admin-thread';const b=document.createElement('button');b.type='button';b.className='kyh-thread-open'+(c.chatId===currentAdminChat?' active':'');const title=document.createElement('b');title.textContent='ลูกค้า '+c.chatId.slice(0,8);const preview=document.createElement('small');preview.style.display='block';preview.textContent=(c.lastMessage||'ยังไม่มีข้อความ').slice(0,70);b.append(title,preview);b.addEventListener('click',()=>openAdminChat(c.chatId));const del=document.createElement('button');del.type='button';del.className='kyh-thread-delete';del.textContent='🗑️';del.title='ลบแชทลูกค้ารายนี้';del.addEventListener('click',()=>{if(!confirm('ยืนยันลบประวัติแชทของลูกค้ารายนี้ทั้งหมด? การลบไม่สามารถย้อนกลับได้'))return;socket.emit('chat:admin_delete',c.chatId,result=>{if(!result||!result.success){alert((result&&result.error)||'ลบแชทไม่สำเร็จ');return;}if(currentAdminChat===c.chatId){currentAdminChat='';document.getElementById('kyhAdminChatRoom').innerHTML='<p class="kyh-muted">ลบแชทแล้ว เลือกรายชื่อลูกค้าเพื่อเปิดบทสนทนา</p>';}refreshAdminChats();});});row.append(b,del);host.appendChild(row);});});}
     document.getElementById('kyhAdminChatRefresh').addEventListener('click',refreshAdminChats);
     socket.on('chat:list_update',()=>refreshAdminChats());
