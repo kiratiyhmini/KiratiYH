@@ -1476,15 +1476,18 @@ applyRoleUI();
 
     const style = document.createElement('style');
     style.textContent = `
-      #kyhFloatingDock{position:fixed!important;right:12px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;z-index:2147483000!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:9px!important;isolation:isolate!important;pointer-events:none!important}
-      #kyhFloatingTop,#kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;pointer-events:auto!important}
+      #kyhFloatingDock{position:fixed!important;left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;z-index:2147482000!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:9px!important;isolation:isolate!important;width:max-content!important;max-width:calc(100vw - 16px)!important;pointer-events:none!important}
+      #kyhFloatingTop,#kyhFloatingRow{display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;width:max-content!important;max-width:100%!important;pointer-events:auto!important}
+      #kyhFloatingRow #floatingContact{width:auto!important;max-width:none!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important}
+      #kyhFloatingRow #floatingContact *{transform-origin:center!important}
+      body.kyh-crisp-open #kyhCrispChatButton{display:none!important}
       #kyhFloatingTop #btnScrollTop{position:static!important;inset:auto!important;display:none;width:48px!important;min-width:48px!important;height:48px!important;margin:0 4px 0 0!important;border-radius:50%!important;z-index:2!important;box-shadow:0 4px 14px #0005!important;pointer-events:auto!important}
       #kyhFloatingTop #btnScrollTop.visible{display:flex!important;align-items:center!important;justify-content:center!important}
-      #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;right:auto!important;bottom:auto!important;display:block!important;margin:0!important;z-index:3!important;pointer-events:auto!important}
+      #kyhFloatingRow #floatingContact{position:relative!important;inset:auto!important;left:auto!important;right:auto!important;bottom:auto!important;top:auto!important;display:block!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:3!important;pointer-events:auto!important}
       #kyhFloatingRow #btnToggleContact{position:static!important;inset:auto!important;min-height:48px!important;height:48px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;background:linear-gradient(135deg,#0284c7,#1d4ed8)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;white-space:nowrap!important;box-shadow:0 5px 16px #1d4ed866!important;pointer-events:auto!important}
       #kyhFloatingRow #kyhCrispChatButton{height:48px!important;min-height:48px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;white-space:nowrap!important;box-shadow:0 5px 16px #dc262666!important;cursor:pointer!important;touch-action:manipulation!important;pointer-events:auto!important}
       #floatingContact .contact-menu{bottom:calc(100% + 10px)!important;right:0!important;z-index:5!important}
-      @media(max-width:480px){#kyhFloatingDock{right:8px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;gap:7px!important}#kyhFloatingRow{gap:6px!important}#kyhFloatingTop #btnScrollTop{width:44px!important;min-width:44px!important;height:44px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{height:46px!important;min-height:46px!important;padding:0 11px!important;font-size:12px!important}}
+      @media(max-width:480px){#kyhFloatingDock{left:50%!important;right:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;gap:7px!important}#kyhFloatingRow{gap:6px!important}#kyhFloatingTop #btnScrollTop{width:44px!important;min-width:44px!important;height:44px!important}#kyhFloatingRow #btnToggleContact,#kyhFloatingRow #kyhCrispChatButton{height:46px!important;min-height:46px!important;padding:0 11px!important;font-size:12px!important}}
     `;
     document.head.appendChild(style);
 
@@ -1505,12 +1508,16 @@ applyRoleUI();
       window.$crisp.push(["do", "chat:hide"]);
     }
 
+    // Keep the Crisp close control clickable: hide our red launcher while the chatbox is open.
+    window.$crisp.push(["on", "chat:opened", function(){ document.body.classList.add("kyh-crisp-open"); }]);
+    window.$crisp.push(["on", "chat:closed", function(){ document.body.classList.remove("kyh-crisp-open"); }]);
     chatButton.addEventListener('click', function(e){
       e.preventDefault();
       e.stopPropagation();
       try {
         window.$crisp.push(["do", "chat:show"]);
         window.$crisp.push(["do", "chat:open"]);
+        document.body.classList.add("kyh-crisp-open");
       } catch(err) { console.warn('Crisp chat is not ready yet', err); }
     });
   })();
