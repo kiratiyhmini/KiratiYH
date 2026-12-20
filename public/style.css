@@ -1716,32 +1716,39 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 .product-image-help { display:block; margin-top:6px; color:#94a3b8; font-size:12px; }
 
 
-/* Custom round Crisp launcher */
+/* Custom Live Chat launcher */
 #crispRoundLauncher {
   position: fixed;
   right: 18px;
   bottom: 22px;
   z-index: 10002;
-  width: 58px;
-  height: 58px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid rgba(125, 211, 252, .75);
-  border-radius: 50%;
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  min-width: 148px;
+  height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px;
+  border: 1px solid rgba(254, 202, 202, .85);
+  border-radius: 28px;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
   color: #fff;
-  box-shadow: 0 6px 22px rgba(14, 165, 233, .48), inset 0 1px 1px rgba(255,255,255,.4);
+  box-shadow: 0 6px 22px rgba(220, 38, 38, .42), inset 0 1px 1px rgba(255,255,255,.4);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-#crispRoundLauncher svg { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#crispRoundLauncher:active { transform: scale(.94); }
+#crispRoundLauncher svg { width: 25px; height: 25px; flex: 0 0 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#crispRoundLauncher span { white-space: nowrap; }
+#crispRoundLauncher:active { transform: scale(.97); }
 /* Keep the store contact menu clear of the Crisp launcher on phones and desktop. */
 .floating-contact-wrap { bottom: 96px; }
 .btn-scroll-top { bottom: 166px; }
 @media (max-width: 480px) {
-  #crispRoundLauncher { right: 16px; bottom: 18px; width: 56px; height: 56px; }
+  #crispRoundLauncher { right: 16px; bottom: 18px; min-width: 142px; height: 50px; padding: 0 16px; font-size: 15px; }
   .floating-contact-wrap { bottom: 88px; right: 16px; }
   .btn-scroll-top { bottom: 154px; right: 16px; }
 }
