@@ -1280,7 +1280,7 @@ applyRoleUI();
   function productById(id){ return products.find(p=>String(p.id)===String(id)); }
   function cartCount(){ return cart.reduce((n,x)=>n+Number(x.quantity||0),0); }
   function updateCartButton(){ cartButton.textContent=`🛒 ตะกร้า (${cartCount()})`; }
-  function addToCart(id){ const p=productById(id); if(!p)return; const row=cart.find(x=>String(x.productId)===String(id)); if(row)row.quantity=Math.min(20,row.quantity+1); else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
+  function addToCart(id){ const p=productById(id); if(!p)return; const stock=Math.max(0,Number(p.stock)||0); const row=cart.find(x=>String(x.productId)===String(id)); const next=(row?Number(row.quantity)||0:0)+1; if(stock<1){showToast('สินค้าหมดสต๊อกแล้ว');return;} if(next>stock){showToast(`สินค้าเหลือเพียง ${stock} ชิ้น`);return;} if(next>20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;} if(row)row.quantity=next; else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
   function renderCart(){
     const host=document.getElementById('kyhCartItems');
     cart=cart.filter(x=>productById(x.productId));
@@ -1292,7 +1292,7 @@ applyRoleUI();
   cartButton.onclick=()=>{renderCart();cartModal.classList.add('open')};
   document.getElementById('kyhCartClose').onclick=()=>cartModal.classList.remove('open');
   cartModal.addEventListener('click',e=>{if(e.target===cartModal)cartModal.classList.remove('open')});
-  document.getElementById('kyhCartItems').addEventListener('click',e=>{const id=e.target.dataset.cartInc||e.target.dataset.cartDec||e.target.dataset.cartRemove;if(!id)return;const row=cart.find(x=>String(x.productId)===String(id));if(!row)return;if(e.target.dataset.cartInc)row.quantity=Math.min(20,row.quantity+1);if(e.target.dataset.cartDec)row.quantity-=1;if(e.target.dataset.cartRemove||row.quantity<1)cart=cart.filter(x=>String(x.productId)!==String(id));saveCart();renderCart();});
+  document.getElementById('kyhCartItems').addEventListener('click',e=>{const id=e.target.dataset.cartInc||e.target.dataset.cartDec||e.target.dataset.cartRemove;if(!id)return;const row=cart.find(x=>String(x.productId)===String(id));if(!row)return;if(e.target.dataset.cartInc){const p=productById(id);const stock=Math.max(0,Number(p&&p.stock)||0);if(row.quantity>=stock){showToast(stock<1?'สินค้าหมดสต๊อกแล้ว':`สินค้าเหลือเพียง ${stock} ชิ้น`);return;}if(row.quantity>=20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;}row.quantity++;}if(e.target.dataset.cartDec)row.quantity-=1;if(e.target.dataset.cartRemove||row.quantity<1)cart=cart.filter(x=>String(x.productId)!==String(id));saveCart();renderCart();});
   document.getElementById('kyhCartClear').onclick=()=>{if(confirm('ล้างสินค้าทั้งหมดในตะกร้า?')){cart=[];saveCart();renderCart();}};
   document.getElementById('kyhCartCheckout').onclick=()=>{if(!cart.length)return;cartModal.classList.remove('open');openCheckout();};
 
@@ -1332,8 +1332,9 @@ applyRoleUI();
     }
   }
   function openCheckout(id){
-    if(id){ const p=productById(id); if(!p)return; const existing=cart.find(x=>String(x.productId)===String(id)); if(existing)existing.quantity=Math.min(20,existing.quantity+1);else cart.push({productId:id,quantity:1}); saveCart(); }
+    if(id){ addToCart(id); }
     if(!cart.length)return;
+    for(const row of cart){const p=productById(row.productId);if(!p||Number(row.quantity)>Math.max(0,Number(p.stock)||0)){alert(`สต๊อกสินค้า ${p?p.name:'บางรายการ'} ไม่เพียงพอ กรุณาปรับจำนวนในตะกร้า`);renderCart();return;}}
     checkoutProduct=null;
     const summary=cart.map(row=>{const p=productById(row.productId);return `<div>${escapeHtml(p.name)} × ${row.quantity} = ${money((Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity)}</div>`;}).join('');
     const total=cart.reduce((sum,row)=>{const p=productById(row.productId);return sum+(Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity;},0);
@@ -1353,7 +1354,7 @@ applyRoleUI();
     try{
       const slipUrl=await uploadToCloudinary(file);
       const fd=new FormData(form);
-      const payload={gameName:fd.get('gameName'),quantity:Number(fd.get('quantity')),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),productId:checkoutProduct.id};
+      const payload={gameName:fd.get('gameName'),items:cart.map(row=>({productId:row.productId,quantity:Number(row.quantity)})),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note')};
       const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
