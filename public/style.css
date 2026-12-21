@@ -1947,3 +1947,154 @@ input:focus, textarea:focus, #productCategoryInput:focus {
     font-size: clamp(19px, 5.2vw, 22px) !important;
   }
 }
+
+
+/* KiratiYH admin controls — polished aqua-glass buttons */
+#kyhAdminPanel .kyh-store-status-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+#kyhAdminPanel #kyhStoreOpenBtn,
+#kyhAdminPanel #kyhStoreCloseBtn,
+#kyhAdminPanel #kyhSaveStoreMessage,
+#kyhAdminPanel #kyhRefreshOrders {
+  min-height: 48px;
+  border-radius: 13px;
+  padding: 11px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: .1px;
+  color: #f0f9ff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s ease, filter .2s ease, box-shadow .2s ease, border-color .2s ease;
+  box-shadow: 0 5px 15px rgba(2, 20, 40, .28), inset 0 1px 0 rgba(255,255,255,.28);
+}
+
+#kyhAdminPanel #kyhStoreOpenBtn {
+  border: 1px solid rgba(110, 231, 183, .85);
+  background: linear-gradient(135deg, #059669 0%, #10b981 52%, #34d399 100%);
+  box-shadow: 0 5px 16px rgba(16, 185, 129, .28), inset 0 1px 0 rgba(255,255,255,.3);
+}
+
+#kyhAdminPanel #kyhStoreCloseBtn {
+  border: 1px solid rgba(252, 165, 165, .88);
+  background: linear-gradient(135deg, #b91c1c 0%, #dc2626 52%, #f87171 100%);
+  box-shadow: 0 5px 16px rgba(239, 68, 68, .26), inset 0 1px 0 rgba(255,255,255,.28);
+}
+
+#kyhAdminPanel #kyhSaveStoreMessage {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid rgba(165, 243, 252, .9);
+  background: linear-gradient(135deg, #0369a1 0%, #0891b2 52%, #22d3ee 100%);
+  box-shadow: 0 5px 18px rgba(6, 182, 212, .3), inset 0 1px 0 rgba(255,255,255,.32);
+}
+
+#kyhAdminPanel #kyhStoreStatusMessage {
+  min-height: 48px;
+  border: 1px solid rgba(125, 211, 252, .62);
+  border-radius: 12px;
+  background: rgba(3, 37, 65, .76);
+  color: #f0f9ff;
+  font: inherit;
+  font-size: 15px;
+  padding: 12px 14px;
+  outline: none;
+  box-shadow: inset 0 2px 7px rgba(0, 8, 24, .22);
+}
+
+#kyhAdminPanel #kyhStoreStatusMessage::placeholder {
+  color: rgba(186, 230, 253, .68);
+}
+
+#kyhAdminPanel #kyhStoreStatusMessage:focus {
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, .16), 0 0 16px rgba(34, 211, 238, .16);
+}
+
+#kyhAdminPanel .kyh-refresh-orders-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  margin: 16px 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(125, 211, 252, .28);
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(8, 47, 73, .56), rgba(15, 23, 42, .42));
+}
+
+#kyhAdminPanel #kyhRefreshOrders {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid rgba(165, 243, 252, .9);
+  background: linear-gradient(110deg, #075985 0%, #0284c7 42%, #06b6d4 100%);
+  box-shadow: 0 6px 18px rgba(14, 165, 233, .3), inset 0 1px 0 rgba(255,255,255,.32);
+}
+
+#kyhAdminPanel .kyh-refresh-orders-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: rgba(224, 242, 254, .18);
+  font-size: 23px;
+  line-height: 1;
+}
+
+#kyhAdminPanel .kyh-refresh-orders-hint {
+  color: #bae6fd;
+  font-size: 12px;
+  text-align: center;
+}
+
+#kyhAdminPanel #kyhStoreOpenBtn:hover,
+#kyhAdminPanel #kyhStoreCloseBtn:hover,
+#kyhAdminPanel #kyhSaveStoreMessage:hover,
+#kyhAdminPanel #kyhRefreshOrders:hover {
+  filter: brightness(1.1) saturate(1.08);
+  transform: translateY(-2px);
+}
+
+#kyhAdminPanel #kyhStoreOpenBtn:active,
+#kyhAdminPanel #kyhStoreCloseBtn:active,
+#kyhAdminPanel #kyhSaveStoreMessage:active,
+#kyhAdminPanel #kyhRefreshOrders:active {
+  transform: translateY(1px) scale(.985);
+  filter: brightness(.98);
+}
+
+#kyhAdminPanel button:disabled {
+  opacity: .58;
+  cursor: wait;
+  filter: saturate(.65);
+  transform: none;
+}
+
+@media (max-width: 420px) {
+  #kyhAdminPanel .kyh-store-status-actions { gap: 8px; }
+  #kyhAdminPanel #kyhStoreOpenBtn,
+  #kyhAdminPanel #kyhStoreCloseBtn { min-height: 46px; padding: 10px 8px; font-size: 14px; }
+  #kyhAdminPanel #kyhSaveStoreMessage,
+  #kyhAdminPanel #kyhRefreshOrders { min-height: 49px; font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #kyhAdminPanel #kyhStoreOpenBtn,
+  #kyhAdminPanel #kyhStoreCloseBtn,
+  #kyhAdminPanel #kyhSaveStoreMessage,
+  #kyhAdminPanel #kyhRefreshOrders { transition: none; }
+}
+
