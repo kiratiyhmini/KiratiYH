@@ -1333,6 +1333,11 @@ applyRoleUI();
     .kyh-coin-total{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(110deg,#082f49,#164e63);border:1px solid #22d3ee;display:grid;gap:4px}
     .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
     .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
+    .kyh-relic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:340px;overflow:auto;padding-right:3px}
+    .kyh-relic-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:rgba(8,47,73,.72);color:#e0f2fe}
+    .kyh-relic-choice span{display:grid;gap:3px;min-width:0}.kyh-relic-choice b{font-size:12px}.kyh-relic-choice small{font-size:11px;color:#bae6fd}
+    .kyh-relic-choice input{width:66px;min-width:58px;padding:8px 5px;text-align:center;border-radius:8px;border:1px solid #38bdf8;background:#082f49;color:#fff;font-weight:800}
+    @media(max-width:420px){.kyh-relic-grid{gap:6px}.kyh-relic-choice{padding:7px}.kyh-relic-choice b{font-size:11px}.kyh-relic-choice input{width:55px}}
     @media(max-width:420px){.kyh-coin-rate-grid{font-size:12px}.kyh-coin-total strong{font-size:27px}}
   `);
   document.head.appendChild(style);
@@ -1388,6 +1393,92 @@ applyRoleUI();
       </form>
     </div>`);
   document.body.appendChild(coinOrderModal);
+
+
+  // Relic Fisch order modal — customer can select multiple relics and enter quantities.
+  const relicPriceList = [
+    ['Enchant Relic', 0.5], ['Exalted Relic', 2], ['Cosmic Relic', 2], ['Twisted Relic', 6],
+    ['Invincible Relic', 10], ['Song of the Deep', 9], ['Hex Relic', 6], ['Sovereign Relic', 8],
+    ['Crested Relic', 8], ['Empyrean Relic', 25], ['Santa Relic', 40], ['Beach Relic', 10],
+    ['Tropical Relic', 15], ['Paradise Relic', 13], ['Admin Relic', 20], ['Frightful Relic', 50],
+    ['Chaotic Relic', 7], ['Abyssal Relic', 6]
+  ];
+  const relicOrderModal = make('div', { class: 'kyh-modal', id: 'kyhRelicOrderModal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kyhRelicTitle' }, `
+    <div class="kyh-panel kyh-coin-panel kyh-relic-panel">
+      <div class="kyh-coin-heading"><span class="kyh-coin-badge">💎</span><div><h2 id="kyhRelicTitle">สั่งซื้อ Relic Fisch</h2><p>เลือก Relic ที่ต้องการและใส่จำนวนได้เอง</p></div></div>
+      <div class="kyh-coin-rate"><b>เลือกรายการและจำนวน</b><div class="kyh-relic-grid">
+        ${relicPriceList.map(([name, price]) => `<label class="kyh-relic-choice"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท / ชิ้น</small></span><input type="number" min="0" max="10000" step="1" inputmode="numeric" value="0" data-relic-name="${escapeHtml(name)}" aria-label="จำนวน ${escapeHtml(name)}"></label>`).join('')}
+      </div></div>
+      <div class="kyh-coin-total"><span>ยอดที่ต้องชำระ</span><strong id="kyhRelicPrice">฿0</strong><small id="kyhRelicBreakdown">ใส่จำนวน Relic อย่างน้อย 1 รายการ</small></div>
+      <form id="kyhRelicOrderForm">
+        <label>ชื่อในเกม Fisch / Roblox *</label><input name="gameName" maxlength="100" required placeholder="กรอกชื่อผู้เล่นสำหรับรับ Relic">
+        <label>เลือกวิธีชำระเงิน *</label>
+        <div class="kyh-pay-choice"><label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label><label><input type="radio" name="paymentMethod" value="wallet"> 👛 Wallet</label><label><input type="radio" name="paymentMethod" value="bank"> 🏦 ธนาคาร</label></div>
+        <div id="kyhRelicPaymentInfo" class="kyh-pay-info"></div>
+        <label>แนบสลิปโอนเงิน *</label><input id="kyhRelicSlip" type="file" accept="image/*" required>
+        <label>หมายเหตุ (ไม่บังคับ)</label><textarea name="note" rows="2" maxlength="500" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+        <div class="kyh-actions"><button class="kyh-primary" type="submit" id="kyhRelicSubmit">ยืนยันสั่งซื้อ Relic</button><button class="kyh-secondary" type="button" id="kyhRelicClose">ปิด</button></div>
+        <p class="kyh-muted">หลังส่งคำสั่งซื้อ แอดมินจะตรวจสอบสลิปและยืนยันยอดก่อนส่ง Relic ให้ในเกม</p>
+      </form>
+    </div>`);
+  document.body.appendChild(relicOrderModal);
+  const relicPriceByName = Object.fromEntries(relicPriceList);
+  const relicInputs = [...relicOrderModal.querySelectorAll('[data-relic-name]')];
+  function getRelicSelection() {
+    return relicInputs.map(input => ({ name: input.dataset.relicName, quantity: Number(input.value) || 0 })).filter(item => Number.isSafeInteger(item.quantity) && item.quantity > 0);
+  }
+  function updateRelicPrice() {
+    const selected = getRelicSelection();
+    const total = selected.reduce((sum, item) => sum + relicPriceByName[item.name] * item.quantity, 0);
+    document.getElementById('kyhRelicPrice').textContent = money(total);
+    document.getElementById('kyhRelicBreakdown').textContent = selected.length ? selected.map(item => `${item.name} × ${item.quantity}`).join(' · ') : 'ใส่จำนวน Relic อย่างน้อย 1 รายการ';
+    document.getElementById('kyhRelicSubmit').disabled = !currentStoreStatus.isOpen || !selected.length;
+  }
+  function updateRelicPaymentInfo() {
+    const method = relicOrderModal.querySelector('[name="paymentMethod"]:checked')?.value || 'qr';
+    const box = document.getElementById('kyhRelicPaymentInfo');
+    if (method === 'qr') box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    else if (method === 'wallet') box.innerHTML = `<b>ชำระผ่าน Wallet</b><p>เบอร์ Wallet: <b>${escapeHtml(paymentConfig.walletNumber || 'ยังไม่ได้ตั้งค่า')}</b></p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.walletName || 'ยังไม่ได้ตั้งค่า')}</p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    else box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName || 'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName || 'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber || 'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+  }
+  function openRelicOrderModal() {
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    relicOrderModal.querySelector('form').reset();
+    relicInputs.forEach(input => { input.value = '0'; });
+    updateRelicPrice(); updateRelicPaymentInfo(); relicOrderModal.classList.add('open');
+  }
+  relicInputs.forEach(input => input.addEventListener('input', updateRelicPrice));
+  relicOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateRelicPaymentInfo));
+  document.addEventListener('click', event => {
+    const banner = event.target.closest('[data-open-relic-order]');
+    if (!banner) return;
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    openRelicOrderModal();
+  });
+  document.getElementById('kyhRelicClose').addEventListener('click', () => relicOrderModal.classList.remove('open'));
+  relicOrderModal.addEventListener('click', event => { if (event.target === relicOrderModal) relicOrderModal.classList.remove('open'); });
+  document.getElementById('kyhRelicOrderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { alert(currentStoreStatus.message || 'ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    const form = event.currentTarget, submit = document.getElementById('kyhRelicSubmit'), file = document.getElementById('kyhRelicSlip').files[0];
+    const selected = getRelicSelection();
+    if (!selected.length) { alert('กรุณาเลือก Relic และใส่จำนวนอย่างน้อย 1 ชิ้น'); return; }
+    if (selected.some(item => item.quantity > 10000)) { alert('จำนวนต่อ Relic ต้องไม่เกิน 10,000 ชิ้น'); return; }
+    if (!file) { alert('กรุณาแนบสลิปโอนเงิน'); return; }
+    const fd = new FormData(form);
+    submit.disabled = true; submit.textContent = 'กำลังส่งคำสั่งซื้อ...';
+    try {
+      const slipUrl = await uploadToCloudinary(file);
+      const response = await fetch('/api/relic-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: selected, gameName: fd.get('gameName'), paymentMethod: fd.get('paymentMethod'), slipUrl, note: fd.get('note'), chatId: window.KYH_CHAT_ID || '' }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'ส่งคำสั่งซื้อ Relic ไม่สำเร็จ');
+      relicOrderModal.classList.remove('open'); form.reset(); relicInputs.forEach(input => { input.value = '0'; }); updateRelicPrice();
+      alert(`ส่งคำสั่งซื้อ Relic สำเร็จ\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\n${selected.map(item => `${item.name} × ${item.quantity}`).join('\n')}\nยอดชำระ: ${money(result.order.total)}\nสถานะ: รอแอดมินตรวจสอบสลิป`);
+      if (isAdmin) loadOrders();
+    } catch (error) { alert('เกิดข้อผิดพลาด: ' + error.message); }
+    finally { submit.disabled = false; submit.textContent = 'ยืนยันสั่งซื้อ Relic'; updateRelicPrice(); }
+  });
 
   const cartModal = make('div',{class:'kyh-modal',id:'kyhCart'},`<div class="kyh-panel"><h2>🛒 ตะกร้าสินค้าของคุณ</h2><div id="kyhCartItems"></div><div id="kyhCartTotal" class="kyh-cart-total"></div><div class="kyh-actions"><button class="kyh-primary" id="kyhCartCheckout" type="button">ดำเนินการชำระเงิน</button><button class="kyh-secondary" id="kyhCartClear" type="button">ล้างตะกร้า</button><button class="kyh-secondary" id="kyhCartClose" type="button">ปิด</button></div></div>`);
   document.body.appendChild(cartModal);
@@ -1635,7 +1726,7 @@ applyRoleUI();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
-          ${o.orderType==='coin' ? `<div class="kyh-coin-order-line"><b>🪙 Coin Fisch</b><br>จำนวน ${Number(o.coinAmountM||o.quantity||0).toLocaleString('en-US')}M C$<br>ยอดชำระ ${money(o.total)}</div>` : `<div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`<div class="kyh-order-item">${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}<div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div></div>`).join('')}</div><b>รวม ${money(o.total)}</b>`}
+          ${o.orderType==='coin' ? `<div class="kyh-coin-order-line"><b>🪙 Coin Fisch</b><br>จำนวน ${Number(o.coinAmountM||o.quantity||0).toLocaleString('en-US')}M C$<br>ยอดชำระ ${money(o.total)}</div>` : o.orderType==='relic' ? `<div class="kyh-coin-order-line kyh-relic-order-line"><b>💎 Fisch Relic</b><br>${(Array.isArray(o.items)?o.items:[]).map(i=>`${escapeHtml(i.productName)} × ${Number(i.quantity)||0} = ${money(i.total)}`).join('<br>')}<br><b>รวม ${money(o.total)}</b></div>` : `<div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`<div class="kyh-order-item">${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}<div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div></div>`).join('')}</div><b>รวม ${money(o.total)}</b>`}
           <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
