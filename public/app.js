@@ -111,8 +111,27 @@ function optimizeCloudinaryDisplayUrl(imageUrl) {
     const url = new URL(imageUrl, window.location.href);
     if (url.hostname !== 'res.cloudinary.com') return imageUrl;
     if (!url.pathname.includes('/image/upload/')) return imageUrl;
-    if (/\/image\/upload\/(?:[^/]*,)?c_limit,w_1600,h_1600(?:,|\/)/.test(url.pathname)) return imageUrl;
-    url.pathname = url.pathname.replace('/image/upload/', '/image/upload/c_limit,w_1600,h_1600/');
+
+    // ใช้ไฟล์รูปแบบที่เหมาะกับเบราว์เซอร์และคุณภาพอัตโนมัติ
+    // พร้อมจำกัดภาพขนาดใหญ่ไว้ไม่เกิน 1600px โดยไม่เปลี่ยน URL ต้นฉบับในฐานข้อมูล
+    const uploadMarker = '/image/upload/';
+    const markerIndex = url.pathname.indexOf(uploadMarker);
+    const prefix = url.pathname.slice(0, markerIndex + uploadMarker.length);
+    let transformations = url.pathname.slice(markerIndex + uploadMarker.length);
+
+    const firstSegment = transformations.split('/')[0] || '';
+    const hasAutoFormat = /(?:^|,)f_auto(?:,|$)/.test(firstSegment);
+    const hasAutoQuality = /(?:^|,)q_auto(?::[^,]+)?(?:,|$)/.test(firstSegment);
+    const hasSizeLimit = /(?:^|\/)c_limit,w_1600,h_1600(?:,|\/|$)/.test(transformations);
+
+    const additions = [];
+    if (!hasAutoFormat) additions.push('f_auto');
+    if (!hasAutoQuality) additions.push('q_auto:good');
+    if (!hasSizeLimit) additions.push('c_limit,w_1600,h_1600');
+
+    if (additions.length) {
+      url.pathname = prefix + additions.join(',') + '/' + transformations;
+    }
     return url.toString();
   } catch (_) {
     return imageUrl;
