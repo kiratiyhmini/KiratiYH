@@ -345,6 +345,74 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
   }
 });
 
+
+// Coin Fisch orders: customer enters the amount in millions (M).
+// Rate: 1 baht per 1M; every complete 50M receives a 15-baht discount.
+// Examples: 1M=1, 50M=35, 100M=70, 500M=350.
+function calculateCoinOrderPrice(amountM) {
+  return Math.round((amountM - 15 * Math.floor(amountM / 50)) * 100) / 100;
+}
+
+app.post('/api/coin-orders', async (req, res) => {
+  const { gameName, amountM: rawAmount, paymentMethod, slipUrl, note, chatId } = req.body || {};
+  const amountM = Number(rawAmount);
+  if (!gameName || !String(gameName).trim()) {
+    return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
+  }
+  if (!Number.isSafeInteger(amountM) || amountM < 1 || amountM > 1000000) {
+    return res.status(400).json({ error: 'จำนวน Coin ต้องเป็นจำนวนเต็มตั้งแต่ 1M ถึง 1,000,000M' });
+  }
+  if (!['qr', 'wallet', 'bank'].includes(paymentMethod)) {
+    return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
+  }
+  if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) {
+    return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่ารูป QR PromptPay' });
+  }
+  if (paymentMethod === 'wallet' && (!paymentSettings.walletNumber || !paymentSettings.walletName)) {
+    return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าบัญชี Wallet ไม่ครบ' });
+  }
+  if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) {
+    return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ' });
+  }
+  if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) {
+    return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
+  }
+
+  const total = calculateCoinOrderPrice(amountM);
+  if (!Number.isFinite(total) || total < 1) {
+    return res.status(400).json({ error: 'ยอดชำระไม่ถูกต้อง' });
+  }
+  const now = new Date().toISOString();
+  const order = {
+    id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+    orderNo: 'KYH-C' + Date.now().toString().slice(-7),
+    orderType: 'coin',
+    createdAt: now,
+    gameName: String(gameName).trim().slice(0, 100),
+    chatId: /^[a-zA-Z0-9_-]{20,80}$/.test(String(chatId || '')) ? String(chatId) : '',
+    coinAmountM: amountM,
+    coinAmount: amountM * 1000000,
+    productId: null,
+    productName: 'Coin Fisch',
+    quantity: amountM,
+    unitPrice: total / amountM,
+    total,
+    items: [{ productId: null, productName: 'Coin Fisch', quantity: amountM, unitPrice: total / amountM, total, imageUrl: '' }],
+    paymentMethod,
+    slipUrl: String(slipUrl),
+    note: String(note || '').trim().slice(0, 500),
+    status: 'awaiting_review',
+    deliveryNote: ''
+  };
+
+  orders.unshift(order);
+  await saveDataToCloud();
+  return res.status(201).json({
+    success: true,
+    order: { orderNo: order.orderNo, status: order.status, total, coinAmountM: amountM }
+  });
+});
+
 app.post('/api/orders', async (req, res) => {
   const { gameName, items, productId, quantity, paymentMethod, slipUrl, note, chatId } = req.body || {};
   if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
@@ -413,13 +481,16 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
   if (status === 'delivered' && order.status !== 'paid' && order.status !== 'delivered') {
     return res.status(409).json({ error: 'ยังส่งมอบไม่ได้ กรุณายืนยันการรับเงินจริงก่อน' });
   }
-  const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
-  if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
-    stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0)); });
-  }
-  if (order.status === 'rejected' && status !== 'rejected') {
-    for (const item of stockItems) { const product = products.find(p => p.id === item.productId); if (!product || Number(product.stock || 0) < Number(item.quantity || 0)) return res.status(409).json({ error: `สต๊อก ${item.productName || product?.name || ''} ไม่เพียงพอสำหรับเปิดคำสั่งซื้ออีกครั้ง` }); }
-    stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) - Number(item.quantity || 0)); });
+  // Coin orders do not consume catalog product stock.
+  if (order.orderType !== 'coin') {
+    const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
+    if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
+      stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0)); });
+    }
+    if (order.status === 'rejected' && status !== 'rejected') {
+      for (const item of stockItems) { const product = products.find(p => p.id === item.productId); if (!product || Number(product.stock || 0) < Number(item.quantity || 0)) return res.status(409).json({ error: `สต๊อก ${item.productName || product?.name || ''} ไม่เพียงพอสำหรับเปิดคำสั่งซื้ออีกครั้ง` }); }
+      stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) - Number(item.quantity || 0)); });
+    }
   }
   order.status = status;
   if (status === 'paid' && manualConfirm === true && !(order.paymentVerification && order.paymentVerification.status === 'verified')) {
