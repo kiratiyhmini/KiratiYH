@@ -37,6 +37,8 @@ let orders = [];
 let chatThreads = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 let storeStatus = { isOpen: true, message: '' };
+const RELIC_NAMES = ['Enchant Relic','Exalted Relic','Cosmic Relic','Twisted Relic','Invincible Relic','Song of the Deep','Hex Relic','Sovereign Relic','Crested Relic','Empyrean Relic','Santa Relic','Beach Relic','Tropical Relic','Paradise Relic','Admin Relic','Frightful Relic','Chaotic Relic','Abyssal Relic'];
+let relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, true]));
 
 function sanitizeProductForViewer(item) {
   const { ...publicProduct } = item || {};
@@ -415,6 +417,24 @@ app.post('/api/coin-orders', async (req, res) => {
 });
 
 
+// Admin API for per-item Fisch Relic availability.
+app.get('/api/relic-availability', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ availability: relicAvailability });
+});
+
+app.put('/api/relic-availability', async (req, res) => {
+  const { password, name, isAvailable } = req.body || {};
+  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  if (!RELIC_NAMES.includes(name) || typeof isAvailable !== 'boolean') {
+    return res.status(400).json({ error: 'รายการ Relic หรือสถานะไม่ถูกต้อง' });
+  }
+  relicAvailability = { ...relicAvailability, [name]: isAvailable };
+  await saveDataToCloud();
+  io.emit('relic_availability_update', relicAvailability);
+  res.json({ success: true, availability: relicAvailability });
+});
+
 // Fisch Relic orders. Prices are enforced server-side; client prices are never trusted.
 const RELIC_PRICES = Object.freeze({
   'Enchant Relic': 0.5, 'Exalted Relic': 2, 'Cosmic Relic': 2, 'Twisted Relic': 6,
@@ -631,6 +651,8 @@ async function loadDataFromCloud() {
     if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
     const storeStatusRecord = records.find(item => item && item.id === '__STORE_STATUS__');
     if (storeStatusRecord && storeStatusRecord.value) storeStatus = { isOpen: storeStatusRecord.value.isOpen !== false, message: String(storeStatusRecord.value.message || '').slice(0, 180) };
+    const relicAvailabilityRecord = records.find(item => item && item.id === '__RELIC_AVAILABILITY__');
+    if (relicAvailabilityRecord && relicAvailabilityRecord.value) relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, relicAvailabilityRecord.value[name] !== false]));
     const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
     if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
 
@@ -643,6 +665,7 @@ async function loadDataFromCloud() {
         item.id !== '__ORDERS__' &&
         item.id !== '__PAYMENT_SETTINGS__' &&
         item.id !== '__STORE_STATUS__' &&
+        item.id !== '__RELIC_AVAILABILITY__' &&
         item.id !== '__CHAT_THREADS__'
     );
   } catch (err) {
@@ -659,6 +682,7 @@ async function saveDataToCloud() {
       { id: '__ORDERS__', items: orders },
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
       { id: '__STORE_STATUS__', value: storeStatus },
+      { id: '__RELIC_AVAILABILITY__', value: relicAvailability },
       { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
       ...queues
     ];
