@@ -32,6 +32,25 @@ function renderStoreStatus(status) {
   bar.classList.toggle('is-closed', !currentStoreStatus.isOpen);
   value.textContent = currentStoreStatus.isOpen ? 'ร้านเปิด' : 'ร้านปิด';
   message.textContent = currentStoreStatus.message || (currentStoreStatus.isOpen ? 'ยินดีต้อนรับครับ พร้อมให้บริการ' : 'ขออภัย ขณะนี้ร้านปิดให้บริการ');
+  const closed = !currentStoreStatus.isOpen;
+  document.querySelectorAll('.kyh-buy-btn').forEach(button => {
+    const outOfStock = button.dataset.kyhOutOfStock === 'true';
+    button.disabled = closed || outOfStock;
+    button.textContent = closed ? '🔒 ร้านปิดรับออเดอร์' : (outOfStock ? 'สินค้าหมด' : '➕ เพิ่มลงตะกร้า');
+    button.title = closed ? 'ร้านปิดรับคำสั่งซื้อชั่วคราว' : '';
+  });
+  const cartButton = document.getElementById('kyhCartButton');
+  if (cartButton) {
+    cartButton.disabled = closed;
+    cartButton.textContent = closed ? '🔒 ร้านปิดรับออเดอร์' : `🛒 ตะกร้า (${document.querySelectorAll('#kyhCartItems .kyh-cart-row').length})`;
+  }
+  ['kyhCartCheckout','kyhSubmit','kyhCoinSubmit'].forEach(id => {
+    const button = document.getElementById(id);
+    if (button) button.disabled = closed || (id === 'kyhCartCheckout' && !document.querySelector('#kyhCartItems .kyh-cart-row'));
+  });
+  document.querySelectorAll('#kyhCartItems [data-cart-inc], #kyhCartItems [data-cart-dec], #kyhCartItems [data-cart-remove]').forEach(button => {
+    button.disabled = closed;
+  });
 }
 let currentProductCategory = 'all';
 let searchQuery = '';
@@ -1377,15 +1396,15 @@ applyRoleUI();
   if(productHeader) productHeader.appendChild(cartButton); else { const productSectionFallback=document.querySelector('.product-section'); if(productSectionFallback) productSectionFallback.prepend(cartButton); else document.body.appendChild(cartButton); }
   function productById(id){ return products.find(p=>String(p.id)===String(id)); }
   function cartCount(){ return cart.reduce((n,x)=>n+Number(x.quantity||0),0); }
-  function updateCartButton(){ cartButton.textContent=`🛒 ตะกร้า (${cartCount()})`; }
-  function addToCart(id){ const p=productById(id); if(!p)return; const stock=Math.max(0,Number(p.stock)||0); const row=cart.find(x=>String(x.productId)===String(id)); const next=(row?Number(row.quantity)||0:0)+1; if(stock<1){showToast('สินค้าหมดสต๊อกแล้ว');return;} if(next>stock){showToast(`สินค้าเหลือเพียง ${stock} ชิ้น`);return;} if(next>20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;} if(row)row.quantity=next; else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
+  function updateCartButton(){ cartButton.textContent=currentStoreStatus.isOpen?`🛒 ตะกร้า (${cartCount()})`:'🔒 ร้านปิดรับออเดอร์'; cartButton.disabled=!currentStoreStatus.isOpen; }
+  function addToCart(id){ if(!currentStoreStatus.isOpen){showToast(currentStoreStatus.message||'🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว');return;} const p=productById(id); if(!p)return; const stock=Math.max(0,Number(p.stock)||0); const row=cart.find(x=>String(x.productId)===String(id)); const next=(row?Number(row.quantity)||0:0)+1; if(stock<1){showToast('สินค้าหมดสต๊อกแล้ว');return;} if(next>stock){showToast(`สินค้าเหลือเพียง ${stock} ชิ้น`);return;} if(next>20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;} if(row)row.quantity=next; else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
   function renderCart(){
     const host=document.getElementById('kyhCartItems');
     cart=cart.filter(x=>productById(x.productId));
     if(!cart.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีสินค้าในตะกร้า</p>';document.getElementById('kyhCartTotal').textContent='';document.getElementById('kyhCartCheckout').disabled=true;saveCart();return;}
     let total=0;
-    host.innerHTML=cart.map(row=>{const p=productById(row.productId);const price=Number(String(p.price||'').replace(/[^0-9.]/g,''))||0;const line=price*row.quantity;total+=line;return `<div class="kyh-cart-row"><img class="kyh-cart-thumb" src="${escapeHtml(optimizeCloudinaryDisplayUrl(p.image))}" alt="${escapeHtml(p.name)}" loading="lazy"><div class="kyh-cart-info"><div class="kyh-cart-name">${escapeHtml(p.name)}</div><div class="kyh-muted">${escapeHtml(p.price)} × ${row.quantity} = ${money(line)}</div><div class="kyh-muted">คงเหลือ ${Number(p.stock||0)}</div><div class="kyh-cart-controls"><button type="button" data-cart-dec="${escapeHtml(row.productId)}">−</button><b>${row.quantity}</b><button type="button" data-cart-inc="${escapeHtml(row.productId)}">+</button><button type="button" data-cart-remove="${escapeHtml(row.productId)}">ลบ</button></div></div></div>`;}).join('');
-    document.getElementById('kyhCartTotal').textContent='รวม '+money(total);document.getElementById('kyhCartCheckout').disabled=false;
+    host.innerHTML=cart.map(row=>{const p=productById(row.productId);const price=Number(String(p.price||'').replace(/[^0-9.]/g,''))||0;const line=price*row.quantity;total+=line;return `<div class="kyh-cart-row"><img class="kyh-cart-thumb" src="${escapeHtml(optimizeCloudinaryDisplayUrl(p.image))}" alt="${escapeHtml(p.name)}" loading="lazy"><div class="kyh-cart-info"><div class="kyh-cart-name">${escapeHtml(p.name)}</div><div class="kyh-muted">${escapeHtml(p.price)} × ${row.quantity} = ${money(line)}</div><div class="kyh-muted">คงเหลือ ${Number(p.stock||0)}</div><div class="kyh-cart-controls"><button type="button" data-cart-dec="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>−</button><b>${row.quantity}</b><button type="button" data-cart-inc="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>+</button><button type="button" data-cart-remove="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>ลบ</button></div></div></div>`;}).join('');
+    document.getElementById('kyhCartTotal').textContent='รวม '+money(total);document.getElementById('kyhCartCheckout').disabled=!currentStoreStatus.isOpen;
   }
   cartButton.onclick=()=>{renderCart();cartModal.classList.add('open')};
   document.getElementById('kyhCartClose').onclick=()=>cartModal.classList.remove('open');
@@ -1511,6 +1530,7 @@ applyRoleUI();
     }
   }
   function openCoinOrderModal() {
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
     document.getElementById('kyhCoinOrderForm').reset();
     updateCoinPrice();
     updateCoinPaymentInfo();
@@ -1521,6 +1541,7 @@ applyRoleUI();
     const banner = event.target.closest('[data-open-coin-order]');
     if (!banner) return;
     event.preventDefault();
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
     openCoinOrderModal();
   });
   document.getElementById('kyhCoinClose').addEventListener('click', () => coinOrderModal.classList.remove('open'));
@@ -1528,6 +1549,7 @@ applyRoleUI();
   coinOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateCoinPaymentInfo));
   document.getElementById('kyhCoinOrderForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if (!currentStoreStatus.isOpen) { alert(currentStoreStatus.message || 'ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
     const form = event.currentTarget;
     const submit = document.getElementById('kyhCoinSubmit');
     const file = document.getElementById('kyhCoinSlip').files[0];
@@ -1567,6 +1589,7 @@ applyRoleUI();
   });
 
   function openCheckout(id){
+    if(!currentStoreStatus.isOpen){showToast(currentStoreStatus.message||'🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว');return;}
     if(id){ addToCart(id); }
     if(!cart.length)return;
     for(const row of cart){const p=productById(row.productId);if(!p||Number(row.quantity)>Math.max(0,Number(p.stock)||0)){alert(`สต๊อกสินค้า ${p?p.name:'บางรายการ'} ไม่เพียงพอ กรุณาปรับจำนวนในตะกร้า`);renderCart();return;}}
@@ -1582,6 +1605,7 @@ applyRoleUI();
   modal.querySelectorAll('[name="paymentMethod"]').forEach(el=>el.addEventListener('change',updatePaymentInfo));
   document.getElementById('kyhOrderForm').addEventListener('submit',async e=>{
     e.preventDefault();
+    if(!currentStoreStatus.isOpen){alert(currentStoreStatus.message||'ร้านปิดรับคำสั่งซื้อชั่วคราว');return;}
     if(!cart.length)return;
     const form=e.currentTarget, btn=document.getElementById('kyhSubmit'), file=document.getElementById('kyhSlip').files[0];
     if(!file){alert('กรุณาแนบสลิป');return}
@@ -1700,8 +1724,9 @@ applyRoleUI();
       const id=card.dataset.productId, product=products.find(p=>String(p.id)===String(id));
       if(!product)return;
       const btn=make('button',{type:'button',class:'kyh-buy-btn'},'➕ เพิ่มลงตะกร้า');
-      btn.disabled=product.available===false;
-      btn.textContent=btn.disabled?'สินค้าหมด':'➕ เพิ่มลงตะกร้า';
+      btn.dataset.kyhOutOfStock=product.available===false?'true':'false';
+      btn.disabled=!currentStoreStatus.isOpen || product.available===false;
+      btn.textContent=!currentStoreStatus.isOpen?'🔒 ร้านปิดรับออเดอร์':(btn.disabled?'สินค้าหมด':'➕ เพิ่มลงตะกร้า');
       btn.addEventListener('click',()=>addToCart(id));
       card.appendChild(btn);
     });
