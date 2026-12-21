@@ -195,6 +195,156 @@ app.put('/api/payment-settings', async (req, res) => {
   res.json({ success: true, settings: paymentSettings });
 });
 
+
+// CheckSlips async verification. Credentials stay on the server only.
+// Required environment variables: CHECKSLIPS_TENANT_ID and CHECKSLIPS_API_KEY.
+const slipVerificationLocks = new Set();
+const CHECKSLIPS_BASE_URL = 'https://api.checkslips.com/v1';
+const CHECKSLIPS_TERMINAL_STATUSES = new Set(['verified', 'flagged', 'rejected', 'failed', 'duplicate']);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function checkslipsRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'X-Tenant-ID': process.env.CHECKSLIPS_TENANT_ID,
+      'Authorization': `Bearer ${process.env.CHECKSLIPS_API_KEY}`,
+      ...(options.headers || {})
+    },
+    signal: AbortSignal.timeout(options.timeout || 25000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.success !== true || !body.data) {
+    const detail = body.detail || body.message || body.error || `HTTP ${response.status}`;
+    const error = new Error(String(detail).slice(0, 220));
+    error.statusCode = response.status;
+    throw error;
+  }
+  return body.data;
+}
+
+app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
+  if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  const order = orders.find(item => item.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'ไม่พบออเดอร์นี้' });
+  if (order.status !== 'awaiting_review') return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบเท่านั้น' });
+  if (!['qr', 'bank'].includes(order.paymentMethod)) return res.status(400).json({ error: 'ระบบตรวจอัตโนมัติรองรับ PromptPay QR และโอนบัญชีธนาคารเท่านั้น' });
+  if (!process.env.CHECKSLIPS_API_KEY || !process.env.CHECKSLIPS_TENANT_ID) {
+    return res.status(503).json({ error: 'กรุณาตั้งค่า CHECKSLIPS_API_KEY และ CHECKSLIPS_TENANT_ID ใน Environment ของเซิร์ฟเวอร์ก่อนใช้งาน' });
+  }
+  if (slipVerificationLocks.has(order.id)) return res.status(409).json({ error: 'กำลังตรวจสอบสลิปนี้อยู่ กรุณารอสักครู่' });
+
+  slipVerificationLocks.add(order.id);
+  try {
+    let verificationId = String(order.paymentVerification?.verificationId || '').trim();
+
+    // Upload only once. If an ID already exists, resume GET polling instead of charging another lookup.
+    if (!verificationId) {
+      const slipResponse = await fetch(order.slipUrl, { signal: AbortSignal.timeout(20000) });
+      if (!slipResponse.ok) throw new Error('ดาวน์โหลดรูปสลิปจาก Cloudinary ไม่สำเร็จ');
+      const imageBuffer = Buffer.from(await slipResponse.arrayBuffer());
+      if (!imageBuffer.length || imageBuffer.length > 5 * 1024 * 1024) throw new Error('ไฟล์สลิปต้องมีขนาดไม่เกิน 5 MB');
+      const contentType = String(slipResponse.headers.get('content-type') || 'image/jpeg').split(';')[0];
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) throw new Error('รูปสลิปต้องเป็น JPEG, PNG หรือ WebP');
+      const extension = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
+      const form = new FormData();
+      form.append('image', new Blob([imageBuffer], { type: contentType }), `slip.${extension}`);
+      form.append('match_amount', Number(order.total).toFixed(2));
+      form.append('check_duplicate', 'true');
+      form.append('receiver_validation_mode', 'tenant');
+      form.append('remark', String(order.orderNo || order.id).slice(0, 255));
+
+      const accepted = await checkslipsRequest(`${CHECKSLIPS_BASE_URL}/verify`, { method: 'POST', body: form, timeout: 90000 });
+      verificationId = String(accepted.verification_id || '').trim();
+      if (!verificationId) throw new Error('CheckSlips ไม่ส่ง verification_id กลับมา จึงยังติดตามผลไม่ได้');
+      order.paymentVerification = {
+        provider: 'checkslips', status: 'processing', verificationId,
+        tenantId: String(process.env.CHECKSLIPS_TENANT_ID),
+        expectedAmount: Number(order.total),
+        expectedReceiverCommitment: accepted.expected_receiver_commitment || null,
+        checkedAt: new Date().toISOString()
+      };
+      order.updatedAt = new Date().toISOString();
+      await saveDataToCloud();
+    }
+
+    // Poll the SAME verification ID. Keep it saved if still processing after 60 seconds.
+    const startedAt = Date.now();
+    let data = null;
+    while (Date.now() - startedAt < 60000) {
+      data = await checkslipsRequest(`${CHECKSLIPS_BASE_URL}/verify/${encodeURIComponent(verificationId)}`, { method: 'GET', timeout: 20000 });
+      if (CHECKSLIPS_TERMINAL_STATUSES.has(String(data.status || '').toLowerCase())) break;
+      if (!['pending', 'processing'].includes(String(data.status || '').toLowerCase())) {
+        throw new Error(`CheckSlips ส่งสถานะที่ไม่รู้จัก: ${String(data.status || 'ไม่ระบุ')}`);
+      }
+      await wait(3000);
+    }
+
+    if (!data || !CHECKSLIPS_TERMINAL_STATUSES.has(String(data.status || '').toLowerCase())) {
+      order.paymentVerification = {
+        ...(order.paymentVerification || {}), provider: 'checkslips', status: 'processing', verificationId,
+        checkedAt: new Date().toISOString(), message: 'ระบบยังตรวจไม่เสร็จ กดตรวจสลิปอีกครั้งเพื่อติดตามรายการเดิม'
+      };
+      await saveDataToCloud();
+      return res.json({ success: false, pending: true, verification: order.paymentVerification, message: 'กำลังตรวจสอบสลิปอยู่ ระบบบันทึกรหัสไว้แล้ว กดตรวจสลิปอีกครั้งเพื่อติดตามผลเดิมได้เลย' });
+    }
+
+    const status = String(data.status || '').toLowerCase();
+    const amount = Number(data.amount);
+    const amountMatched = data.amount_matches_expected === true && Number.isFinite(amount) &&
+      Math.round(amount * 100) === Math.round(Number(order.total) * 100);
+    const receiver = data.receiver_assessment || {};
+    const receiverMatched = data.receiver_validation_mode === 'tenant' && receiver.mode === 'tenant' &&
+      receiver.status === 'confirmed' && receiver.provider_match === true;
+    const transRef = String(data.trans_ref || '').trim();
+    const duplicate = data.is_duplicate === true || status === 'duplicate' ||
+      (Array.isArray(data.flags) && data.flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE')));
+    const usedByAnotherOrder = Boolean(transRef) && orders.some(other => other.id !== order.id &&
+      other.paymentVerification && other.paymentVerification.provider === 'checkslips' &&
+      other.paymentVerification.transRef === transRef && ['paid', 'delivered'].includes(other.status));
+    const passed = status === 'verified' && data.authenticity_status === 'verified' &&
+      data.bank_record_found === true && data.is_sandbox === false && !duplicate && !usedByAnotherOrder &&
+      amountMatched && receiverMatched && Boolean(transRef);
+
+    const verification = {
+      ...(order.paymentVerification || {}), provider: 'checkslips', status: passed ? 'verified' :
+        (status === 'flagged' || status === 'rejected' || status === 'duplicate' || status === 'failed' ? 'rejected' : 'error'),
+      verificationId, transRef: transRef.slice(0, 160), amount: Number.isFinite(amount) ? amount : null,
+      amountMatched, receiverMatched, duplicate: duplicate || usedByAnotherOrder,
+      authenticityStatus: String(data.authenticity_status || ''), bankRecordFound: data.bank_record_found === true,
+      receiverStatus: String(receiver.status || ''), receiverMode: String(receiver.mode || ''),
+      checkedAt: new Date().toISOString(), resultCode: String(data.result_summary?.code || '').slice(0, 100)
+    };
+    order.paymentVerification = verification;
+    if (passed) {
+      order.status = 'paid';
+      order.paidAt = verification.checkedAt;
+    }
+    order.updatedAt = new Date().toISOString();
+    await saveDataToCloud();
+
+    const message = passed ? 'ตรวจสอบผ่าน ยืนยันรับเงินเรียบร้อยแล้ว' :
+      (duplicate || usedByAnotherOrder ? 'สลิปนี้ถูกใช้ไปแล้ว ไม่อนุมัติออเดอร์ซ้ำ' :
+      !amountMatched ? 'ยอดเงินในสลิปไม่ตรงกับยอดออเดอร์' :
+      !receiverMatched ? 'ยังยืนยันบัญชีผู้รับของร้านไม่ได้ กรุณาตรวจสอบการตั้งค่าบัญชีใน CheckSlips' :
+      status === 'flagged' ? 'สลิปมีข้อควรตรวจสอบเพิ่มเติม กรุณาตรวจด้วยตนเอง' :
+      status === 'rejected' || status === 'failed' ? 'CheckSlips ไม่ยืนยันสลิปนี้' :
+      'ข้อมูลยืนยันธุรกรรมไม่ครบถ้วน จึงยังไม่อนุมัติการชำระเงิน');
+    return res.json({ success: passed, order: { id: order.id, orderNo: order.orderNo, status: order.status }, verification, message });
+  } catch (error) {
+    console.error('[CheckSlips verification error]', error && error.message);
+    order.paymentVerification = {
+      ...(order.paymentVerification || {}), provider: 'checkslips',
+      status: order.paymentVerification?.verificationId ? 'processing' : 'error',
+      errorCode: 'CHECKSLIPS_REQUEST_ERROR', checkedAt: new Date().toISOString()
+    };
+    await saveDataToCloud();
+    return res.status(502).json({ error: `เชื่อมต่อ CheckSlips ไม่สำเร็จ: ${String(error.message || 'กรุณาลองใหม่').slice(0, 180)}${order.paymentVerification.verificationId ? ' (กดตรวจอีกครั้งเพื่อติดตามรายการเดิม)' : ''}`, verification: order.paymentVerification });
+  } finally {
+    slipVerificationLocks.delete(order.id);
+  }
+});
+
 app.post('/api/orders', async (req, res) => {
   const { gameName, items, productId, quantity, paymentMethod, slipUrl, note, chatId } = req.body || {};
   if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
@@ -255,8 +405,14 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
   if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
   const order = orders.find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
-  const { status, deliveryNote } = req.body || {};
+  const { status, deliveryNote, manualConfirm } = req.body || {};
   if (!['awaiting_review', 'paid', 'delivered', 'rejected'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  if (status === 'paid' && manualConfirm !== true && !(order.paymentVerification && order.paymentVerification.status === 'verified')) {
+    return res.status(400).json({ error: 'ต้องตรวจสอบธุรกรรมผ่านระบบ หรือยืนยันด้วยตนเองหลังตรวจยอดเงินเข้าบัญชีจริง' });
+  }
+  if (status === 'delivered' && order.status !== 'paid' && order.status !== 'delivered') {
+    return res.status(409).json({ error: 'ยังส่งมอบไม่ได้ กรุณายืนยันการรับเงินจริงก่อน' });
+  }
   const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
   if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
     stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0)); });
@@ -266,6 +422,15 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
     stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) - Number(item.quantity || 0)); });
   }
   order.status = status;
+  if (status === 'paid' && manualConfirm === true && !(order.paymentVerification && order.paymentVerification.status === 'verified')) {
+    order.paymentVerification = {
+      provider: 'manual_admin',
+      status: 'manual_confirmed',
+      checkedAt: new Date().toISOString(),
+      note: 'แอดมินยืนยันหลังตรวจสอบยอดเงินเข้าบัญชีจริง'
+    };
+    order.paidAt = new Date().toISOString();
+  }
   order.deliveryNote = String(deliveryNote || order.deliveryNote || '').trim().slice(0, 1000);
   order.updatedAt = new Date().toISOString();
   await saveDataToCloud();
