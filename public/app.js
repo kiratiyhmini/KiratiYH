@@ -1313,8 +1313,8 @@ applyRoleUI();
     .kyh-coin-rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;color:#e0f2fe;font-size:13px}
     .kyh-coin-total{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(110deg,#082f49,#164e63);border:1px solid #22d3ee;display:grid;gap:4px}
     .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
-    .kyh-coin-order-banner{grid-column:1/-1}
-    .kyh-coin-order-banner img{aspect-ratio:2/1!important;object-fit:cover!important}
+    .kyh-coin-order-banner{grid-column:auto!important;width:100%;max-width:100%;min-width:0}
+    .kyh-coin-order-banner img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:8/3!important;object-fit:contain!important;border-radius:11px}
     .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
     @media(max-width:420px){.kyh-coin-rate-grid{font-size:12px}.kyh-coin-total strong{font-size:27px}}
   `);
