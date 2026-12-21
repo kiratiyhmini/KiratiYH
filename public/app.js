@@ -1333,6 +1333,7 @@ applyRoleUI();
     .kyh-coin-total{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(110deg,#082f49,#164e63);border:1px solid #22d3ee;display:grid;gap:4px}
     .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
     .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
+    .kyh-relic-badge img{width:42px;height:42px;object-fit:contain;border-radius:10px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
     .kyh-relic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:340px;overflow:auto;padding-right:3px}
     .kyh-relic-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:rgba(8,47,73,.72);color:#e0f2fe}
     .kyh-relic-choice span{display:grid;gap:3px;min-width:0}.kyh-relic-choice b{font-size:12px}.kyh-relic-choice small{font-size:11px;color:#bae6fd}
@@ -1405,7 +1406,7 @@ applyRoleUI();
   ];
   const relicOrderModal = make('div', { class: 'kyh-modal', id: 'kyhRelicOrderModal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kyhRelicTitle' }, `
     <div class="kyh-panel kyh-coin-panel kyh-relic-panel">
-      <div class="kyh-coin-heading"><span class="kyh-coin-badge">💎</span><div><h2 id="kyhRelicTitle">สั่งซื้อ Relic Fisch</h2><p>เลือก Relic ที่ต้องการและใส่จำนวนได้เอง</p></div></div>
+      <div class="kyh-coin-heading"><span class="kyh-coin-badge kyh-relic-badge"><img src="/relic-icon.png" alt="Relic stone"></span><div><h2 id="kyhRelicTitle">สั่งซื้อ Relic Fisch</h2><p>เลือก Relic ที่ต้องการและใส่จำนวนได้เอง</p></div></div>
       <div class="kyh-coin-rate"><b>เลือกรายการและจำนวน</b><div class="kyh-relic-grid">
         ${relicPriceList.map(([name, price]) => `<label class="kyh-relic-choice"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท / ชิ้น</small></span><input type="number" min="0" max="10000" step="1" inputmode="numeric" value="0" data-relic-name="${escapeHtml(name)}" aria-label="จำนวน ${escapeHtml(name)}"></label>`).join('')}
       </div></div>
