@@ -23,23 +23,10 @@ const DEFAULT_PRODUCT_CATEGORY = 'Lanterns / Bobbers / Halo / ของใช้
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public'), {
-  etag: true,
-  lastModified: true,
-  maxAge: '30d',
-  setHeaders: (res, filePath) => {
-    const ext = path.extname(filePath).toLowerCase();
-
-    // HTML ต้องตรวจเวอร์ชันใหม่ทุกครั้ง ส่วนไฟล์รูปใช้แคชได้นานเพื่อลดการดาวน์โหลดซ้ำ
-    if (ext === '.html') {
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    } else if (ext === '.js' || ext === '.css' || ext === '.json' || ext === '.webmanifest') {
-      res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
-    } else if (['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico'].includes(ext)) {
-      res.setHeader('Cache-Control', 'public, max-age=2592000');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=604800, must-revalidate');
-    }
-  }
+  etag: false,
+  lastModified: false,
+  maxAge: 0,
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
 }));
 
 let queues = [];
@@ -360,10 +347,10 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
 
 
 // Coin Fisch orders: customer enters the amount in millions (M).
-// Rate: 1 baht per 1M; every complete 50M receives a 15-baht discount.
-// Examples: 1M=1, 50M=35, 100M=70, 500M=350.
+// Rate: minimum 1 baht; 0.90 baht per M for larger orders.
+// Examples: 1M=1, 50M=45, 100M=90, 500M=450.
 function calculateCoinOrderPrice(amountM) {
-  return Math.round((amountM - 15 * Math.floor(amountM / 50)) * 100) / 100;
+  return Math.max(1, Math.round(amountM * 0.9 * 100) / 100);
 }
 
 app.post('/api/coin-orders', async (req, res) => {
@@ -437,28 +424,6 @@ const RELIC_PRICES = Object.freeze({
   'Chaotic Relic': 7, 'Abyssal Relic': 6
 });
 
-// Availability is stored in JSONBin alongside the rest of the shop data.
-// Missing entries default to available so existing shops keep their current behavior.
-let relicAvailability = Object.fromEntries(Object.keys(RELIC_PRICES).map(name => [name, true]));
-
-app.get('/api/relic-availability', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.json({ availability: relicAvailability });
-});
-
-app.put('/api/relic-availability', async (req, res) => {
-  const { password, name, isAvailable } = req.body || {};
-  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
-  if (!Object.prototype.hasOwnProperty.call(RELIC_PRICES, name) || typeof isAvailable !== 'boolean') {
-    return res.status(400).json({ error: 'ข้อมูลสถานะ Relic ไม่ถูกต้อง' });
-  }
-  relicAvailability = { ...relicAvailability, [name]: isAvailable };
-  await saveDataToCloud();
-  io.emit('relic_availability_update', relicAvailability);
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({ success: true, availability: relicAvailability });
-});
-
 app.post('/api/relic-orders', async (req, res) => {
   if (!storeStatus.isOpen) return res.status(423).json({ error: storeStatus.message || 'ขณะนี้ร้านปิดรับคำสั่งซื้อชั่วคราว กรุณากลับมาใหม่เมื่อร้านเปิด' });
   const { gameName, items: rawItems, paymentMethod, slipUrl, note, chatId } = req.body || {};
@@ -469,7 +434,6 @@ app.post('/api/relic-orders', async (req, res) => {
     const name = String(entry && entry.name || '');
     const quantity = Number(entry && entry.quantity);
     if (!Object.prototype.hasOwnProperty.call(RELIC_PRICES, name) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) return res.status(400).json({ error: 'รายการหรือจำนวน Relic ไม่ถูกต้อง' });
-    if (relicAvailability[name] === false) return res.status(409).json({ error: `${name} ปิดรับสั่งซื้อชั่วคราว` });
     quantities.set(name, (quantities.get(name) || 0) + quantity);
     if (quantities.get(name) > 10000) return res.status(400).json({ error: 'จำนวน Relic ต่อชนิดต้องไม่เกิน 10,000 ชิ้น' });
   }
@@ -669,10 +633,6 @@ async function loadDataFromCloud() {
     if (storeStatusRecord && storeStatusRecord.value) storeStatus = { isOpen: storeStatusRecord.value.isOpen !== false, message: String(storeStatusRecord.value.message || '').slice(0, 180) };
     const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
     if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
-    const relicAvailabilityRecord = records.find(item => item && item.id === '__RELIC_AVAILABILITY__');
-    if (relicAvailabilityRecord && relicAvailabilityRecord.value && typeof relicAvailabilityRecord.value === 'object') {
-      relicAvailability = Object.fromEntries(Object.keys(RELIC_PRICES).map(name => [name, relicAvailabilityRecord.value[name] !== false]));
-    }
 
     queues = records.filter(
       item =>
@@ -683,8 +643,7 @@ async function loadDataFromCloud() {
         item.id !== '__ORDERS__' &&
         item.id !== '__PAYMENT_SETTINGS__' &&
         item.id !== '__STORE_STATUS__' &&
-        item.id !== '__CHAT_THREADS__' &&
-        item.id !== '__RELIC_AVAILABILITY__'
+        item.id !== '__CHAT_THREADS__'
     );
   } catch (err) {
     console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
@@ -701,7 +660,6 @@ async function saveDataToCloud() {
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
       { id: '__STORE_STATUS__', value: storeStatus },
       { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
-      { id: '__RELIC_AVAILABILITY__', value: relicAvailability },
       ...queues
     ];
 
