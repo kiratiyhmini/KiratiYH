@@ -1367,6 +1367,7 @@ applyRoleUI();
     </div>
     <hr>
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
+    <p class="kyh-muted">ระบบตรวจสลิปอัตโนมัติใช้ CheckSlips โดยต้องตั้งค่า CHECKSLIPS_TENANT_ID และ CHECKSLIPS_API_KEY ใน Environment ของโฮสต์ และตั้งค่าบัญชีผู้รับประจำร้านใน CheckSlips ก่อนใช้งาน หากยังไม่ตั้งค่า แอดมินยังตรวจยอดเงินจริงและยืนยันด้วยตนเองได้</p>
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
       <form id="kyhSettingsForm">
         <label>รูป QR PromptPay</label><input id="kyhQrUpload" type="file" accept="image/*"><input name="qrImageUrl" type="url" placeholder="URL รูป QR (ระบบเติมให้อัตโนมัติเมื่ออัปโหลด)">
@@ -1488,9 +1489,11 @@ applyRoleUI();
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
           <p class="kyh-muted">${new Date(o.createdAt).toLocaleString('th-TH')}</p>
+          ${o.paymentVerification ? `<div class="kyh-pay-info"><b>ผลตรวจสลิป:</b> ${escapeHtml(({verified:'ตรวจผ่านอัตโนมัติ',manual_confirmed:'แอดมินยืนยันด้วยตนเอง',rejected:'พบความผิดปกติ',error:'ตรวจสอบไม่สำเร็จ'})[o.paymentVerification.status]||o.paymentVerification.status||'-')}<br>${o.paymentVerification.transRef?`เลขอ้างอิง: ${escapeHtml(o.paymentVerification.transRef)}<br>`:''}${o.paymentVerification.verificationId?`รหัสตรวจ: ${escapeHtml(o.paymentVerification.verificationId)}<br>`:''}${o.paymentVerification.status==='processing'?'สถานะ: กำลังตรวจสอบ (กดปุ่มอีกครั้งเพื่อติดตามรายการเดิม)<br>':''}${o.paymentVerification.amount!=null?`ยอดจากสลิป: ${money(o.paymentVerification.amount)}<br>`:''}${o.paymentVerification.checkedAt?`ตรวจเมื่อ: ${new Date(o.paymentVerification.checkedAt).toLocaleString('th-TH')}`:''}</div>` : ''}
           <label>รายละเอียดส่งมอบ / หมายเหตุแอดมิน</label><input id="kyh-note-${escapeHtml(o.id)}" value="${escapeHtml(o.deliveryNote||'')}" placeholder="รายละเอียดส่งมอบ">
           <div class="kyh-actions">
-            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงิน</button>
+            ${o.status==='awaiting_review' && ['qr','bank'].includes(o.paymentMethod) ? `<button class="kyh-primary" onclick="kyhVerifySlip('${escapeHtml(o.id)}')">${o.paymentVerification?.status==='processing'?'⏳ ติดตามผลตรวจสลิป':'🛡️ ตรวจสลิปอัตโนมัติ'}</button>` : ''}
+            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงินจริงด้วยตนเอง</button>
             <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','delivered')">ส่งมอบแล้ว</button>
             <button class="kyh-secondary" onclick="kyhSetOrder('${escapeHtml(o.id)}','rejected')">ปฏิเสธ / คืนสต๊อก</button>
             <button class="kyh-order-delete" onclick="kyhDeleteOrder('${escapeHtml(o.id)}','${escapeHtml(o.orderNo)}')">🗑️ ลบออเดอร์</button>
@@ -1498,10 +1501,24 @@ applyRoleUI();
         </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
     }catch(err){target.textContent=err.message}
   }
+  window.kyhVerifySlip=async(id)=>{
+    if(!confirm('ต้องการส่งสลิปนี้ไปตรวจสอบกับ CheckSlips ใช่หรือไม่? ระบบจะยืนยันรับเงินเฉพาะเมื่อสลิปแท้ ยอดตรง บัญชีผู้รับตรง และไม่ใช่สลิปซ้ำ หากกำลังตรวจอยู่จะติดตามรหัสเดิมโดยไม่ส่งรูปซ้ำ'))return;
+    try{
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id)+'/verify-slip',{method:'POST',headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok && !data.verification)throw new Error(data.error||'ตรวจสอบสลิปไม่สำเร็จ');
+      if(!r.ok && data.error)throw new Error(data.error);
+      await loadOrders();
+      if(data.success)showToast('ตรวจสอบผ่าน ยืนยันรับเงินแล้ว');
+      else if(data.pending)showToast(data.message||'กำลังตรวจสอบสลิป');
+      else alert(data.message||data.error||'ยังไม่สามารถยืนยันการชำระเงินได้');
+    }catch(e){alert(e.message)}
+  };
   window.kyhSetOrder=async(id,status)=>{
     const deliveryNote=document.getElementById('kyh-note-'+id)?.value||'';
+    if(status==='paid' && !confirm('ยืนยันว่าตรวจสอบยอดเงินเข้าบัญชีร้านจริงแล้วใช่หรือไม่? การกดนี้เป็นการยืนยันด้วยตนเอง ไม่ใช่ผลตรวจอัตโนมัติ'))return;
     try{
-      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote})});
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote,manualConfirm:status==='paid'})});
       const data=await r.json();if(!r.ok)throw new Error(data.error||'บันทึกไม่สำเร็จ');
       await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
     }catch(e){alert(e.message)}
