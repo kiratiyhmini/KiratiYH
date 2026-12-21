@@ -1433,49 +1433,90 @@ applyRoleUI();
   document.body.appendChild(relicOrderModal);
   const relicPriceByName = Object.fromEntries(relicPriceList);
   let relicAvailability = Object.fromEntries(relicPriceList.map(([name]) => [name, true]));
+  let relicAvailabilityRevision = 0;
+  let relicAvailabilitySaveCount = 0;
+  const relicAvailabilityPending = new Set();
   const relicInputs = [...relicOrderModal.querySelectorAll('[data-relic-name]')];
   function renderRelicAvailabilityAdmin() {
     const box = document.getElementById('kyhRelicAvailabilityControls');
     if (!box) return;
     box.innerHTML = relicPriceList.map(([name, price]) => {
       const available = relicAvailability[name] !== false;
-      return `<div class="kyh-relic-admin-item"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท/ชิ้น</small></span><button type="button" class="${available?'kyh-relic-admin-on':'kyh-relic-admin-off'}" data-relic-toggle="${escapeHtml(name)}">${available?'🟢 เปิดขาย':'🔴 ปิดขาย'}</button></div>`;
+      const pending = relicAvailabilityPending.has(name);
+      return `<div class="kyh-relic-admin-item"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท/ชิ้น</small></span><button type="button" ${pending?'disabled':''} class="${available?'kyh-relic-admin-on':'kyh-relic-admin-off'}" data-relic-toggle="${escapeHtml(name)}">${pending?'⏳ กำลังบันทึก':available?'🟢 เปิดขาย':'🔴 ปิดขาย'}</button></div>`;
     }).join('');
   }
   async function loadRelicAvailability() {
+    const revisionAtRequest = relicAvailabilityRevision;
     try {
       const response = await fetch('/api/relic-availability', { cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'โหลดสถานะ Relic ไม่สำเร็จ');
+      // Do not let a slow initial GET overwrite a newer admin click.
+      if (revisionAtRequest !== relicAvailabilityRevision) return;
       relicAvailability = Object.fromEntries(relicPriceList.map(([name]) => [name, result.availability?.[name] !== false]));
       renderRelicAvailabilityAdmin();
       updateRelicAvailabilityCustomer();
     } catch (error) { console.warn(error); }
   }
-  async function saveRelicAvailability(name, isAvailable, button) {
-    if (!isAdmin) return;
-    button.disabled = true;
+  async function saveRelicAvailability(name, isAvailable) {
+    if (!isAdmin) {
+      alert('กรุณาเข้าสู่ระบบแอดมินก่อนจัดการสถานะ Relic');
+      return;
+    }
+    if (relicAvailabilityPending.has(name)) return;
+    const previousValue = relicAvailability[name] !== false;
+    relicAvailabilityPending.add(name);
     const feedback = document.getElementById('kyhRelicAvailabilityFeedback');
+    // Update the button immediately so it cannot appear stuck on the old state.
+    relicAvailability[name] = isAvailable;
+    relicAvailabilityRevision += 1;
+    relicAvailabilitySaveCount += 1;
+    renderRelicAvailabilityAdmin();
+    updateRelicAvailabilityCustomer();
     if (feedback) feedback.textContent = 'กำลังบันทึกสถานะ...';
     try {
-      const response = await fetch('/api/relic-availability', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: sessionStorage.getItem('queue_admin_pass') || '', name, isAvailable }) });
+      const response = await fetch('/api/relic-availability', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: sessionStorage.getItem('queue_admin_pass') || '', name, isAvailable })
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'บันทึกสถานะไม่สำเร็จ');
-      relicAvailability = Object.fromEntries(relicPriceList.map(([itemName]) => [itemName, result.availability?.[itemName] !== false]));
+      // Apply the server-confirmed value for this item without resetting other items.
+      if (result.availability && Object.prototype.hasOwnProperty.call(result.availability, name)) {
+        relicAvailability[name] = result.availability[name] !== false;
+      }
       renderRelicAvailabilityAdmin();
       updateRelicAvailabilityCustomer();
       if (feedback) feedback.textContent = `${name}: ${isAvailable ? 'เปิดขายแล้ว' : 'ปิดขายแล้ว'}`;
     } catch (error) {
+      relicAvailability[name] = previousValue;
+      relicAvailabilityRevision += 1;
+      renderRelicAvailabilityAdmin();
+      updateRelicAvailabilityCustomer();
       if (feedback) feedback.textContent = error.message;
       alert(error.message);
+    } finally {
+      relicAvailabilityPending.delete(name);
+      relicAvailabilitySaveCount = Math.max(0, relicAvailabilitySaveCount - 1);
       renderRelicAvailabilityAdmin();
     }
   }
   document.getElementById('kyhRelicAvailabilityControls')?.addEventListener('click', event => {
     const button = event.target.closest('[data-relic-toggle]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     const name = button.dataset.relicToggle;
-    saveRelicAvailability(name, relicAvailability[name] === false, button);
+    saveRelicAvailability(name, relicAvailability[name] === false);
+  });
+  socket.on('relic_availability_update', availability => {
+    if (!availability || typeof availability !== 'object') return;
+    // Ignore broadcasts while this tab has a save in flight; its PUT response is authoritative.
+    if (relicAvailabilitySaveCount > 0) return;
+    relicAvailability = Object.fromEntries(relicPriceList.map(([name]) => [name, availability[name] !== false]));
+    relicAvailabilityRevision += 1;
+    renderRelicAvailabilityAdmin();
+    updateRelicAvailabilityCustomer();
   });
   loadRelicAvailability();
 
