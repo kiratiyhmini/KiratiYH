@@ -1490,13 +1490,8 @@ applyRoleUI();
       renderRelicAvailabilityAdmin();
     }
   }
-  document.getElementById('kyhRelicAvailabilityControls')?.addEventListener('click', event => {
-    const button = event.target.closest('[data-relic-toggle]');
-    if (!button) return;
-    const name = button.dataset.relicToggle;
-    saveRelicAvailability(name, relicAvailability[name] === false, button);
-  });
-  loadRelicAvailability();
+  // The admin panel is created later in this script. Bind its controls only
+  // after settingsBox has been inserted into the document (see below).
 
   function getRelicSelection() {
     return relicInputs.map(input => ({ name: input.dataset.relicName, quantity: Number(input.value) || 0 })).filter(item => Number.isSafeInteger(item.quantity) && item.quantity > 0);
@@ -1641,6 +1636,19 @@ applyRoleUI();
     productSection.parentNode.insertBefore(settingsBox, productSection);
   } else {
     document.body.appendChild(settingsBox);
+  }
+
+  // The Relic controls live inside settingsBox, so initialize them only after
+  // the panel exists. Delegation also keeps the buttons working after rerender.
+  const relicAvailabilityControls = document.getElementById('kyhRelicAvailabilityControls');
+  if (relicAvailabilityControls) {
+    relicAvailabilityControls.addEventListener('click', event => {
+      const button = event.target.closest('[data-relic-toggle]');
+      if (!button || !relicAvailabilityControls.contains(button)) return;
+      const name = button.dataset.relicToggle;
+      saveRelicAvailability(name, relicAvailability[name] === false, button);
+    });
+    loadRelicAvailability();
   }
 
   async function saveStoreStatus(isOpen, message) {
