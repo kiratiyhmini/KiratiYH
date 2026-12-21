@@ -337,6 +337,14 @@
       object-fit: contain;
       border-radius: 11px;
     }
+    /* Coin Fisch purchase banner: full gallery width, matching the wide artwork */
+    .coin-buy-banner-frame {
+      grid-column: 1 / -1;
+    }
+    .coin-buy-banner-frame img {
+      aspect-ratio: 2 / 1;
+      object-fit: cover;
+    }
     /* แบนเนอร์เช็คเครดิต: คงสัดส่วนภาพต้นฉบับและเปิด Facebook เมื่อแตะ */
     .credit-banner-frame img {
       aspect-ratio: 8 / 3;
@@ -440,6 +448,9 @@
       </a>
       <a class="fisch-banner-frame" href="12130.png" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างเก็บเวล Fisch ขนาดเต็ม">
         <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
+      </a>
+      <a class="fisch-banner-frame coin-buy-banner-frame" href="#productGrid" aria-label="เลือกซื้อสินค้า Coin Fisch">
+        <img src="coin-buy-banner.png" alt="ซื้อ C$ จิ้มตรงนี้จ้า — แบนเนอร์ซื้อ Coin Fisch" loading="eager">
       </a>
     </div>
 
