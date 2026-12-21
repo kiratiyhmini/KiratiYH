@@ -1335,10 +1335,11 @@ applyRoleUI();
     .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
     .kyh-relic-badge img{width:42px;height:42px;object-fit:contain;border-radius:10px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
     .kyh-relic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:340px;overflow:auto;padding-right:3px}
-    .kyh-relic-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:rgba(8,47,73,.72);color:#e0f2fe}
-    .kyh-relic-choice span{display:grid;gap:3px;min-width:0}.kyh-relic-choice b{font-size:12px}.kyh-relic-choice small{font-size:11px;color:#bae6fd}
-    .kyh-relic-choice input{width:66px;min-width:58px;padding:8px 5px;text-align:center;border-radius:8px;border:1px solid #38bdf8;background:#082f49;color:#fff;font-weight:800}
-    @media(max-width:420px){.kyh-relic-grid{gap:6px}.kyh-relic-choice{padding:7px}.kyh-relic-choice b{font-size:11px}.kyh-relic-choice input{width:55px}}
+    .kyh-relic-choice{display:grid;grid-template-columns:48px minmax(0,1fr) 54px;align-items:center;gap:7px;padding:8px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:linear-gradient(145deg,rgba(12,65,91,.94),rgba(8,35,62,.96));color:#e0f2fe;min-width:0}
+    .kyh-relic-choice span{display:grid;gap:4px;min-width:0}.kyh-relic-choice b{font-size:11px;line-height:1.2;overflow-wrap:anywhere}.kyh-relic-choice small{font-size:10px;color:#bae6fd;white-space:nowrap}
+    .kyh-relic-choice input{width:54px;min-width:0;padding:8px 3px;text-align:center;border-radius:8px;border:1px solid #38bdf8;background:#082f49;color:#fff;font-weight:800}
+    .kyh-relic-stone{width:48px;height:48px;border-radius:9px;background-image:url('/relic-icons-sprite.jpg');background-size:600% 300%;background-repeat:no-repeat;border:1px solid rgba(255,255,255,.45);box-shadow:0 2px 7px rgba(0,0,0,.28)}
+    @media(max-width:420px){.kyh-relic-grid{gap:6px}.kyh-relic-choice{grid-template-columns:42px minmax(0,1fr) 48px;gap:5px;padding:6px}.kyh-relic-choice b{font-size:10px}.kyh-relic-choice small{font-size:9px}.kyh-relic-choice input{width:48px;padding:7px 2px}.kyh-relic-stone{width:42px;height:42px}}
     @media(max-width:420px){.kyh-coin-rate-grid{font-size:12px}.kyh-coin-total strong{font-size:27px}}
   `);
   document.head.appendChild(style);
@@ -1408,7 +1409,7 @@ applyRoleUI();
     <div class="kyh-panel kyh-coin-panel kyh-relic-panel">
       <div class="kyh-coin-heading"><span class="kyh-coin-badge kyh-relic-badge"><img src="/relic-icon.png" alt="Relic stone"></span><div><h2 id="kyhRelicTitle">สั่งซื้อ Relic Fisch</h2><p>เลือก Relic ที่ต้องการและใส่จำนวนได้เอง</p></div></div>
       <div class="kyh-coin-rate"><b>เลือกรายการและจำนวน</b><div class="kyh-relic-grid">
-        ${relicPriceList.map(([name, price]) => `<label class="kyh-relic-choice"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท / ชิ้น</small></span><input type="number" min="0" max="10000" step="1" inputmode="numeric" value="0" data-relic-name="${escapeHtml(name)}" aria-label="จำนวน ${escapeHtml(name)}"></label>`).join('')}
+        ${relicPriceList.map(([name, price], index) => `<label class="kyh-relic-choice"><span class="kyh-relic-stone" role="img" aria-label="รูป ${escapeHtml(name)}" style="background-position:${(index % 6) * 20}% ${Math.floor(index / 6) * 50}%"></span><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท / ชิ้น</small></span><input type="number" min="0" max="10000" step="1" inputmode="numeric" value="0" data-relic-name="${escapeHtml(name)}" aria-label="จำนวน ${escapeHtml(name)}"></label>`).join('')}
       </div></div>
       <div class="kyh-coin-total"><span>ยอดที่ต้องชำระ</span><strong id="kyhRelicPrice">฿0</strong><small id="kyhRelicBreakdown">ใส่จำนวน Relic อย่างน้อย 1 รายการ</small></div>
       <form id="kyhRelicOrderForm">
