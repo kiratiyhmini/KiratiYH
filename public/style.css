@@ -25,7 +25,7 @@ body {
     radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.16) 0%, transparent 45%),
     radial-gradient(circle at 80% 75%, rgba(99, 102, 241, 0.18) 0%, transparent 50%),
     linear-gradient(180deg, rgba(15, 23, 42, 0.16) 0%, rgba(15, 23, 42, 0.55) 100%),
-    url('BG.png') no-repeat center center fixed;
+    url('BG.webp') no-repeat center center fixed;
   background-size: cover;
   color: #f8fafc;
   min-height: 100vh;
