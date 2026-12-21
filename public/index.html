@@ -337,10 +337,7 @@
       object-fit: contain;
       border-radius: 11px;
     }
-
-    .kyh-coin-order-banner { grid-column: 1 / -1; }
-    .kyh-coin-order-banner img { aspect-ratio: 2 / 1 !important; object-fit: cover !important; }
-    /* แบนเนอร์เช็คเครดิต: คงสัดส่วนภาพต้นฉบับและเปิด Facebook เมื่อแตะ */
+/* แบนเนอร์เช็คเครดิต: คงสัดส่วนภาพต้นฉบับและเปิด Facebook เมื่อแตะ */
     .credit-banner-frame img {
       aspect-ratio: 8 / 3;
       object-fit: contain;
@@ -359,7 +356,16 @@
     @media (prefers-reduced-motion: reduce) {
       .fisch-banner-frame { transition: none; }
     }
-  </style>
+  
+    /* Coin C$ banner: same dimensions and responsive grid sizing as other service banners */
+    .fisch-banner-frame.kyh-coin-order-banner { grid-column: auto; }
+    .fisch-banner-frame.kyh-coin-order-banner img {
+      aspect-ratio: 8 / 3;
+      object-fit: contain;
+      width: 100%;
+      height: auto;
+    }
+</style>
 
   <style>
     /* หน้าแรก: แสดงร้านค้าและแบนเนอร์ ซ่อนระบบคิวไว้ที่หน้าเฉพาะ */
