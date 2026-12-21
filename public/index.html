@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=8">
   <script src="/socket.io/socket.io.js"></script>
   <style>
     /* ตกแต่งธีมคลื่นน้ำทะเลสดใส โดยยังคงรูปพื้นหลังเดิมจาก style.css ไว้ครบถ้วน */
@@ -337,14 +337,9 @@
       object-fit: contain;
       border-radius: 11px;
     }
-    /* Coin Fisch purchase banner: full gallery width, matching the wide artwork */
-    .coin-buy-banner-frame {
-      grid-column: 1 / -1;
-    }
-    .coin-buy-banner-frame img {
-      aspect-ratio: 2 / 1;
-      object-fit: cover;
-    }
+
+    .kyh-coin-order-banner { grid-column: 1 / -1; }
+    .kyh-coin-order-banner img { aspect-ratio: 2 / 1 !important; object-fit: cover !important; }
     /* แบนเนอร์เช็คเครดิต: คงสัดส่วนภาพต้นฉบับและเปิด Facebook เมื่อแตะ */
     .credit-banner-frame img {
       aspect-ratio: 8 / 3;
@@ -449,8 +444,8 @@
       <a class="fisch-banner-frame" href="12130.png" target="_blank" rel="noopener noreferrer" aria-label="ดูแบนเนอร์รับจ้างเก็บเวล Fisch ขนาดเต็ม">
         <img src="12130.png" alt="แบนเนอร์รับจ้างเก็บเวล Fisch" loading="lazy">
       </a>
-      <a class="fisch-banner-frame coin-buy-banner-frame" href="#productGrid" aria-label="เลือกซื้อสินค้า Coin Fisch">
-        <img src="coin-buy-banner.png" alt="ซื้อ C$ จิ้มตรงนี้จ้า — แบนเนอร์ซื้อ Coin Fisch" loading="eager">
+      <a class="fisch-banner-frame kyh-coin-order-banner" href="#coin-order" data-open-coin-order aria-label="ซื้อ Coin Fisch จิ้มตรงนี้">
+        <img src="coin-buy-banner.png" alt="ซื้อ C$ จิ้มตรงนี้จ้า" loading="eager">
       </a>
     </div>
 
@@ -839,7 +834,7 @@
   })();
   </script>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 <button type="button" id="crispRoundLauncher" aria-label="เปิด Live Chat กับร้าน" title="Live Chat">
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11.5h8M8 14.5h5"/></svg>
   <span>Live Chat</span>

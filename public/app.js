@@ -1305,6 +1305,18 @@ applyRoleUI();
     .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
     .kyh-order-items{display:grid;gap:9px;margin:12px 0}.kyh-order-item{display:grid;grid-template-columns:104px minmax(0,1fr);gap:11px;align-items:center;padding:9px;border:1px solid #475569;border-radius:10px;background:#172538}.kyh-order-product-img,.kyh-order-product-noimg{width:104px;height:104px;object-fit:contain;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0b1220;border:1px solid #64748b;color:#94a3b8;font-size:12px}.kyh-order-item-info{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.kyh-order-item-info strong{color:#7dd3fc}.kyh-order-delete{background:#b91c1c!important;color:#fff!important}.kyh-store-status-controls{display:grid;gap:10px}.kyh-store-status-actions{display:flex;flex-wrap:wrap;gap:8px}.kyh-store-status-controls input{width:100%;padding:11px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:white}.kyh-store-status-controls button:disabled{opacity:.55}@media(max-width:420px){.kyh-order-item{grid-template-columns:88px minmax(0,1fr);gap:8px;padding:7px}.kyh-order-product-img,.kyh-order-product-noimg{width:88px;height:88px}}
     .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
+    .kyh-coin-panel{background:radial-gradient(ellipse at top,#075985 0%,#0f172a 62%);border-color:#67e8f9}
+    .kyh-coin-heading{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .kyh-coin-heading h2{margin:0 0 3px}.kyh-coin-heading p{margin:0;color:#bae6fd;font-size:13px}
+    .kyh-coin-badge{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#fef08a,#f59e0b);font-size:28px;box-shadow:0 0 22px #fbbf2466}
+    .kyh-coin-rate{padding:12px;border-radius:14px;background:#082f49;border:1px solid #0ea5e9;margin:10px 0 14px}
+    .kyh-coin-rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;color:#e0f2fe;font-size:13px}
+    .kyh-coin-total{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(110deg,#082f49,#164e63);border:1px solid #22d3ee;display:grid;gap:4px}
+    .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
+    .kyh-coin-order-banner{grid-column:1/-1}
+    .kyh-coin-order-banner img{aspect-ratio:2/1!important;object-fit:cover!important}
+    .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
+    @media(max-width:420px){.kyh-coin-rate-grid{font-size:12px}.kyh-coin-total strong{font-size:27px}}
   `);
   document.head.appendChild(style);
 
@@ -1328,6 +1340,38 @@ applyRoleUI();
       </form>
     </div>`);
   document.body.appendChild(modal);
+
+  // KYH Coin Fisch order modal — launched directly from the homepage Coin banner.
+  const coinOrderModal = make('div', { class: 'kyh-modal', id: 'kyhCoinOrderModal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kyhCoinTitle' }, `
+    <div class="kyh-panel kyh-coin-panel">
+      <div class="kyh-coin-heading"><span class="kyh-coin-badge">🪙</span><div><h2 id="kyhCoinTitle">สั่งซื้อ Coin Fisch</h2><p>กรอกจำนวน C$ ที่ต้องการ ระบบคำนวณราคาให้อัตโนมัติ</p></div></div>
+      <div class="kyh-coin-rate">
+        <b>เรทราคา</b>
+        <div class="kyh-coin-rate-grid">
+          <span>1M = 1 บาท</span><span>50M = 35 บาท</span><span>100M = 70 บาท</span><span>ทุก 50M ลด 15 บาท</span>
+        </div>
+      </div>
+      <form id="kyhCoinOrderForm">
+        <label>จำนวน Coin (หน่วยล้าน C$) *</label>
+        <input id="kyhCoinAmountM" name="amountM" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="เช่น 1, 50, 100, 500" required>
+        <div class="kyh-coin-total"><span>ยอดที่ต้องชำระ</span><strong id="kyhCoinPrice">฿0</strong><small id="kyhCoinBreakdown">กรอกจำนวน Coin เพื่อคำนวณราคา</small></div>
+        <label>ชื่อในเกม Fisch / Roblox *</label>
+        <input name="gameName" maxlength="100" required placeholder="กรอกชื่อผู้เล่นสำหรับรับ Coin">
+        <label>เลือกวิธีชำระเงิน *</label>
+        <div class="kyh-pay-choice">
+          <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label>
+          <label><input type="radio" name="paymentMethod" value="wallet"> 👛 Wallet</label>
+          <label><input type="radio" name="paymentMethod" value="bank"> 🏦 ธนาคาร</label>
+        </div>
+        <div id="kyhCoinPaymentInfo" class="kyh-pay-info"></div>
+        <label>แนบสลิปโอนเงิน *</label><input id="kyhCoinSlip" type="file" accept="image/*" required>
+        <label>หมายเหตุ (ไม่บังคับ)</label><textarea name="note" rows="2" maxlength="500" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+        <div class="kyh-actions"><button class="kyh-primary" type="submit" id="kyhCoinSubmit">ยืนยันสั่งซื้อ Coin</button><button class="kyh-secondary" type="button" id="kyhCoinClose">ปิด</button></div>
+        <p class="kyh-muted">หลังส่งคำสั่งซื้อ แอดมินจะตรวจสอบสลิปและยืนยันยอดก่อนส่ง Coin ให้ในเกม</p>
+      </form>
+    </div>`);
+  document.body.appendChild(coinOrderModal);
+
   const cartModal = make('div',{class:'kyh-modal',id:'kyhCart'},`<div class="kyh-panel"><h2>🛒 ตะกร้าสินค้าของคุณ</h2><div id="kyhCartItems"></div><div id="kyhCartTotal" class="kyh-cart-total"></div><div class="kyh-actions"><button class="kyh-primary" id="kyhCartCheckout" type="button">ดำเนินการชำระเงิน</button><button class="kyh-secondary" id="kyhCartClear" type="button">ล้างตะกร้า</button><button class="kyh-secondary" id="kyhCartClose" type="button">ปิด</button></div></div>`);
   document.body.appendChild(cartModal);
   const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)');
@@ -1439,6 +1483,91 @@ applyRoleUI();
       box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName||'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName||'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber||'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
     }
   }
+
+  function calculateCoinPrice(amountM) {
+    const n = Number(amountM);
+    if (!Number.isSafeInteger(n) || n < 1) return 0;
+    return Math.round((n - 15 * Math.floor(n / 50)) * 100) / 100;
+  }
+  const coinAmountInput = document.getElementById('kyhCoinAmountM');
+  const coinPriceOutput = document.getElementById('kyhCoinPrice');
+  const coinBreakdown = document.getElementById('kyhCoinBreakdown');
+  function updateCoinPrice() {
+    const amountM = Number(coinAmountInput.value);
+    const price = calculateCoinPrice(amountM);
+    coinPriceOutput.textContent = money(price);
+    coinBreakdown.textContent = amountM >= 1 && Number.isSafeInteger(amountM)
+      ? `${amountM.toLocaleString('en-US')}M C$ · หักส่วนลด ${Math.floor(amountM / 50) * 15} บาท`
+      : 'กรอกจำนวนเต็มตั้งแต่ 1M ขึ้นไป';
+  }
+  coinAmountInput.addEventListener('input', updateCoinPrice);
+  function updateCoinPaymentInfo() {
+    const method = coinOrderModal.querySelector('[name="paymentMethod"]:checked')?.value || 'qr';
+    const box = document.getElementById('kyhCoinPaymentInfo');
+    if (method === 'qr') {
+      box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    } else if (method === 'wallet') {
+      box.innerHTML = `<b>ชำระผ่าน Wallet</b><p>เบอร์ Wallet: <b>${escapeHtml(paymentConfig.walletNumber || 'ยังไม่ได้ตั้งค่า')}</b></p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.walletName || 'ยังไม่ได้ตั้งค่า')}</p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    } else {
+      box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName || 'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName || 'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber || 'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    }
+  }
+  function openCoinOrderModal() {
+    document.getElementById('kyhCoinOrderForm').reset();
+    updateCoinPrice();
+    updateCoinPaymentInfo();
+    coinOrderModal.classList.add('open');
+    setTimeout(() => coinAmountInput.focus(), 50);
+  }
+  document.addEventListener('click', event => {
+    const banner = event.target.closest('[data-open-coin-order]');
+    if (!banner) return;
+    event.preventDefault();
+    openCoinOrderModal();
+  });
+  document.getElementById('kyhCoinClose').addEventListener('click', () => coinOrderModal.classList.remove('open'));
+  coinOrderModal.addEventListener('click', event => { if (event.target === coinOrderModal) coinOrderModal.classList.remove('open'); });
+  coinOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateCoinPaymentInfo));
+  document.getElementById('kyhCoinOrderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = document.getElementById('kyhCoinSubmit');
+    const file = document.getElementById('kyhCoinSlip').files[0];
+    const fd = new FormData(form);
+    const amountM = Number(fd.get('amountM'));
+    const price = calculateCoinPrice(amountM);
+    if (!price || !Number.isSafeInteger(amountM)) { alert('กรุณากรอกจำนวน Coin เป็นจำนวนเต็มตั้งแต่ 1M'); return; }
+    if (!file) { alert('กรุณาแนบสลิปโอนเงิน'); return; }
+    submit.disabled = true;
+    submit.textContent = 'กำลังส่งคำสั่งซื้อ...';
+    try {
+      const slipUrl = await uploadToCloudinary(file);
+      const response = await fetch('/api/coin-orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountM,
+          gameName: fd.get('gameName'),
+          paymentMethod: fd.get('paymentMethod'),
+          slipUrl,
+          note: fd.get('note'),
+          chatId: window.KYH_CHAT_ID || ''
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'ส่งคำสั่งซื้อ Coin ไม่สำเร็จ');
+      coinOrderModal.classList.remove('open');
+      form.reset();
+      alert(`ส่งคำสั่งซื้อ Coin สำเร็จ\\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\\nจำนวน: ${Number(result.order.coinAmountM).toLocaleString('en-US')}M C$\\nยอดชำระ: ${money(result.order.total)}\\nสถานะ: รอแอดมินตรวจสอบสลิป`);
+      if (isAdmin) loadOrders();
+    } catch (error) {
+      alert('เกิดข้อผิดพลาด: ' + error.message);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'ยืนยันสั่งซื้อ Coin';
+    }
+  });
+
   function openCheckout(id){
     if(id){ addToCart(id); }
     if(!cart.length)return;
@@ -1484,7 +1613,7 @@ applyRoleUI();
       target.innerHTML=data.orders.length?data.orders.map(o=>`
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
-          <div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`<div class="kyh-order-item">${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}<div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div></div>`).join('')}</div><b>รวม ${money(o.total)}</b>
+          ${o.orderType==='coin' ? `<div class="kyh-coin-order-line"><b>🪙 Coin Fisch</b><br>จำนวน ${Number(o.coinAmountM||o.quantity||0).toLocaleString('en-US')}M C$<br>ยอดชำระ ${money(o.total)}</div>` : `<div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`<div class="kyh-order-item">${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}<div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div></div>`).join('')}</div><b>รวม ${money(o.total)}</b>`}
           <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
