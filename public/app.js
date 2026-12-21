@@ -1334,6 +1334,13 @@ applyRoleUI();
     .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
     .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
     .kyh-relic-badge img{width:42px;height:42px;object-fit:contain;border-radius:10px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
+    .kyh-relic-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .kyh-relic-admin-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid rgba(125,211,252,.3);border-radius:10px;background:rgba(8,47,73,.65);color:#e0f2fe;min-width:0}
+    .kyh-relic-admin-item span{display:grid;gap:3px;min-width:0}.kyh-relic-admin-item b{font-size:11px}.kyh-relic-admin-item small{font-size:10px;color:#bae6fd}
+    .kyh-relic-admin-item button{font-size:10px;padding:7px 8px;border:0;border-radius:8px;color:white;font-weight:800;white-space:nowrap}
+    .kyh-relic-admin-on{background:linear-gradient(90deg,#059669,#10b981)}.kyh-relic-admin-off{background:linear-gradient(90deg,#b91c1c,#ef4444)}
+    .kyh-relic-choice.is-sold-out{opacity:.55;filter:grayscale(.85)}.kyh-relic-sold-out{color:#fca5a5!important;font-weight:800}
+    @media(max-width:420px){.kyh-relic-admin-grid{grid-template-columns:1fr}}
     .kyh-relic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:340px;overflow:auto;padding-right:3px}
     .kyh-relic-choice{display:grid;grid-template-columns:48px minmax(0,1fr) 54px;align-items:center;gap:7px;padding:8px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:linear-gradient(145deg,rgba(12,65,91,.94),rgba(8,35,62,.96));color:#e0f2fe;min-width:0}
     .kyh-relic-choice span{display:grid;gap:4px;min-width:0}.kyh-relic-choice b{font-size:11px;line-height:1.2;overflow-wrap:anywhere}.kyh-relic-choice small{font-size:10px;color:#bae6fd;white-space:nowrap}
@@ -1425,9 +1432,74 @@ applyRoleUI();
     </div>`);
   document.body.appendChild(relicOrderModal);
   const relicPriceByName = Object.fromEntries(relicPriceList);
+  let relicAvailability = Object.fromEntries(relicPriceList.map(([name]) => [name, true]));
   const relicInputs = [...relicOrderModal.querySelectorAll('[data-relic-name]')];
+  function renderRelicAvailabilityAdmin() {
+    const box = document.getElementById('kyhRelicAvailabilityControls');
+    if (!box) return;
+    box.innerHTML = relicPriceList.map(([name, price]) => {
+      const available = relicAvailability[name] !== false;
+      return `<div class="kyh-relic-admin-item"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท/ชิ้น</small></span><button type="button" class="${available?'kyh-relic-admin-on':'kyh-relic-admin-off'}" data-relic-toggle="${escapeHtml(name)}">${available?'🟢 เปิดขาย':'🔴 ปิดขาย'}</button></div>`;
+    }).join('');
+  }
+  async function loadRelicAvailability() {
+    try {
+      const response = await fetch('/api/relic-availability', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'โหลดสถานะ Relic ไม่สำเร็จ');
+      relicAvailability = Object.fromEntries(relicPriceList.map(([name]) => [name, result.availability?.[name] !== false]));
+      renderRelicAvailabilityAdmin();
+      updateRelicAvailabilityCustomer();
+    } catch (error) { console.warn(error); }
+  }
+  async function saveRelicAvailability(name, isAvailable, button) {
+    if (!isAdmin) return;
+    button.disabled = true;
+    const feedback = document.getElementById('kyhRelicAvailabilityFeedback');
+    if (feedback) feedback.textContent = 'กำลังบันทึกสถานะ...';
+    try {
+      const response = await fetch('/api/relic-availability', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: sessionStorage.getItem('queue_admin_pass') || '', name, isAvailable }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'บันทึกสถานะไม่สำเร็จ');
+      relicAvailability = Object.fromEntries(relicPriceList.map(([itemName]) => [itemName, result.availability?.[itemName] !== false]));
+      renderRelicAvailabilityAdmin();
+      updateRelicAvailabilityCustomer();
+      if (feedback) feedback.textContent = `${name}: ${isAvailable ? 'เปิดขายแล้ว' : 'ปิดขายแล้ว'}`;
+    } catch (error) {
+      if (feedback) feedback.textContent = error.message;
+      alert(error.message);
+      renderRelicAvailabilityAdmin();
+    }
+  }
+  document.getElementById('kyhRelicAvailabilityControls')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-relic-toggle]');
+    if (!button) return;
+    const name = button.dataset.relicToggle;
+    saveRelicAvailability(name, relicAvailability[name] === false, button);
+  });
+  loadRelicAvailability();
+
   function getRelicSelection() {
     return relicInputs.map(input => ({ name: input.dataset.relicName, quantity: Number(input.value) || 0 })).filter(item => Number.isSafeInteger(item.quantity) && item.quantity > 0);
+  }
+  function updateRelicAvailabilityCustomer() {
+    relicInputs.forEach(input => {
+      const available = relicAvailability[input.dataset.relicName] !== false;
+      const card = input.closest('.kyh-relic-choice');
+      input.disabled = !available;
+      if (!available) input.value = '0';
+      if (card) {
+        card.classList.toggle('is-sold-out', !available);
+        let badge = card.querySelector('.kyh-relic-sold-out');
+        if (!available && !badge) {
+          badge = document.createElement('small');
+          badge.className = 'kyh-relic-sold-out';
+          badge.textContent = 'หมดชั่วคราว';
+          card.querySelector('span:nth-of-type(2)')?.appendChild(badge);
+        } else if (available && badge) badge.remove();
+      }
+    });
+    updateRelicPrice();
   }
   function updateRelicPrice() {
     const selected = getRelicSelection();
@@ -1447,7 +1519,7 @@ applyRoleUI();
     if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
     relicOrderModal.querySelector('form').reset();
     relicInputs.forEach(input => { input.value = '0'; });
-    updateRelicPrice(); updateRelicPaymentInfo(); relicOrderModal.classList.add('open');
+    loadRelicAvailability().then(() => updateRelicAvailabilityCustomer()); updateRelicPrice(); updateRelicPaymentInfo(); relicOrderModal.classList.add('open');
   }
   relicInputs.forEach(input => input.addEventListener('input', updateRelicPrice));
   relicOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateRelicPaymentInfo));
@@ -1466,6 +1538,7 @@ applyRoleUI();
     const form = event.currentTarget, submit = document.getElementById('kyhRelicSubmit'), file = document.getElementById('kyhRelicSlip').files[0];
     const selected = getRelicSelection();
     if (!selected.length) { alert('กรุณาเลือก Relic และใส่จำนวนอย่างน้อย 1 ชิ้น'); return; }
+    if (selected.some(item => relicAvailability[item.name] === false)) { alert('มี Relic ที่ปิดขายหรือสินค้าหมดอยู่ กรุณาตรวจสอบรายการอีกครั้ง'); return; }
     if (selected.some(item => item.quantity > 10000)) { alert('จำนวนต่อ Relic ต้องไม่เกิน 10,000 ชิ้น'); return; }
     if (!file) { alert('กรุณาแนบสลิปโอนเงิน'); return; }
     const fd = new FormData(form);
@@ -1519,6 +1592,11 @@ applyRoleUI();
       <button type="button" class="kyh-primary" id="kyhSaveStoreMessage">บันทึกข้อความ</button>
       <small id="kyhStoreStatusFeedback" class="kyh-muted" aria-live="polite"></small>
     </div>
+    <hr>
+    <h2>💎 จัดการสถานะ Relic</h2>
+    <p class="kyh-muted">เปิด/ปิดรับสั่งซื้อ Relic แยกแต่ละชนิดได้ เมื่อปิด ลูกค้าจะเห็นว่าสินค้าหมดและสั่งรายการนั้นไม่ได้</p>
+    <div id="kyhRelicAvailabilityControls" class="kyh-relic-admin-grid"><p class="kyh-muted">กำลังโหลดสถานะ Relic...</p></div>
+    <small id="kyhRelicAvailabilityFeedback" class="kyh-muted" aria-live="polite"></small>
     <hr>
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
     <p class="kyh-muted">ระบบตรวจสลิปอัตโนมัติใช้ CheckSlips โดยต้องตั้งค่า CHECKSLIPS_TENANT_ID และ CHECKSLIPS_API_KEY ใน Environment ของโฮสต์ และตั้งค่าบัญชีผู้รับประจำร้านใน CheckSlips ก่อนใช้งาน หากยังไม่ตั้งค่า แอดมินยังตรวจยอดเงินจริงและยืนยันด้วยตนเองได้</p>
