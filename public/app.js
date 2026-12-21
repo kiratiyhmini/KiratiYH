@@ -1503,10 +1503,14 @@ applyRoleUI();
       renderRelicAvailabilityAdmin();
     }
   }
-  document.getElementById('kyhRelicAvailabilityControls')?.addEventListener('click', event => {
-    const button = event.target.closest('[data-relic-toggle]');
+  // The admin panel is created later in this file, so bind at document level.
+  // A listener attached directly to #kyhRelicAvailabilityControls here would
+  // never be registered because that element does not exist yet.
+  document.addEventListener('click', event => {
+    const button = event.target?.closest?.('#kyhRelicAvailabilityControls [data-relic-toggle]');
     if (!button || button.disabled) return;
     const name = button.dataset.relicToggle;
+    if (!name || !Object.prototype.hasOwnProperty.call(relicAvailability, name)) return;
     saveRelicAvailability(name, relicAvailability[name] === false);
   });
   socket.on('relic_availability_update', availability => {
@@ -1664,6 +1668,8 @@ applyRoleUI();
   } else {
     document.body.appendChild(settingsBox);
   }
+  // Render again now that the admin panel (and its Relic controls) exists.
+  renderRelicAvailabilityAdmin();
 
   async function saveStoreStatus(isOpen, message) {
     if (!isAdmin) return;
