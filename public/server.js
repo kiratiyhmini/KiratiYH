@@ -37,6 +37,8 @@ let orders = [];
 let chatThreads = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
 let storeStatus = { isOpen: true, message: '' };
+const RELIC_NAMES = ['Enchant Relic','Exalted Relic','Cosmic Relic','Twisted Relic','Invincible Relic','Song of the Deep','Hex Relic','Sovereign Relic','Crested Relic','Empyrean Relic','Santa Relic','Beach Relic','Tropical Relic','Paradise Relic','Admin Relic','Frightful Relic','Chaotic Relic','Abyssal Relic'];
+let relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, true]));
 
 function sanitizeProductForViewer(item) {
   const { ...publicProduct } = item || {};
@@ -414,6 +416,71 @@ app.post('/api/coin-orders', async (req, res) => {
   });
 });
 
+
+// Fisch Relic orders. Prices are enforced server-side; client prices are never trusted.
+const RELIC_PRICES = Object.freeze({
+  'Enchant Relic': 0.5, 'Exalted Relic': 2, 'Cosmic Relic': 2, 'Twisted Relic': 6,
+  'Invincible Relic': 10, 'Song of the Deep': 9, 'Hex Relic': 6, 'Sovereign Relic': 8,
+  'Crested Relic': 8, 'Empyrean Relic': 25, 'Santa Relic': 40, 'Beach Relic': 10,
+  'Tropical Relic': 15, 'Paradise Relic': 13, 'Admin Relic': 20, 'Frightful Relic': 50,
+  'Chaotic Relic': 7, 'Abyssal Relic': 6
+});
+
+app.get('/api/relic-availability', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ availability: relicAvailability });
+});
+
+app.put('/api/relic-availability', async (req, res) => {
+  const { password, name, isAvailable } = req.body || {};
+  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  if (!RELIC_NAMES.includes(name) || typeof isAvailable !== 'boolean') return res.status(400).json({ error: 'รายการ Relic หรือสถานะไม่ถูกต้อง' });
+  relicAvailability = { ...relicAvailability, [name]: isAvailable };
+  await saveDataToCloud();
+  io.emit('relic_availability_update', relicAvailability);
+  res.json({ success: true, availability: relicAvailability });
+});
+
+app.post('/api/relic-orders', async (req, res) => {
+  if (!storeStatus.isOpen) return res.status(423).json({ error: storeStatus.message || 'ขณะนี้ร้านปิดรับคำสั่งซื้อชั่วคราว กรุณากลับมาใหม่เมื่อร้านเปิด' });
+  const { gameName, items: rawItems, paymentMethod, slipUrl, note, chatId } = req.body || {};
+  if (!gameName || !String(gameName).trim()) return res.status(400).json({ error: 'กรุณากรอกชื่อในเกม' });
+  if (!Array.isArray(rawItems) || !rawItems.length || rawItems.length > Object.keys(RELIC_PRICES).length) return res.status(400).json({ error: 'กรุณาเลือกรายการ Relic อย่างน้อย 1 ชนิด' });
+  const quantities = new Map();
+  for (const entry of rawItems) {
+    const name = String(entry && entry.name || '');
+    const quantity = Number(entry && entry.quantity);
+    if (!Object.prototype.hasOwnProperty.call(RELIC_PRICES, name) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) return res.status(400).json({ error: 'รายการหรือจำนวน Relic ไม่ถูกต้อง' });
+    if (relicAvailability[name] === false) return res.status(409).json({ error: `${name} ขณะนี้สินค้าหมดชั่วคราว` });
+    quantities.set(name, (quantities.get(name) || 0) + quantity);
+    if (quantities.get(name) > 10000) return res.status(400).json({ error: 'จำนวน Relic ต่อชนิดต้องไม่เกิน 10,000 ชิ้น' });
+  }
+  if (!['qr', 'wallet', 'bank'].includes(paymentMethod)) return res.status(400).json({ error: 'กรุณาเลือกวิธีชำระเงิน' });
+  if (paymentMethod === 'qr' && !paymentSettings.qrImageUrl) return res.status(409).json({ error: 'ร้านค้ายังไม่ได้ตั้งค่ารูป QR PromptPay' });
+  if (paymentMethod === 'wallet' && (!paymentSettings.walletNumber || !paymentSettings.walletName)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าบัญชี Wallet ไม่ครบ' });
+  if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ' });
+  if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
+  const items = Array.from(quantities, ([productName, quantity]) => {
+    const unitPrice = RELIC_PRICES[productName];
+    return { productId: null, productName, quantity, unitPrice, total: Math.round(unitPrice * quantity * 100) / 100, imageUrl: '' };
+  });
+  const total = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
+  if (!Number.isFinite(total) || total <= 0) return res.status(400).json({ error: 'ยอดชำระไม่ถูกต้อง' });
+  const order = {
+    id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+    orderNo: 'KYH-R' + Date.now().toString().slice(-7), orderType: 'relic', createdAt: new Date().toISOString(),
+    gameName: String(gameName).trim().slice(0, 100),
+    chatId: /^[a-zA-Z0-9_-]{20,80}$/.test(String(chatId || '')) ? String(chatId) : '',
+    productId: null, productName: 'Fisch Relic',
+    quantity: items.reduce((sum, item) => sum + item.quantity, 0), unitPrice: 0, total, items,
+    paymentMethod, slipUrl: String(slipUrl), note: String(note || '').trim().slice(0, 500),
+    status: 'awaiting_review', deliveryNote: ''
+  };
+  orders.unshift(order);
+  await saveDataToCloud();
+  return res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status, total, items } });
+});
+
 app.post('/api/orders', async (req, res) => {
   if (!storeStatus.isOpen) return res.status(423).json({ error: storeStatus.message || 'ขณะนี้ร้านปิดรับคำสั่งซื้อชั่วคราว กรุณากลับมาใหม่เมื่อร้านเปิด' });
   const { gameName, items, productId, quantity, paymentMethod, slipUrl, note, chatId } = req.body || {};
@@ -484,7 +551,7 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
     return res.status(409).json({ error: 'ยังส่งมอบไม่ได้ กรุณายืนยันการรับเงินจริงก่อน' });
   }
   // Coin orders do not consume catalog product stock.
-  if (order.orderType !== 'coin') {
+  if (!['coin', 'relic'].includes(order.orderType)) {
     const stockItems = Array.isArray(order.items) ? order.items : [{ productId: order.productId, quantity: order.quantity }];
     if (order.status !== 'rejected' && status === 'rejected' && order.status !== 'delivered') {
       stockItems.forEach(item => { const product = products.find(p => p.id === item.productId); if (product) product.stock = Math.max(0, Number(product.stock || 0) + Number(item.quantity || 0)); });
@@ -582,6 +649,8 @@ async function loadDataFromCloud() {
     if (paymentRecord && paymentRecord.value) paymentSettings = { ...paymentSettings, ...paymentRecord.value };
     const storeStatusRecord = records.find(item => item && item.id === '__STORE_STATUS__');
     if (storeStatusRecord && storeStatusRecord.value) storeStatus = { isOpen: storeStatusRecord.value.isOpen !== false, message: String(storeStatusRecord.value.message || '').slice(0, 180) };
+    const relicAvailabilityRecord = records.find(item => item && item.id === '__RELIC_AVAILABILITY__');
+    if (relicAvailabilityRecord && relicAvailabilityRecord.value) relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, relicAvailabilityRecord.value[name] !== false]));
     const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
     if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
 
@@ -594,6 +663,7 @@ async function loadDataFromCloud() {
         item.id !== '__ORDERS__' &&
         item.id !== '__PAYMENT_SETTINGS__' &&
         item.id !== '__STORE_STATUS__' &&
+        item.id !== '__RELIC_AVAILABILITY__' &&
         item.id !== '__CHAT_THREADS__'
     );
   } catch (err) {
@@ -610,6 +680,7 @@ async function saveDataToCloud() {
       { id: '__ORDERS__', items: orders },
       { id: '__PAYMENT_SETTINGS__', value: paymentSettings },
       { id: '__STORE_STATUS__', value: storeStatus },
+      { id: '__RELIC_AVAILABILITY__', value: relicAvailability },
       { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
       ...queues
     ];
