@@ -454,6 +454,8 @@ app.put('/api/relic-availability', async (req, res) => {
   }
   relicAvailability = { ...relicAvailability, [name]: isAvailable };
   await saveDataToCloud();
+  io.emit('relic_availability_update', relicAvailability);
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ success: true, availability: relicAvailability });
 });
 
