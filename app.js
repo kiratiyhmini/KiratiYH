@@ -1,9 +1,57 @@
 const socket = io();
 let isAdmin = false;
+// Stable per-browser chat identity; generated locally and reused for checkout links.
+(function initKiratiChatIdentity(){
+  try {
+    let id = localStorage.getItem('kyh_customer_chat_id');
+    if (!/^[a-zA-Z0-9_-]{20,80}$/.test(id || '')) {
+      const bytes = new Uint8Array(24);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+      id = Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem('kyh_customer_chat_id', id);
+    }
+    window.KYH_CHAT_ID = id;
+  } catch (_) {
+    window.KYH_CHAT_ID = 'kyh-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+})();
 
 let queues = [];
 let products = [];
 let currentFilter = 'all';
+let currentStoreStatus = { isOpen: true, message: '' };
+
+function renderStoreStatus(status) {
+  currentStoreStatus = { isOpen: status && status.isOpen !== false, message: String(status && status.message || '') };
+  const bar = document.getElementById('storeStatusBar');
+  const value = document.getElementById('storeStatusValue');
+  const message = document.getElementById('storeStatusMessage');
+  if (!bar || !value || !message) return;
+  bar.classList.toggle('is-open', currentStoreStatus.isOpen);
+  bar.classList.toggle('is-closed', !currentStoreStatus.isOpen);
+  value.textContent = currentStoreStatus.isOpen ? 'ร้านเปิด' : 'ร้านปิด';
+  message.textContent = currentStoreStatus.message || (currentStoreStatus.isOpen ? 'ยินดีต้อนรับครับ พร้อมให้บริการ' : 'ขออภัย ขณะนี้ร้านปิดให้บริการ');
+  const closed = !currentStoreStatus.isOpen;
+  document.querySelectorAll('.kyh-buy-btn').forEach(button => {
+    const outOfStock = button.dataset.kyhOutOfStock === 'true';
+    button.disabled = closed || outOfStock;
+    button.textContent = closed ? '🔒 ร้านปิดรับออเดอร์' : (outOfStock ? 'สินค้าหมด' : '➕ เพิ่มลงตะกร้า');
+    button.title = closed ? 'ร้านปิดรับคำสั่งซื้อชั่วคราว' : '';
+  });
+  const cartButton = document.getElementById('kyhCartButton');
+  if (cartButton) {
+    cartButton.disabled = closed;
+    cartButton.textContent = closed ? '🔒 ร้านปิดรับออเดอร์' : `🛒 ตะกร้า (${document.querySelectorAll('#kyhCartItems .kyh-cart-row').length})`;
+  }
+  ['kyhCartCheckout','kyhSubmit','kyhCoinSubmit'].forEach(id => {
+    const button = document.getElementById(id);
+    if (button) button.disabled = closed || (id === 'kyhCartCheckout' && !document.querySelector('#kyhCartItems .kyh-cart-row'));
+  });
+  document.querySelectorAll('#kyhCartItems [data-cart-inc], #kyhCartItems [data-cart-dec], #kyhCartItems [data-cart-remove]').forEach(button => {
+    button.disabled = closed;
+  });
+}
 let currentProductCategory = 'all';
 let searchQuery = '';
 
@@ -658,6 +706,28 @@ function resizeImageForUpload(file, maxDimension = 1600) {
   });
 }
 
+// อัปโหลดรูปแชทโดยส่งไฟล์ต้นฉบับตรงไป Cloudinary เพื่อรองรับรูปจากมือถือ
+// (เช่น HEIC/HEIF หรือไฟล์ที่เบราว์เซอร์ถอดรหัสผ่าน canvas ไม่ได้)
+async function uploadChatImage(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) {
+    throw new Error('กรุณาเลือกไฟล์รูปภาพ');
+  }
+  const formData = new FormData();
+  const safeName = (file.name || 'chat-image').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+  formData.append('file', file, safeName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+    method: 'POST',
+    body: formData
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.secure_url) {
+    throw new Error(data.error?.message || `อัปโหลดรูปไม่สำเร็จ (HTTP ${response.status})`);
+  }
+  return data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/');
+}
+
 async function uploadToCloudinary(file) {
   const resizedBlob = await resizeImageForUpload(file, 1600);
 
@@ -922,6 +992,8 @@ socket.on('init_data', data => {
   render();
 });
 
+socket.on('store_status_update', status => renderStoreStatus(status));
+
 socket.on('update_products', data => {
   products = Array.isArray(data) ? data : [];
   renderProducts();
@@ -1095,6 +1167,9 @@ tabButtons.forEach(btn => {
   const discordBtn = document.getElementById('btnCopyDiscord');
 
   if (toggleBtn && wrap) {
+    // ปรับชื่อปุ่มติดต่อหลักตามข้อความที่ต้องการ
+    toggleBtn.textContent = 'ช่องทางติดต่อ';
+    toggleBtn.setAttribute('aria-label', 'ช่องทางติดต่อ');
     toggleBtn.addEventListener('click', function(e) {
       e.stopPropagation();
       wrap.classList.toggle('open');
@@ -1233,8 +1308,8 @@ applyRoleUI();
   };
   const style = make('style', {}, `
     .kyh-buy-btn{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:white;font-weight:700;cursor:pointer}
-    .kyh-cart-fab{position:fixed;right:16px;bottom:112px;z-index:10060;border:2px solid #fff3;border-radius:999px;padding:15px 21px;background:linear-gradient(135deg,#ffb300 0%,#ff6d00 55%,#e65100 100%);color:#fff;font-size:16px;font-weight:900;letter-spacing:.2px;text-shadow:0 1px 2px #713000;box-shadow:0 0 0 3px #ffb30033,0 8px 26px #0009,0 0 22px #ff910099;cursor:pointer;min-height:54px;white-space:nowrap}.kyh-cart-fab:active{transform:scale(.96)}@media(max-width:600px){.kyh-cart-fab{right:14px;bottom:108px;padding:14px 19px;font-size:16px}}
-    .kyh-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border:1px solid #475569;border-radius:12px;margin:8px 0;background:#1e293b}.kyh-cart-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.kyh-cart-controls button{padding:6px 10px!important;background:#334155;color:white}.kyh-cart-total{font-size:19px;font-weight:800;text-align:right;margin:14px 0}
+    .product-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.product-header h2{margin-right:auto}.kyh-cart-fab{position:static;z-index:2;flex:0 0 auto;border:2px solid #fff;border-radius:999px;padding:10px 17px;background:linear-gradient(135deg,#ffe066 0%,#ff9800 48%,#f4511e 100%);color:#241300;font-size:15px;font-weight:900;letter-spacing:.2px;text-shadow:0 1px 0 #fff8;box-shadow:0 3px 0 #a83b00,0 5px 15px #0006,0 0 16px #ffb30099;cursor:pointer;min-height:44px;white-space:nowrap}.kyh-cart-fab:active{transform:translateY(2px);box-shadow:0 1px 0 #a83b00,0 2px 8px #0006}.product-header .kyh-cart-fab{margin-left:auto}@media(max-width:600px){.product-header{gap:8px}.product-header .kyh-cart-fab{padding:9px 13px;font-size:14px;min-height:40px}}
+    .kyh-cart-row{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;padding:12px;border:1px solid #475569;border-radius:12px;margin:8px 0;background:#1e293b}.kyh-cart-thumb{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid #64748b;background:#0f172a}.kyh-cart-info{min-width:0}.kyh-cart-name{font-weight:800;overflow-wrap:anywhere;margin-bottom:4px}.kyh-cart-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}@media(max-width:420px){.kyh-cart-row{grid-template-columns:72px minmax(0,1fr);gap:9px;padding:9px}.kyh-cart-thumb{width:72px;height:72px}}.kyh-cart-controls button{padding:6px 10px!important;background:#334155;color:white}.kyh-cart-total{font-size:19px;font-weight:800;text-align:right;margin:14px 0}
     .kyh-buy-btn:disabled{opacity:.45;cursor:not-allowed}
     .kyh-modal{position:fixed;inset:0;z-index:10050;background:#020617c9;display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}
     .kyh-modal.open{display:flex}.kyh-panel{width:min(560px,100%);max-height:94vh;overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000a}
@@ -1247,8 +1322,23 @@ applyRoleUI();
     .kyh-qr{display:block;max-width:220px;max-height:220px;object-fit:contain;margin:10px auto;background:white;padding:8px;border-radius:12px}
     .kyh-admin-box{margin:18px 0;padding:16px;background:#0f172acc;border:1px solid #38bdf8;border-radius:16px;color:white}
     .kyh-order{border:1px solid #475569;border-radius:12px;padding:12px;margin:10px 0;background:#1e293b}
-    .kyh-order img{max-width:120px;display:block;border-radius:8px;margin:8px 0}
+    .kyh-order-items{display:grid;gap:9px;margin:12px 0}.kyh-order-item{display:grid;grid-template-columns:104px minmax(0,1fr);gap:11px;align-items:center;padding:9px;border:1px solid #475569;border-radius:10px;background:#172538}.kyh-order-product-img,.kyh-order-product-noimg{width:104px;height:104px;object-fit:contain;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0b1220;border:1px solid #64748b;color:#94a3b8;font-size:12px}.kyh-order-item-info{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}.kyh-order-item-info strong{color:#7dd3fc}.kyh-order-delete{background:#b91c1c!important;color:#fff!important}.kyh-store-status-controls{display:grid;gap:10px}.kyh-store-status-actions{display:flex;flex-wrap:wrap;gap:8px}.kyh-store-status-controls input{width:100%;padding:11px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:white}.kyh-store-status-controls button:disabled{opacity:.55}@media(max-width:420px){.kyh-order-item{grid-template-columns:88px minmax(0,1fr);gap:8px;padding:7px}.kyh-order-product-img,.kyh-order-product-noimg{width:88px;height:88px}}
     .kyh-muted{font-size:13px;color:#cbd5e1}.kyh-status{color:#fde68a;font-weight:700}
+    .kyh-coin-panel{background:radial-gradient(ellipse at top,#075985 0%,#0f172a 62%);border-color:#67e8f9}
+    .kyh-coin-heading{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .kyh-coin-heading h2{margin:0 0 3px}.kyh-coin-heading p{margin:0;color:#bae6fd;font-size:13px}
+    .kyh-coin-badge{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#fef08a,#f59e0b);font-size:28px;box-shadow:0 0 22px #fbbf2466}
+    .kyh-coin-rate{padding:12px;border-radius:14px;background:#082f49;border:1px solid #0ea5e9;margin:10px 0 14px}
+    .kyh-coin-rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;color:#e0f2fe;font-size:13px}
+    .kyh-coin-total{margin:12px 0;padding:14px;border-radius:14px;background:linear-gradient(110deg,#082f49,#164e63);border:1px solid #22d3ee;display:grid;gap:4px}
+    .kyh-coin-total span{font-size:13px;color:#bae6fd}.kyh-coin-total strong{font-size:30px;color:#fde047;text-shadow:0 0 14px #facc1566}.kyh-coin-total small{color:#bae6fd}
+    .kyh-coin-order-line{padding:12px;border:1px solid #fbbf24;border-radius:12px;background:linear-gradient(120deg,#422006,#1e293b);color:#fef3c7;margin:10px 0}
+    .kyh-relic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:340px;overflow:auto;padding-right:3px}
+    .kyh-relic-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid rgba(125,211,252,.35);border-radius:11px;background:rgba(8,47,73,.72);color:#e0f2fe}
+    .kyh-relic-choice span{display:grid;gap:3px;min-width:0}.kyh-relic-choice b{font-size:12px}.kyh-relic-choice small{font-size:11px;color:#bae6fd}
+    .kyh-relic-choice input{width:66px;min-width:58px;padding:8px 5px;text-align:center;border-radius:8px;border:1px solid #38bdf8;background:#082f49;color:#fff;font-weight:800}
+    @media(max-width:420px){.kyh-relic-grid{gap:6px}.kyh-relic-choice{padding:7px}.kyh-relic-choice b{font-size:11px}.kyh-relic-choice input{width:55px}}
+    @media(max-width:420px){.kyh-coin-rate-grid{font-size:12px}.kyh-coin-total strong{font-size:27px}}
   `);
   document.head.appendChild(style);
 
@@ -1272,30 +1362,164 @@ applyRoleUI();
       </form>
     </div>`);
   document.body.appendChild(modal);
+
+  // KYH Coin Fisch order modal — launched directly from the homepage Coin banner.
+  const coinOrderModal = make('div', { class: 'kyh-modal', id: 'kyhCoinOrderModal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kyhCoinTitle' }, `
+    <div class="kyh-panel kyh-coin-panel">
+      <div class="kyh-coin-heading"><span class="kyh-coin-badge">🪙</span><div><h2 id="kyhCoinTitle">สั่งซื้อ Coin Fisch</h2><p>กรอกจำนวน C$ ที่ต้องการ ระบบคำนวณราคาให้อัตโนมัติ</p></div></div>
+      <div class="kyh-coin-rate">
+        <b>เรทราคา</b>
+        <div class="kyh-coin-rate-grid">
+          <span>1M = 1 บาท</span><span>50M = 35 บาท</span><span>100M = 70 บาท</span><span>ทุก 50M ลด 15 บาท</span>
+        </div>
+      </div>
+      <form id="kyhCoinOrderForm">
+        <label>จำนวน Coin (หน่วยล้าน C$) *</label>
+        <input id="kyhCoinAmountM" name="amountM" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="เช่น 1, 50, 100, 500" required>
+        <div class="kyh-coin-total"><span>ยอดที่ต้องชำระ</span><strong id="kyhCoinPrice">฿0</strong><small id="kyhCoinBreakdown">กรอกจำนวน Coin เพื่อคำนวณราคา</small></div>
+        <label>ชื่อในเกม Fisch / Roblox *</label>
+        <input name="gameName" maxlength="100" required placeholder="กรอกชื่อผู้เล่นสำหรับรับ Coin">
+        <label>เลือกวิธีชำระเงิน *</label>
+        <div class="kyh-pay-choice">
+          <label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label>
+          <label><input type="radio" name="paymentMethod" value="wallet"> 👛 Wallet</label>
+          <label><input type="radio" name="paymentMethod" value="bank"> 🏦 ธนาคาร</label>
+        </div>
+        <div id="kyhCoinPaymentInfo" class="kyh-pay-info"></div>
+        <label>แนบสลิปโอนเงิน *</label><input id="kyhCoinSlip" type="file" accept="image/*" required>
+        <label>หมายเหตุ (ไม่บังคับ)</label><textarea name="note" rows="2" maxlength="500" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+        <div class="kyh-actions"><button class="kyh-primary" type="submit" id="kyhCoinSubmit">ยืนยันสั่งซื้อ Coin</button><button class="kyh-secondary" type="button" id="kyhCoinClose">ปิด</button></div>
+        <p class="kyh-muted">หลังส่งคำสั่งซื้อ แอดมินจะตรวจสอบสลิปและยืนยันยอดก่อนส่ง Coin ให้ในเกม</p>
+      </form>
+    </div>`);
+  document.body.appendChild(coinOrderModal);
+
+
+  // Relic Fisch order modal — customer can select multiple relics and enter quantities.
+  const relicPriceList = [
+    ['Enchant Relic', 0.5], ['Exalted Relic', 2], ['Cosmic Relic', 2], ['Twisted Relic', 6],
+    ['Invincible Relic', 10], ['Song of the Deep', 9], ['Hex Relic', 6], ['Sovereign Relic', 8],
+    ['Crested Relic', 8], ['Empyrean Relic', 25], ['Santa Relic', 40], ['Beach Relic', 10],
+    ['Tropical Relic', 15], ['Paradise Relic', 13], ['Admin Relic', 20], ['Frightful Relic', 50],
+    ['Chaotic Relic', 7], ['Abyssal Relic', 6]
+  ];
+  const relicOrderModal = make('div', { class: 'kyh-modal', id: 'kyhRelicOrderModal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kyhRelicTitle' }, `
+    <div class="kyh-panel kyh-coin-panel kyh-relic-panel">
+      <div class="kyh-coin-heading"><span class="kyh-coin-badge">💎</span><div><h2 id="kyhRelicTitle">สั่งซื้อ Relic Fisch</h2><p>เลือก Relic ที่ต้องการและใส่จำนวนได้เอง</p></div></div>
+      <div class="kyh-coin-rate"><b>เลือกรายการและจำนวน</b><div class="kyh-relic-grid">
+        ${relicPriceList.map(([name, price]) => `<label class="kyh-relic-choice"><span><b>${escapeHtml(name)}</b><small>${price.toLocaleString('th-TH')} บาท / ชิ้น</small></span><input type="number" min="0" max="10000" step="1" inputmode="numeric" value="0" data-relic-name="${escapeHtml(name)}" aria-label="จำนวน ${escapeHtml(name)}"></label>`).join('')}
+      </div></div>
+      <div class="kyh-coin-total"><span>ยอดที่ต้องชำระ</span><strong id="kyhRelicPrice">฿0</strong><small id="kyhRelicBreakdown">ใส่จำนวน Relic อย่างน้อย 1 รายการ</small></div>
+      <form id="kyhRelicOrderForm">
+        <label>ชื่อในเกม Fisch / Roblox *</label><input name="gameName" maxlength="100" required placeholder="กรอกชื่อผู้เล่นสำหรับรับ Relic">
+        <label>เลือกวิธีชำระเงิน *</label>
+        <div class="kyh-pay-choice"><label><input type="radio" name="paymentMethod" value="qr" checked> 📱 QR Code</label><label><input type="radio" name="paymentMethod" value="wallet"> 👛 Wallet</label><label><input type="radio" name="paymentMethod" value="bank"> 🏦 ธนาคาร</label></div>
+        <div id="kyhRelicPaymentInfo" class="kyh-pay-info"></div>
+        <label>แนบสลิปโอนเงิน *</label><input id="kyhRelicSlip" type="file" accept="image/*" required>
+        <label>หมายเหตุ (ไม่บังคับ)</label><textarea name="note" rows="2" maxlength="500" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+        <div class="kyh-actions"><button class="kyh-primary" type="submit" id="kyhRelicSubmit">ยืนยันสั่งซื้อ Relic</button><button class="kyh-secondary" type="button" id="kyhRelicClose">ปิด</button></div>
+        <p class="kyh-muted">หลังส่งคำสั่งซื้อ แอดมินจะตรวจสอบสลิปและยืนยันยอดก่อนส่ง Relic ให้ในเกม</p>
+      </form>
+    </div>`);
+  document.body.appendChild(relicOrderModal);
+  const relicPriceByName = Object.fromEntries(relicPriceList);
+  const relicInputs = [...relicOrderModal.querySelectorAll('[data-relic-name]')];
+  function getRelicSelection() {
+    return relicInputs.map(input => ({ name: input.dataset.relicName, quantity: Number(input.value) || 0 })).filter(item => Number.isSafeInteger(item.quantity) && item.quantity > 0);
+  }
+  function updateRelicPrice() {
+    const selected = getRelicSelection();
+    const total = selected.reduce((sum, item) => sum + relicPriceByName[item.name] * item.quantity, 0);
+    document.getElementById('kyhRelicPrice').textContent = money(total);
+    document.getElementById('kyhRelicBreakdown').textContent = selected.length ? selected.map(item => `${item.name} × ${item.quantity}`).join(' · ') : 'ใส่จำนวน Relic อย่างน้อย 1 รายการ';
+    document.getElementById('kyhRelicSubmit').disabled = !currentStoreStatus.isOpen || !selected.length;
+  }
+  function updateRelicPaymentInfo() {
+    const method = relicOrderModal.querySelector('[name="paymentMethod"]:checked')?.value || 'qr';
+    const box = document.getElementById('kyhRelicPaymentInfo');
+    if (method === 'qr') box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    else if (method === 'wallet') box.innerHTML = `<b>ชำระผ่าน Wallet</b><p>เบอร์ Wallet: <b>${escapeHtml(paymentConfig.walletNumber || 'ยังไม่ได้ตั้งค่า')}</b></p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.walletName || 'ยังไม่ได้ตั้งค่า')}</p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    else box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName || 'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName || 'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber || 'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+  }
+  function openRelicOrderModal() {
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    relicOrderModal.querySelector('form').reset();
+    relicInputs.forEach(input => { input.value = '0'; });
+    updateRelicPrice(); updateRelicPaymentInfo(); relicOrderModal.classList.add('open');
+  }
+  relicInputs.forEach(input => input.addEventListener('input', updateRelicPrice));
+  relicOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateRelicPaymentInfo));
+  document.addEventListener('click', event => {
+    const banner = event.target.closest('[data-open-relic-order]');
+    if (!banner) return;
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    openRelicOrderModal();
+  });
+  document.getElementById('kyhRelicClose').addEventListener('click', () => relicOrderModal.classList.remove('open'));
+  relicOrderModal.addEventListener('click', event => { if (event.target === relicOrderModal) relicOrderModal.classList.remove('open'); });
+  document.getElementById('kyhRelicOrderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { alert(currentStoreStatus.message || 'ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    const form = event.currentTarget, submit = document.getElementById('kyhRelicSubmit'), file = document.getElementById('kyhRelicSlip').files[0];
+    const selected = getRelicSelection();
+    if (!selected.length) { alert('กรุณาเลือก Relic และใส่จำนวนอย่างน้อย 1 ชิ้น'); return; }
+    if (selected.some(item => item.quantity > 10000)) { alert('จำนวนต่อ Relic ต้องไม่เกิน 10,000 ชิ้น'); return; }
+    if (!file) { alert('กรุณาแนบสลิปโอนเงิน'); return; }
+    const fd = new FormData(form);
+    submit.disabled = true; submit.textContent = 'กำลังส่งคำสั่งซื้อ...';
+    try {
+      const slipUrl = await uploadToCloudinary(file);
+      const response = await fetch('/api/relic-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: selected, gameName: fd.get('gameName'), paymentMethod: fd.get('paymentMethod'), slipUrl, note: fd.get('note'), chatId: window.KYH_CHAT_ID || '' }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'ส่งคำสั่งซื้อ Relic ไม่สำเร็จ');
+      relicOrderModal.classList.remove('open'); form.reset(); relicInputs.forEach(input => { input.value = '0'; }); updateRelicPrice();
+      alert(`ส่งคำสั่งซื้อ Relic สำเร็จ\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\n${selected.map(item => `${item.name} × ${item.quantity}`).join('\n')}\nยอดชำระ: ${money(result.order.total)}\nสถานะ: รอแอดมินตรวจสอบสลิป`);
+      if (isAdmin) loadOrders();
+    } catch (error) { alert('เกิดข้อผิดพลาด: ' + error.message); }
+    finally { submit.disabled = false; submit.textContent = 'ยืนยันสั่งซื้อ Relic'; updateRelicPrice(); }
+  });
+
   const cartModal = make('div',{class:'kyh-modal',id:'kyhCart'},`<div class="kyh-panel"><h2>🛒 ตะกร้าสินค้าของคุณ</h2><div id="kyhCartItems"></div><div id="kyhCartTotal" class="kyh-cart-total"></div><div class="kyh-actions"><button class="kyh-primary" id="kyhCartCheckout" type="button">ดำเนินการชำระเงิน</button><button class="kyh-secondary" id="kyhCartClear" type="button">ล้างตะกร้า</button><button class="kyh-secondary" id="kyhCartClose" type="button">ปิด</button></div></div>`);
   document.body.appendChild(cartModal);
-  const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)'); document.body.appendChild(cartButton);
+  const cartButton=make('button',{type:'button',class:'kyh-cart-fab',id:'kyhCartButton'},'🛒 ตะกร้า (0)');
+  const productHeader=document.querySelector('.product-section .product-header');
+  if(productHeader) productHeader.appendChild(cartButton); else { const productSectionFallback=document.querySelector('.product-section'); if(productSectionFallback) productSectionFallback.prepend(cartButton); else document.body.appendChild(cartButton); }
   function productById(id){ return products.find(p=>String(p.id)===String(id)); }
   function cartCount(){ return cart.reduce((n,x)=>n+Number(x.quantity||0),0); }
-  function updateCartButton(){ cartButton.textContent=`🛒 ตะกร้า (${cartCount()})`; }
-  function addToCart(id){ const p=productById(id); if(!p)return; const row=cart.find(x=>String(x.productId)===String(id)); if(row)row.quantity=Math.min(20,row.quantity+1); else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
+  function updateCartButton(){ cartButton.textContent=currentStoreStatus.isOpen?`🛒 ตะกร้า (${cartCount()})`:'🔒 ร้านปิดรับออเดอร์'; cartButton.disabled=!currentStoreStatus.isOpen; }
+  function addToCart(id){ if(!currentStoreStatus.isOpen){showToast(currentStoreStatus.message||'🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว');return;} const p=productById(id); if(!p)return; const stock=Math.max(0,Number(p.stock)||0); const row=cart.find(x=>String(x.productId)===String(id)); const next=(row?Number(row.quantity)||0:0)+1; if(stock<1){showToast('สินค้าหมดสต๊อกแล้ว');return;} if(next>stock){showToast(`สินค้าเหลือเพียง ${stock} ชิ้น`);return;} if(next>20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;} if(row)row.quantity=next; else cart.push({productId:id,quantity:1}); saveCart(); showToast('เพิ่มสินค้าลงตะกร้าแล้ว'); }
   function renderCart(){
     const host=document.getElementById('kyhCartItems');
     cart=cart.filter(x=>productById(x.productId));
     if(!cart.length){host.innerHTML='<p class="kyh-muted">ยังไม่มีสินค้าในตะกร้า</p>';document.getElementById('kyhCartTotal').textContent='';document.getElementById('kyhCartCheckout').disabled=true;saveCart();return;}
     let total=0;
-    host.innerHTML=cart.map(row=>{const p=productById(row.productId);const price=Number(String(p.price||'').replace(/[^0-9.]/g,''))||0;const line=price*row.quantity;total+=line;return `<div class="kyh-cart-row"><div><b>${escapeHtml(p.name)}</b><div class="kyh-muted">${escapeHtml(p.price)} × ${row.quantity} = ${money(line)}</div><div class="kyh-muted">คงเหลือ ${Number(p.stock||0)}</div></div><div class="kyh-cart-controls"><button type="button" data-cart-dec="${escapeHtml(row.productId)}">−</button><b>${row.quantity}</b><button type="button" data-cart-inc="${escapeHtml(row.productId)}">+</button><button type="button" data-cart-remove="${escapeHtml(row.productId)}">ลบ</button></div></div>`;}).join('');
-    document.getElementById('kyhCartTotal').textContent='รวม '+money(total);document.getElementById('kyhCartCheckout').disabled=false;
+    host.innerHTML=cart.map(row=>{const p=productById(row.productId);const price=Number(String(p.price||'').replace(/[^0-9.]/g,''))||0;const line=price*row.quantity;total+=line;return `<div class="kyh-cart-row"><img class="kyh-cart-thumb" src="${escapeHtml(optimizeCloudinaryDisplayUrl(p.image))}" alt="${escapeHtml(p.name)}" loading="lazy"><div class="kyh-cart-info"><div class="kyh-cart-name">${escapeHtml(p.name)}</div><div class="kyh-muted">${escapeHtml(p.price)} × ${row.quantity} = ${money(line)}</div><div class="kyh-muted">คงเหลือ ${Number(p.stock||0)}</div><div class="kyh-cart-controls"><button type="button" data-cart-dec="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>−</button><b>${row.quantity}</b><button type="button" data-cart-inc="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>+</button><button type="button" data-cart-remove="${escapeHtml(row.productId)}" ${currentStoreStatus.isOpen?"":"disabled"}>ลบ</button></div></div></div>`;}).join('');
+    document.getElementById('kyhCartTotal').textContent='รวม '+money(total);document.getElementById('kyhCartCheckout').disabled=!currentStoreStatus.isOpen;
   }
   cartButton.onclick=()=>{renderCart();cartModal.classList.add('open')};
   document.getElementById('kyhCartClose').onclick=()=>cartModal.classList.remove('open');
   cartModal.addEventListener('click',e=>{if(e.target===cartModal)cartModal.classList.remove('open')});
-  document.getElementById('kyhCartItems').addEventListener('click',e=>{const id=e.target.dataset.cartInc||e.target.dataset.cartDec||e.target.dataset.cartRemove;if(!id)return;const row=cart.find(x=>String(x.productId)===String(id));if(!row)return;if(e.target.dataset.cartInc)row.quantity=Math.min(20,row.quantity+1);if(e.target.dataset.cartDec)row.quantity-=1;if(e.target.dataset.cartRemove||row.quantity<1)cart=cart.filter(x=>String(x.productId)!==String(id));saveCart();renderCart();});
+  document.getElementById('kyhCartItems').addEventListener('click',e=>{const id=e.target.dataset.cartInc||e.target.dataset.cartDec||e.target.dataset.cartRemove;if(!id)return;const row=cart.find(x=>String(x.productId)===String(id));if(!row)return;if(e.target.dataset.cartInc){const p=productById(id);const stock=Math.max(0,Number(p&&p.stock)||0);if(row.quantity>=stock){showToast(stock<1?'สินค้าหมดสต๊อกแล้ว':`สินค้าเหลือเพียง ${stock} ชิ้น`);return;}if(row.quantity>=20){showToast('เลือกได้ไม่เกิน 20 ชิ้นต่อสินค้า');return;}row.quantity++;}if(e.target.dataset.cartDec)row.quantity-=1;if(e.target.dataset.cartRemove||row.quantity<1)cart=cart.filter(x=>String(x.productId)!==String(id));saveCart();renderCart();});
   document.getElementById('kyhCartClear').onclick=()=>{if(confirm('ล้างสินค้าทั้งหมดในตะกร้า?')){cart=[];saveCart();renderCart();}};
   document.getElementById('kyhCartCheckout').onclick=()=>{if(!cart.length)return;cartModal.classList.remove('open');openCheckout();};
 
   const settingsBox = make('section',{class:'kyh-admin-box admin-only',id:'kyhAdminPanel'},`
+    <h2>🏪 จัดการสถานะร้านค้า</h2>
+    <div class="kyh-store-status-controls">
+      <p class="kyh-muted">เลือกเปิดหรือปิดร้านด้วยตนเอง ไม่ต้องกำหนดเวลา ระบบจะแสดงผลให้ลูกค้าทันที</p>
+      <div class="kyh-store-status-actions">
+        <button type="button" class="kyh-primary" id="kyhStoreOpenBtn">🟢 เปิดร้าน</button>
+        <button type="button" class="kyh-secondary" id="kyhStoreCloseBtn">🔴 ปิดร้าน</button>
+      </div>
+      <label for="kyhStoreStatusMessage">ข้อความแจ้งลูกค้า (ไม่บังคับ)</label>
+      <input id="kyhStoreStatusMessage" type="text" maxlength="180" placeholder="เช่น วันนี้เปิดช้า / พักร้านชั่วคราว">
+      <button type="button" class="kyh-primary" id="kyhSaveStoreMessage">บันทึกข้อความ</button>
+      <small id="kyhStoreStatusFeedback" class="kyh-muted" aria-live="polite"></small>
+    </div>
+    <hr>
     <h2>📦 จัดการคำสั่งซื้อและการชำระเงิน</h2>
+    <p class="kyh-muted">ระบบตรวจสลิปอัตโนมัติใช้ CheckSlips โดยต้องตั้งค่า CHECKSLIPS_TENANT_ID และ CHECKSLIPS_API_KEY ใน Environment ของโฮสต์ และตั้งค่าบัญชีผู้รับประจำร้านใน CheckSlips ก่อนใช้งาน หากยังไม่ตั้งค่า แอดมินยังตรวจยอดเงินจริงและยืนยันด้วยตนเองได้</p>
     <details><summary style="cursor:pointer;color:#7dd3fc;font-weight:700">ตั้งค่า QR และบัญชีธนาคาร</summary>
       <form id="kyhSettingsForm">
         <label>รูป QR PromptPay</label><input id="kyhQrUpload" type="file" accept="image/*"><input name="qrImageUrl" type="url" placeholder="URL รูป QR (ระบบเติมให้อัตโนมัติเมื่ออัปโหลด)">
@@ -1308,11 +1532,49 @@ applyRoleUI();
         <button class="kyh-primary" type="submit">บันทึกช่องทางชำระเงิน</button>
       </form>
     </details>
-    <div style="margin-top:14px"><button class="kyh-primary" id="kyhRefreshOrders" type="button">รีเฟรชคำสั่งซื้อ</button></div>
+    <div class="kyh-refresh-orders-wrap"><button class="kyh-refresh-orders-btn" id="kyhRefreshOrders" type="button"><span class="kyh-refresh-orders-icon" aria-hidden="true">↻</span><span>รีเฟรชคำสั่งซื้อ</span></button><span class="kyh-refresh-orders-hint">กดเพื่อโหลดรายการล่าสุด</span></div>
     <div id="kyhOrders"><p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p></div>
   `);
   const productSection = document.querySelector('.product-section');
-  if (productSection) productSection.appendChild(settingsBox);
+  // Keep admin order/payment tools and the customer inbox ABOVE the product categories.
+  // settingsBox contains the inbox too, so moving this one section moves both together.
+  if (productSection && productSection.parentNode) {
+    productSection.parentNode.insertBefore(settingsBox, productSection);
+  } else {
+    document.body.appendChild(settingsBox);
+  }
+
+  async function saveStoreStatus(isOpen, message) {
+    if (!isAdmin) return;
+    const feedback = document.getElementById('kyhStoreStatusFeedback');
+    const buttons = ['kyhStoreOpenBtn','kyhStoreCloseBtn','kyhSaveStoreMessage'].map(id => document.getElementById(id));
+    buttons.forEach(button => { if (button) button.disabled = true; });
+    if (feedback) feedback.textContent = 'กำลังบันทึก...';
+    try {
+      const response = await fetch('/api/store-status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: sessionStorage.getItem('queue_admin_pass') || '', isOpen, message: String(message || '').trim() }) });
+      const raw = await response.text();
+      let result; try { result = JSON.parse(raw); } catch (_) { throw new Error(`เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON (HTTP ${response.status}) กรุณาตรวจสอบว่า Deploy server.js เวอร์ชันล่าสุดแล้ว`); }
+      if (!response.ok) throw new Error(result.error || 'บันทึกสถานะไม่สำเร็จ');
+      renderStoreStatus(result.storeStatus);
+      const input = document.getElementById('kyhStoreStatusMessage'); if (input) input.value = result.storeStatus.message || '';
+      if (feedback) feedback.textContent = 'บันทึกสถานะร้านค้าแล้ว';
+      showToast(isOpen ? '🟢 เปิดร้านแล้ว' : '🔴 ปิดร้านแล้ว');
+    } catch (error) { if (feedback) feedback.textContent = error.message; alert(error.message); }
+    finally { buttons.forEach(button => { if (button) button.disabled = false; }); }
+  }
+  document.getElementById('kyhStoreOpenBtn').addEventListener('click', () => saveStoreStatus(true, document.getElementById('kyhStoreStatusMessage').value));
+  document.getElementById('kyhStoreCloseBtn').addEventListener('click', () => saveStoreStatus(false, document.getElementById('kyhStoreStatusMessage').value));
+  document.getElementById('kyhSaveStoreMessage').addEventListener('click', () => saveStoreStatus(currentStoreStatus.isOpen, document.getElementById('kyhStoreStatusMessage').value));
+  async function loadStoreStatus() {
+    try {
+      const response = await fetch('/api/store-status', { cache: 'no-store' });
+      const raw = await response.text();
+      let status; try { status = JSON.parse(raw); } catch (_) { throw new Error(`โหลดสถานะร้านค้าไม่ได้: เซิร์ฟเวอร์ตอบ HTML แทน JSON (HTTP ${response.status})`); }
+      if (!response.ok) throw new Error(status.error || 'โหลดสถานะร้านค้าไม่สำเร็จ');
+      renderStoreStatus(status);
+      const input = document.getElementById('kyhStoreStatusMessage'); if (input) input.value = status.message || '';
+    } catch (error) { console.warn(error); }
+  }
 
   async function loadPaymentSettings(){
     try { const r=await fetch('/api/payment-settings'); paymentConfig=await r.json(); }
@@ -1329,9 +1591,99 @@ applyRoleUI();
       box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName||'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName||'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber||'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions?`<p>${escapeHtml(paymentConfig.instructions)}</p>`:''}`;
     }
   }
+
+  function calculateCoinPrice(amountM) {
+    const n = Number(amountM);
+    if (!Number.isSafeInteger(n) || n < 1) return 0;
+    return Math.round((n - 15 * Math.floor(n / 50)) * 100) / 100;
+  }
+  const coinAmountInput = document.getElementById('kyhCoinAmountM');
+  const coinPriceOutput = document.getElementById('kyhCoinPrice');
+  const coinBreakdown = document.getElementById('kyhCoinBreakdown');
+  function updateCoinPrice() {
+    const amountM = Number(coinAmountInput.value);
+    const price = calculateCoinPrice(amountM);
+    coinPriceOutput.textContent = money(price);
+    coinBreakdown.textContent = amountM >= 1 && Number.isSafeInteger(amountM)
+      ? `${amountM.toLocaleString('en-US')}M C$ · หักส่วนลด ${Math.floor(amountM / 50) * 15} บาท`
+      : 'กรอกจำนวนเต็มตั้งแต่ 1M ขึ้นไป';
+  }
+  coinAmountInput.addEventListener('input', updateCoinPrice);
+  function updateCoinPaymentInfo() {
+    const method = coinOrderModal.querySelector('[name="paymentMethod"]:checked')?.value || 'qr';
+    const box = document.getElementById('kyhCoinPaymentInfo');
+    if (method === 'qr') {
+      box.innerHTML = `<b>ชำระด้วย QR PromptPay</b>${paymentConfig.qrImageUrl ? `<img class="kyh-qr" src="${escapeHtml(paymentConfig.qrImageUrl)}" alt="QR สำหรับชำระเงิน">` : '<p class="kyh-muted">ร้านค้ายังไม่ได้ตั้งค่ารูป QR กรุณาติดต่อแอดมิน</p>'}${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    } else if (method === 'wallet') {
+      box.innerHTML = `<b>ชำระผ่าน Wallet</b><p>เบอร์ Wallet: <b>${escapeHtml(paymentConfig.walletNumber || 'ยังไม่ได้ตั้งค่า')}</b></p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.walletName || 'ยังไม่ได้ตั้งค่า')}</p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    } else {
+      box.innerHTML = `<b>โอนผ่านบัญชีธนาคาร</b><p>ธนาคาร: ${escapeHtml(paymentConfig.bankName || 'ยังไม่ได้ตั้งค่า')}</p><p>ชื่อบัญชี: ${escapeHtml(paymentConfig.accountName || 'ยังไม่ได้ตั้งค่า')}</p><p>เลขบัญชี: <b>${escapeHtml(paymentConfig.accountNumber || 'ยังไม่ได้ตั้งค่า')}</b></p>${paymentConfig.instructions ? `<p>${escapeHtml(paymentConfig.instructions)}</p>` : ''}`;
+    }
+  }
+  function openCoinOrderModal() {
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    document.getElementById('kyhCoinOrderForm').reset();
+    updateCoinPrice();
+    updateCoinPaymentInfo();
+    coinOrderModal.classList.add('open');
+    setTimeout(() => coinAmountInput.focus(), 50);
+  }
+  document.addEventListener('click', event => {
+    const banner = event.target.closest('[data-open-coin-order]');
+    if (!banner) return;
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { showToast(currentStoreStatus.message || '🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    openCoinOrderModal();
+  });
+  document.getElementById('kyhCoinClose').addEventListener('click', () => coinOrderModal.classList.remove('open'));
+  coinOrderModal.addEventListener('click', event => { if (event.target === coinOrderModal) coinOrderModal.classList.remove('open'); });
+  coinOrderModal.querySelectorAll('[name="paymentMethod"]').forEach(input => input.addEventListener('change', updateCoinPaymentInfo));
+  document.getElementById('kyhCoinOrderForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentStoreStatus.isOpen) { alert(currentStoreStatus.message || 'ร้านปิดรับคำสั่งซื้อชั่วคราว'); return; }
+    const form = event.currentTarget;
+    const submit = document.getElementById('kyhCoinSubmit');
+    const file = document.getElementById('kyhCoinSlip').files[0];
+    const fd = new FormData(form);
+    const amountM = Number(fd.get('amountM'));
+    const price = calculateCoinPrice(amountM);
+    if (!price || !Number.isSafeInteger(amountM)) { alert('กรุณากรอกจำนวน Coin เป็นจำนวนเต็มตั้งแต่ 1M'); return; }
+    if (!file) { alert('กรุณาแนบสลิปโอนเงิน'); return; }
+    submit.disabled = true;
+    submit.textContent = 'กำลังส่งคำสั่งซื้อ...';
+    try {
+      const slipUrl = await uploadToCloudinary(file);
+      const response = await fetch('/api/coin-orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountM,
+          gameName: fd.get('gameName'),
+          paymentMethod: fd.get('paymentMethod'),
+          slipUrl,
+          note: fd.get('note'),
+          chatId: window.KYH_CHAT_ID || ''
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'ส่งคำสั่งซื้อ Coin ไม่สำเร็จ');
+      coinOrderModal.classList.remove('open');
+      form.reset();
+      alert(`ส่งคำสั่งซื้อ Coin สำเร็จ\\nเลขที่คำสั่งซื้อ: ${result.order.orderNo}\\nจำนวน: ${Number(result.order.coinAmountM).toLocaleString('en-US')}M C$\\nยอดชำระ: ${money(result.order.total)}\\nสถานะ: รอแอดมินตรวจสอบสลิป`);
+      if (isAdmin) loadOrders();
+    } catch (error) {
+      alert('เกิดข้อผิดพลาด: ' + error.message);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'ยืนยันสั่งซื้อ Coin';
+    }
+  });
+
   function openCheckout(id){
-    if(id){ const p=productById(id); if(!p)return; const existing=cart.find(x=>String(x.productId)===String(id)); if(existing)existing.quantity=Math.min(20,existing.quantity+1);else cart.push({productId:id,quantity:1}); saveCart(); }
+    if(!currentStoreStatus.isOpen){showToast(currentStoreStatus.message||'🔒 ร้านปิดรับคำสั่งซื้อชั่วคราว');return;}
+    if(id){ addToCart(id); }
     if(!cart.length)return;
+    for(const row of cart){const p=productById(row.productId);if(!p||Number(row.quantity)>Math.max(0,Number(p.stock)||0)){alert(`สต๊อกสินค้า ${p?p.name:'บางรายการ'} ไม่เพียงพอ กรุณาปรับจำนวนในตะกร้า`);renderCart();return;}}
     checkoutProduct=null;
     const summary=cart.map(row=>{const p=productById(row.productId);return `<div>${escapeHtml(p.name)} × ${row.quantity} = ${money((Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity)}</div>`;}).join('');
     const total=cart.reduce((sum,row)=>{const p=productById(row.productId);return sum+(Number(String(p.price||'').replace(/[^0-9.]/g,''))||0)*row.quantity;},0);
@@ -1344,6 +1696,7 @@ applyRoleUI();
   modal.querySelectorAll('[name="paymentMethod"]').forEach(el=>el.addEventListener('change',updatePaymentInfo));
   document.getElementById('kyhOrderForm').addEventListener('submit',async e=>{
     e.preventDefault();
+    if(!currentStoreStatus.isOpen){alert(currentStoreStatus.message||'ร้านปิดรับคำสั่งซื้อชั่วคราว');return;}
     if(!cart.length)return;
     const form=e.currentTarget, btn=document.getElementById('kyhSubmit'), file=document.getElementById('kyhSlip').files[0];
     if(!file){alert('กรุณาแนบสลิป');return}
@@ -1351,7 +1704,7 @@ applyRoleUI();
     try{
       const slipUrl=await uploadToCloudinary(file);
       const fd=new FormData(form);
-      const payload={gameName:fd.get('gameName'),quantity:Number(fd.get('quantity')),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),productId:checkoutProduct.id};
+      const payload={gameName:fd.get('gameName'),items:cart.map(row=>({productId:row.productId,quantity:Number(row.quantity)})),paymentMethod:fd.get('paymentMethod'),slipUrl,note:fd.get('note'),chatId:window.KYH_CHAT_ID||''};
       const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||'ไม่สามารถส่งคำสั่งซื้อได้');
@@ -1367,34 +1720,69 @@ applyRoleUI();
     if(!isAdmin){target.innerHTML='<p class="kyh-muted">เข้าสู่ระบบแอดมินเพื่อดูคำสั่งซื้อ</p>';return}
     try{
       const r=await fetch('/api/admin/orders',{headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
-      if(!r.ok)throw new Error('ไม่สามารถโหลดคำสั่งซื้อได้');
-      const data=await r.json();
+      const raw=await r.text();
+      let data; try { data=JSON.parse(raw); } catch (_) { throw new Error(`โหลดออเดอร์ไม่ได้: เซิร์ฟเวอร์ตอบ HTML แทน JSON (HTTP ${r.status})`); }
+      if(!r.ok)throw new Error(data.error||'ไม่สามารถโหลดคำสั่งซื้อได้');
       target.innerHTML=data.orders.length?data.orders.map(o=>`
         <article class="kyh-order">
           <b>${escapeHtml(o.orderNo)}</b> · <span class="kyh-status">${({awaiting_review:'รอตรวจสอบ',paid:'ชำระแล้ว',delivered:'ส่งมอบแล้ว',rejected:'ปฏิเสธ'})[o.status]||o.status}</span>
-          <div>${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total}]).map(i=>`<p>${escapeHtml(i.productName)} × ${i.quantity} = ${money(i.total)}</p>`).join('')}<b>รวม ${money(o.total)}</b></div>
+          ${o.orderType==='coin' ? `<div class="kyh-coin-order-line"><b>🪙 Coin Fisch</b><br>จำนวน ${Number(o.coinAmountM||o.quantity||0).toLocaleString('en-US')}M C$<br>ยอดชำระ ${money(o.total)}</div>` : o.orderType==='relic' ? `<div class="kyh-coin-order-line kyh-relic-order-line"><b>💎 Fisch Relic</b><br>${(Array.isArray(o.items)?o.items:[]).map(i=>`${escapeHtml(i.productName)} × ${Number(i.quantity)||0} = ${money(i.total)}`).join('<br>')}<br><b>รวม ${money(o.total)}</b></div>` : `<div class="kyh-order-items">${(Array.isArray(o.items)?o.items:[{productName:o.productName,quantity:o.quantity,total:o.total,imageUrl:o.imageUrl}]).map(i=>`<div class="kyh-order-item">${i.imageUrl?`<img class="kyh-order-product-img" src="${escapeHtml(i.imageUrl)}" alt="${escapeHtml(i.productName||'รูปสินค้า')}" loading="lazy" referrerpolicy="no-referrer">`:'<div class="kyh-order-product-noimg">ไม่มีรูปสินค้า</div>'}<div class="kyh-order-item-info"><b>${escapeHtml(i.productName||'สินค้า')}</b><span>จำนวน ${Number(i.quantity)||0} ชิ้น</span><span>${money(i.unitPrice||((Number(i.total)||0)/(Number(i.quantity)||1)))} / ชิ้น</span><strong>${money(i.total)}</strong></div></div>`).join('')}</div><b>รวม ${money(o.total)}</b>`}
           <p>ชื่อในเกม: <b>${escapeHtml(o.gameName||'-')}</b></p>
           <p>วิธีชำระ: ${{qr:'QR PromptPay',wallet:'Wallet',bank:'บัญชีธนาคาร'}[o.paymentMethod]||o.paymentMethod}</p>
           <a href="${escapeHtml(o.slipUrl)}" target="_blank" rel="noopener">เปิดดูสลิป</a>
           <p class="kyh-muted">${new Date(o.createdAt).toLocaleString('th-TH')}</p>
+          ${o.paymentVerification ? `<div class="kyh-pay-info"><b>ผลตรวจสลิป:</b> ${escapeHtml(({verified:'ตรวจผ่านอัตโนมัติ',manual_confirmed:'แอดมินยืนยันด้วยตนเอง',rejected:'พบความผิดปกติ',error:'ตรวจสอบไม่สำเร็จ'})[o.paymentVerification.status]||o.paymentVerification.status||'-')}<br>${o.paymentVerification.transRef?`เลขอ้างอิง: ${escapeHtml(o.paymentVerification.transRef)}<br>`:''}${o.paymentVerification.verificationId?`รหัสตรวจ: ${escapeHtml(o.paymentVerification.verificationId)}<br>`:''}${o.paymentVerification.status==='processing'?'สถานะ: กำลังตรวจสอบ (กดปุ่มอีกครั้งเพื่อติดตามรายการเดิม)<br>':''}${o.paymentVerification.amount!=null?`ยอดจากสลิป: ${money(o.paymentVerification.amount)}<br>`:''}${o.paymentVerification.checkedAt?`ตรวจเมื่อ: ${new Date(o.paymentVerification.checkedAt).toLocaleString('th-TH')}`:''}</div>` : ''}
           <label>รายละเอียดส่งมอบ / หมายเหตุแอดมิน</label><input id="kyh-note-${escapeHtml(o.id)}" value="${escapeHtml(o.deliveryNote||'')}" placeholder="รายละเอียดส่งมอบ">
           <div class="kyh-actions">
-            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงิน</button>
+            ${o.status==='awaiting_review' && ['qr','bank'].includes(o.paymentMethod) ? `<button class="kyh-primary" onclick="kyhVerifySlip('${escapeHtml(o.id)}')">${o.paymentVerification?.status==='processing'?'⏳ ติดตามผลตรวจสลิป':'🛡️ ตรวจสลิปอัตโนมัติ'}</button>` : ''}
+            <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','paid')">ยืนยันรับเงินจริงด้วยตนเอง</button>
             <button class="kyh-primary" onclick="kyhSetOrder('${escapeHtml(o.id)}','delivered')">ส่งมอบแล้ว</button>
             <button class="kyh-secondary" onclick="kyhSetOrder('${escapeHtml(o.id)}','rejected')">ปฏิเสธ / คืนสต๊อก</button>
+            <button class="kyh-order-delete" onclick="kyhDeleteOrder('${escapeHtml(o.id)}','${escapeHtml(o.orderNo)}')">🗑️ ลบออเดอร์</button>
           </div>
         </article>`).join(''):'<p class="kyh-muted">ยังไม่มีคำสั่งซื้อ</p>';
     }catch(err){target.textContent=err.message}
   }
+  window.kyhVerifySlip=async(id)=>{
+    if(!confirm('ต้องการส่งสลิปนี้ไปตรวจสอบกับ CheckSlips ใช่หรือไม่? ระบบจะยืนยันรับเงินเฉพาะเมื่อสลิปแท้ ยอดตรง บัญชีผู้รับตรง และไม่ใช่สลิปซ้ำ หากกำลังตรวจอยู่จะติดตามรหัสเดิมโดยไม่ส่งรูปซ้ำ'))return;
+    try{
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id)+'/verify-slip',{method:'POST',headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok && !data.verification)throw new Error(data.error||'ตรวจสอบสลิปไม่สำเร็จ');
+      if(!r.ok && data.error)throw new Error(data.error);
+      await loadOrders();
+      if(data.success)showToast('ตรวจสอบผ่าน ยืนยันรับเงินแล้ว');
+      else if(data.pending)showToast(data.message||'กำลังตรวจสอบสลิป');
+      else alert(data.message||data.error||'ยังไม่สามารถยืนยันการชำระเงินได้');
+    }catch(e){alert(e.message)}
+  };
   window.kyhSetOrder=async(id,status)=>{
     const deliveryNote=document.getElementById('kyh-note-'+id)?.value||'';
+    if(status==='paid' && !confirm('ยืนยันว่าตรวจสอบยอดเงินเข้าบัญชีร้านจริงแล้วใช่หรือไม่? การกดนี้เป็นการยืนยันด้วยตนเอง ไม่ใช่ผลตรวจอัตโนมัติ'))return;
     try{
-      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote})});
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json','x-admin-password':sessionStorage.getItem('queue_admin_pass')||''},body:JSON.stringify({status,deliveryNote,manualConfirm:status==='paid'})});
       const data=await r.json();if(!r.ok)throw new Error(data.error||'บันทึกไม่สำเร็จ');
       await loadOrders();showToast('อัปเดตสถานะคำสั่งซื้อแล้ว');
     }catch(e){alert(e.message)}
   };
-  document.getElementById('kyhRefreshOrders').onclick=loadOrders;
+  window.kyhDeleteOrder=async(id,orderNo)=>{
+    if(!confirm(`ยืนยันลบออเดอร์ ${orderNo||''}?\nรายการนี้จะถูกลบออกจากระบบถาวร`))return;
+    try{
+      const r=await fetch('/api/admin/orders/'+encodeURIComponent(id),{method:'DELETE',headers:{'x-admin-password':sessionStorage.getItem('queue_admin_pass')||''}});
+      const raw=await r.text();let data;try{data=JSON.parse(raw)}catch(_){throw new Error(`ลบออเดอร์ไม่ได้: เซิร์ฟเวอร์ตอบ HTML แทน JSON (HTTP ${r.status})`)}
+      if(!r.ok)throw new Error(data.error||'ลบออเดอร์ไม่สำเร็จ');
+      await loadOrders();showToast(data.stockRestored?'ลบออเดอร์แล้ว และคืนสต๊อกสินค้า':'ลบออเดอร์แล้ว');
+    }catch(e){alert(e.message)}
+  };
+  const refreshOrdersBtn=document.getElementById('kyhRefreshOrders');
+  refreshOrdersBtn.onclick=async()=>{
+    if(refreshOrdersBtn.disabled)return;
+    refreshOrdersBtn.disabled=true;
+    refreshOrdersBtn.classList.add('is-loading');
+    refreshOrdersBtn.setAttribute('aria-busy','true');
+    try{await loadOrders();}
+    finally{refreshOrdersBtn.disabled=false;refreshOrdersBtn.classList.remove('is-loading');refreshOrdersBtn.removeAttribute('aria-busy');}
+  };
   document.getElementById('kyhQrUpload').addEventListener('change',async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
     try{const url=await uploadToCloudinary(file);document.querySelector('#kyhSettingsForm [name="qrImageUrl"]').value=url;paymentConfig.qrImageUrl=url;alert('อัปโหลด QR แล้ว อย่าลืมกดบันทึกช่องทางชำระเงิน');}
@@ -1427,17 +1815,21 @@ applyRoleUI();
       const id=card.dataset.productId, product=products.find(p=>String(p.id)===String(id));
       if(!product)return;
       const btn=make('button',{type:'button',class:'kyh-buy-btn'},'➕ เพิ่มลงตะกร้า');
-      btn.disabled=product.available===false;
-      btn.textContent=btn.disabled?'สินค้าหมด':'➕ เพิ่มลงตะกร้า';
+      btn.dataset.kyhOutOfStock=product.available===false?'true':'false';
+      btn.disabled=!currentStoreStatus.isOpen || product.available===false;
+      btn.textContent=!currentStoreStatus.isOpen?'🔒 ร้านปิดรับออเดอร์':(btn.disabled?'สินค้าหมด':'➕ เพิ่มลงตะกร้า');
       btn.addEventListener('click',()=>addToCart(id));
       card.appendChild(btn);
     });
   });
   if(productGridEl)renderObserver.observe(productGridEl,{childList:true,subtree:true});
   updateCartButton();
+  loadStoreStatus();
   loadPaymentSettings().then(()=>{
     const f=document.getElementById('kyhSettingsForm');
     Object.entries(paymentConfig).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});
     f.dataset.loaded='1';
   });
+
+
 })();
