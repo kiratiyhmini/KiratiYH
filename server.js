@@ -230,7 +230,7 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
   const order = orders.find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'ไม่พบออเดอร์นี้' });
   if (order.status !== 'awaiting_review') return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบเท่านั้น' });
-  if (!['qr', 'bank'].includes(order.paymentMethod)) return res.status(400).json({ error: 'ระบบตรวจอัตโนมัติรองรับ PromptPay QR และโอนบัญชีธนาคารเท่านั้น' });
+  if (!['qr', 'bank', 'wallet'].includes(order.paymentMethod)) return res.status(400).json({ error: 'ระบบตรวจอัตโนมัติรองรับ PromptPay QR, บัญชีธนาคาร และ TrueMoney Wallet' });
   if (!process.env.CHECKSLIPS_API_KEY || !process.env.CHECKSLIPS_TENANT_ID) {
     return res.status(503).json({ error: 'กรุณาตั้งค่า CHECKSLIPS_API_KEY และ CHECKSLIPS_TENANT_ID ใน Environment ของเซิร์ฟเวอร์ก่อนใช้งาน' });
   }
@@ -299,21 +299,25 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
     const receiverMatched = data.receiver_validation_mode === 'tenant' && receiver.mode === 'tenant' &&
       receiver.status === 'confirmed' && receiver.provider_match === true;
     const transRef = String(data.trans_ref || '').trim();
+    const flags = Array.isArray(data.flags) ? data.flags : null;
     const duplicate = data.is_duplicate === true || status === 'duplicate' ||
-      (Array.isArray(data.flags) && data.flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE')));
+      (flags && flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE')));
+    // Fail closed: missing duplicate evidence is not the same as an explicit clean result.
+    const duplicateCheckPassed = data.is_duplicate === false && flags !== null &&
+      !flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE'));
     const usedByAnotherOrder = Boolean(transRef) && orders.some(other => other.id !== order.id &&
       other.paymentVerification && other.paymentVerification.provider === 'checkslips' &&
       other.paymentVerification.transRef === transRef && ['paid', 'delivered'].includes(other.status));
     const passed = status === 'verified' && data.authenticity_status === 'verified' &&
-      data.bank_record_found === true && data.is_sandbox === false && !duplicate && !usedByAnotherOrder &&
-      amountMatched && receiverMatched && Boolean(transRef);
+      data.bank_record_found === true && data.is_sandbox === false && duplicateCheckPassed &&
+      !duplicate && !usedByAnotherOrder && amountMatched && receiverMatched && Boolean(transRef);
 
     const verification = {
       ...(order.paymentVerification || {}), provider: 'checkslips', status: passed ? 'verified' :
         (status === 'flagged' || status === 'rejected' || status === 'duplicate' || status === 'failed' ? 'rejected' : 'error'),
       verificationId, transRef: transRef.slice(0, 160), amount: Number.isFinite(amount) ? amount : null,
       amountMatched, receiverMatched, duplicate: duplicate || usedByAnotherOrder,
-      authenticityStatus: String(data.authenticity_status || ''), bankRecordFound: data.bank_record_found === true,
+      duplicateCheckPassed, authenticityStatus: String(data.authenticity_status || ''), bankRecordFound: data.bank_record_found === true,
       receiverStatus: String(receiver.status || ''), receiverMode: String(receiver.mode || ''),
       checkedAt: new Date().toISOString(), resultCode: String(data.result_summary?.code || '').slice(0, 100)
     };
@@ -329,6 +333,7 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
       (duplicate || usedByAnotherOrder ? 'สลิปนี้ถูกใช้ไปแล้ว ไม่อนุมัติออเดอร์ซ้ำ' :
       !amountMatched ? 'ยอดเงินในสลิปไม่ตรงกับยอดออเดอร์' :
       !receiverMatched ? 'ยังยืนยันบัญชีผู้รับของร้านไม่ได้ กรุณาตรวจสอบการตั้งค่าบัญชีใน CheckSlips' :
+      !duplicateCheckPassed ? 'CheckSlips ยังไม่ยืนยันผลตรวจสลิปซ้ำอย่างชัดเจน จึงต้องตรวจสอบเพิ่มเติม' :
       status === 'flagged' ? 'สลิปมีข้อควรตรวจสอบเพิ่มเติม กรุณาตรวจด้วยตนเอง' :
       status === 'rejected' || status === 'failed' ? 'CheckSlips ไม่ยืนยันสลิปนี้' :
       'ข้อมูลยืนยันธุรกรรมไม่ครบถ้วน จึงยังไม่อนุมัติการชำระเงิน');
@@ -349,10 +354,10 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
 
 
 // Coin Fisch orders: customer enters the amount in millions (M).
-// Rate: minimum 1 baht; 0.90 baht per M for larger orders.
-// Examples: 1M=1, 50M=45, 100M=90, 500M=450.
+// Rate: 1 baht per 1M; every complete 50M receives a 15-baht discount.
+// Examples: 1M=1, 50M=35, 100M=70, 500M=350.
 function calculateCoinOrderPrice(amountM) {
-  return Math.max(1, Math.round(amountM * 0.9 * 100) / 100);
+  return Math.round((amountM - 15 * Math.floor(amountM / 50)) * 100) / 100;
 }
 
 app.post('/api/coin-orders', async (req, res) => {
@@ -417,7 +422,15 @@ app.post('/api/coin-orders', async (req, res) => {
 });
 
 
-// Admin API for per-item Fisch Relic availability.
+// Fisch Relic orders. Prices are enforced server-side; client prices are never trusted.
+const RELIC_PRICES = Object.freeze({
+  'Enchant Relic': 0.5, 'Exalted Relic': 2, 'Cosmic Relic': 2, 'Twisted Relic': 6,
+  'Invincible Relic': 10, 'Song of the Deep': 9, 'Hex Relic': 6, 'Sovereign Relic': 8,
+  'Crested Relic': 8, 'Empyrean Relic': 25, 'Santa Relic': 40, 'Beach Relic': 10,
+  'Tropical Relic': 15, 'Paradise Relic': 13, 'Admin Relic': 20, 'Frightful Relic': 50,
+  'Chaotic Relic': 7, 'Abyssal Relic': 6
+});
+
 app.get('/api/relic-availability', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ availability: relicAvailability });
@@ -426,22 +439,11 @@ app.get('/api/relic-availability', (req, res) => {
 app.put('/api/relic-availability', async (req, res) => {
   const { password, name, isAvailable } = req.body || {};
   if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
-  if (!RELIC_NAMES.includes(name) || typeof isAvailable !== 'boolean') {
-    return res.status(400).json({ error: 'รายการ Relic หรือสถานะไม่ถูกต้อง' });
-  }
+  if (!RELIC_NAMES.includes(name) || typeof isAvailable !== 'boolean') return res.status(400).json({ error: 'รายการ Relic หรือสถานะไม่ถูกต้อง' });
   relicAvailability = { ...relicAvailability, [name]: isAvailable };
   await saveDataToCloud();
   io.emit('relic_availability_update', relicAvailability);
   res.json({ success: true, availability: relicAvailability });
-});
-
-// Fisch Relic orders. Prices are enforced server-side; client prices are never trusted.
-const RELIC_PRICES = Object.freeze({
-  'Enchant Relic': 0.5, 'Exalted Relic': 2, 'Cosmic Relic': 2, 'Twisted Relic': 6,
-  'Invincible Relic': 10, 'Song of the Deep': 9, 'Hex Relic': 6, 'Sovereign Relic': 8,
-  'Crested Relic': 8, 'Empyrean Relic': 25, 'Santa Relic': 40, 'Beach Relic': 10,
-  'Tropical Relic': 15, 'Paradise Relic': 13, 'Admin Relic': 20, 'Frightful Relic': 50,
-  'Chaotic Relic': 7, 'Abyssal Relic': 6
 });
 
 app.post('/api/relic-orders', async (req, res) => {
@@ -454,6 +456,7 @@ app.post('/api/relic-orders', async (req, res) => {
     const name = String(entry && entry.name || '');
     const quantity = Number(entry && entry.quantity);
     if (!Object.prototype.hasOwnProperty.call(RELIC_PRICES, name) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) return res.status(400).json({ error: 'รายการหรือจำนวน Relic ไม่ถูกต้อง' });
+    if (relicAvailability[name] === false) return res.status(409).json({ error: `${name} ขณะนี้สินค้าหมดชั่วคราว` });
     quantities.set(name, (quantities.get(name) || 0) + quantity);
     if (quantities.get(name) > 10000) return res.status(400).json({ error: 'จำนวน Relic ต่อชนิดต้องไม่เกิน 10,000 ชิ้น' });
   }
