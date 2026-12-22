@@ -229,7 +229,7 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
   if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
   const order = orders.find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'ไม่พบออเดอร์นี้' });
-  if (order.status !== 'awaiting_review') return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบเท่านั้น' });
+  if (order.status !== 'awaiting_review' && !(order.status === 'paid' && order.paymentVerification?.status === 'manual_confirmed')) return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบ หรือออเดอร์ที่แอดมินยืนยันด้วยตนเองเท่านั้น' });
   if (!['qr', 'bank', 'wallet'].includes(order.paymentMethod)) return res.status(400).json({ error: 'ระบบตรวจอัตโนมัติรองรับ PromptPay QR, บัญชีธนาคาร และ TrueMoney Wallet' });
   if (!process.env.CHECKSLIPS_API_KEY || !process.env.CHECKSLIPS_TENANT_ID) {
     return res.status(503).json({ error: 'กรุณาตั้งค่า CHECKSLIPS_API_KEY และ CHECKSLIPS_TENANT_ID ใน Environment ของเซิร์ฟเวอร์ก่อนใช้งาน' });
