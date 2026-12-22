@@ -205,6 +205,26 @@ const CHECKSLIPS_BASE_URL = 'https://api.checkslips.com/v1';
 const CHECKSLIPS_TERMINAL_STATUSES = new Set(['verified', 'flagged', 'rejected', 'failed', 'duplicate']);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function checkslipsErrorText(value, depth = 0) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (depth > 4) return '';
+  if (Array.isArray(value)) {
+    return value.map(item => checkslipsErrorText(item, depth + 1)).filter(Boolean).join('; ');
+  }
+  if (typeof value === 'object') {
+    const preferred = ['message', 'detail', 'error_description', 'description', 'title', 'error', 'errors', 'reason'];
+    const parts = preferred
+      .filter(key => value[key] !== undefined && value[key] !== null)
+      .map(key => checkslipsErrorText(value[key], depth + 1))
+      .filter(Boolean);
+    if (parts.length) return [...new Set(parts)].join('; ');
+    try { return JSON.stringify(value); } catch (_) { return ''; }
+  }
+  return '';
+}
+
 async function checkslipsRequest(url, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -215,11 +235,23 @@ async function checkslipsRequest(url, options = {}) {
     },
     signal: AbortSignal.timeout(options.timeout || 25000)
   });
-  const body = await response.json().catch(() => ({}));
+
+  const rawBody = await response.text();
+  let body = {};
+  if (rawBody) {
+    try { body = JSON.parse(rawBody); }
+    catch (_) { body = { message: rawBody.slice(0, 500) }; }
+  }
+
   if (!response.ok || body.success !== true || !body.data) {
-    const detail = body.detail || body.message || body.error || `HTTP ${response.status}`;
-    const error = new Error(String(detail).slice(0, 220));
+    const detail = checkslipsErrorText(body.detail) ||
+      checkslipsErrorText(body.message) ||
+      checkslipsErrorText(body.error) ||
+      checkslipsErrorText(body.errors) ||
+      `CheckSlips ตอบกลับ HTTP ${response.status}`;
+    const error = new Error(`HTTP ${response.status}: ${detail || 'ไม่ระบุรายละเอียด'}`.slice(0, 450));
     error.statusCode = response.status;
+    error.providerCode = checkslipsErrorText(body.code || body.error_code).slice(0, 100);
     throw error;
   }
   return body.data;
@@ -367,14 +399,23 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
     const message = verification.message;
     return res.json({ success: passed, needsReview, order: { id: order.id, orderNo: order.orderNo, status: order.status }, verification, message });
   } catch (error) {
-    console.error('[CheckSlips verification error]', error && error.message);
+    const providerMessage = checkslipsErrorText(error && error.message) || 'กรุณาลองใหม่';
+    const providerStatus = Number(error && error.statusCode) || null;
+    console.error('[CheckSlips verification error]', {
+      status: providerStatus,
+      code: error && error.providerCode,
+      message: providerMessage
+    });
     order.paymentVerification = {
       ...(order.paymentVerification || {}), provider: 'checkslips',
       status: order.paymentVerification?.verificationId ? 'processing' : 'error',
-      errorCode: 'CHECKSLIPS_REQUEST_ERROR', checkedAt: new Date().toISOString()
+      errorCode: error && error.providerCode ? String(error.providerCode).slice(0, 100) : 'CHECKSLIPS_REQUEST_ERROR',
+      errorMessage: providerMessage.slice(0, 300),
+      httpStatus: providerStatus,
+      checkedAt: new Date().toISOString()
     };
     await saveDataToCloud();
-    return res.status(502).json({ error: `เชื่อมต่อ CheckSlips ไม่สำเร็จ: ${String(error.message || 'กรุณาลองใหม่').slice(0, 180)}${order.paymentVerification.verificationId ? ' (กดตรวจอีกครั้งเพื่อติดตามรายการเดิม)' : ''}`, verification: order.paymentVerification });
+    return res.status(502).json({ error: `เชื่อมต่อ CheckSlips ไม่สำเร็จ${providerStatus ? ` (HTTP ${providerStatus})` : ''}: ${providerMessage.slice(0, 300)}${order.paymentVerification.verificationId ? ' (กดตรวจอีกครั้งเพื่อติดตามรายการเดิม)' : ''}`, verification: order.paymentVerification });
   } finally {
     slipVerificationLocks.delete(order.id);
   }
