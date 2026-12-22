@@ -229,7 +229,11 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
   if (req.get('x-admin-password') !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
   const order = orders.find(item => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'ไม่พบออเดอร์นี้' });
-  if (order.status !== 'awaiting_review' && !(order.status === 'paid' && order.paymentVerification?.status === 'manual_confirmed')) return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบ หรือออเดอร์ที่แอดมินยืนยันด้วยตนเองเท่านั้น' });
+  const canResumeCheckslips = order.status === 'paid' && order.paymentVerification?.provider === 'checkslips' &&
+    Boolean(order.paymentVerification?.verificationId) && ['processing', 'rejected', 'needs_review', 'error'].includes(order.paymentVerification?.status);
+  if (order.status !== 'awaiting_review' && !(order.status === 'paid' && order.paymentVerification?.status === 'manual_confirmed') && !canResumeCheckslips) {
+    return res.status(409).json({ error: 'ตรวจสอบได้เฉพาะออเดอร์ที่รอตรวจสอบ หรือออเดอร์ที่เคยตรวจ/ยืนยันด้วยตนเองและมีรายการตรวจเดิมเท่านั้น' });
+  }
   if (!['qr', 'bank', 'wallet'].includes(order.paymentMethod)) return res.status(400).json({ error: 'ระบบตรวจอัตโนมัติรองรับ PromptPay QR, บัญชีธนาคาร และ TrueMoney Wallet' });
   if (!process.env.CHECKSLIPS_API_KEY || !process.env.CHECKSLIPS_TENANT_ID) {
     return res.status(503).json({ error: 'กรุณาตั้งค่า CHECKSLIPS_API_KEY และ CHECKSLIPS_TENANT_ID ใน Environment ของเซิร์ฟเวอร์ก่อนใช้งาน' });
@@ -296,30 +300,61 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
     const amountMatched = data.amount_matches_expected === true && Number.isFinite(amount) &&
       Math.round(amount * 100) === Math.round(Number(order.total) * 100);
     const receiver = data.receiver_assessment || {};
+    const paymentAssessment = data.payment_assessment || {};
     const receiverMatched = data.receiver_validation_mode === 'tenant' && receiver.mode === 'tenant' &&
-      receiver.status === 'confirmed' && receiver.provider_match === true;
+      receiver.status === 'confirmed' && receiver.provider_match === true && data.receiver_match === true;
     const transRef = String(data.trans_ref || '').trim();
-    const flags = Array.isArray(data.flags) ? data.flags : null;
+    const flags = Array.isArray(data.flags) ? data.flags : [];
     const duplicate = data.is_duplicate === true || status === 'duplicate' ||
-      (flags && flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE')));
-    // Fail closed: missing duplicate evidence is not the same as an explicit clean result.
-    const duplicateCheckPassed = data.is_duplicate === false && flags !== null &&
+      flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE'));
+    // Fail closed: both an explicit clean duplicate result and a ready payment assessment are required.
+    const duplicateCheckPassed = data.is_duplicate === false && Array.isArray(data.flags) &&
       !flags.some(flag => String(flag).toUpperCase().includes('DUPLICATE'));
+    const paymentAssessmentReady = paymentAssessment.ready === true &&
+      (!Array.isArray(paymentAssessment.requirements_missing) || paymentAssessment.requirements_missing.length === 0);
     const usedByAnotherOrder = Boolean(transRef) && orders.some(other => other.id !== order.id &&
       other.paymentVerification && other.paymentVerification.provider === 'checkslips' &&
       other.paymentVerification.transRef === transRef && ['paid', 'delivered'].includes(other.status));
     const passed = status === 'verified' && data.authenticity_status === 'verified' &&
-      data.bank_record_found === true && data.is_sandbox === false && duplicateCheckPassed &&
-      !duplicate && !usedByAnotherOrder && amountMatched && receiverMatched && Boolean(transRef);
+      data.bank_record_found === true && data.is_sandbox === false && paymentAssessmentReady &&
+      duplicateCheckPassed && !duplicate && !usedByAnotherOrder && amountMatched && receiverMatched && Boolean(transRef);
+
+    const needsReview = !passed && !duplicate && !usedByAnotherOrder &&
+      (status === 'flagged' || (status === 'verified' && (!paymentAssessmentReady || !amountMatched || !receiverMatched || !duplicateCheckPassed || !transRef)));
+    const verificationStatus = passed ? 'verified' :
+      (duplicate || usedByAnotherOrder || ['rejected', 'failed', 'duplicate'].includes(status) ? 'rejected' :
+      (needsReview ? 'needs_review' : 'error'));
+    const missingRequirements = Array.isArray(paymentAssessment.requirements_missing)
+      ? paymentAssessment.requirements_missing.map(value => String(value).slice(0, 100)).slice(0, 20) : [];
+    const resultMessage = status === 'flagged'
+      ? String(paymentAssessment.summary || receiver.summary || 'CheckSlips ต้องการให้ตรวจสอบหลักฐานเพิ่มเติม')
+      : (!paymentAssessmentReady ? String(paymentAssessment.summary || 'เงื่อนไขการรับชำระยังไม่ครบ') :
+      (!receiverMatched ? String(receiver.summary || 'ยังยืนยันบัญชีผู้รับของร้านไม่ได้') : ''));
 
     const verification = {
-      ...(order.paymentVerification || {}), provider: 'checkslips', status: passed ? 'verified' :
-        (status === 'flagged' || status === 'rejected' || status === 'duplicate' || status === 'failed' ? 'rejected' : 'error'),
+      ...(order.paymentVerification || {}), provider: 'checkslips', status: verificationStatus,
       verificationId, transRef: transRef.slice(0, 160), amount: Number.isFinite(amount) ? amount : null,
+      expectedAmount: Number.isFinite(Number(data.expected_amount)) ? Number(data.expected_amount) : Number(order.total),
       amountMatched, receiverMatched, duplicate: duplicate || usedByAnotherOrder,
-      duplicateCheckPassed, authenticityStatus: String(data.authenticity_status || ''), bankRecordFound: data.bank_record_found === true,
+      duplicateCheckPassed, paymentAssessmentReady,
+      authenticityStatus: String(data.authenticity_status || ''), bankRecordFound: data.bank_record_found === true,
       receiverStatus: String(receiver.status || ''), receiverMode: String(receiver.mode || ''),
-      checkedAt: new Date().toISOString(), resultCode: String(data.result_summary?.code || '').slice(0, 100)
+      receiverValidationMode: String(data.receiver_validation_mode || ''),
+      receiverMatch: data.receiver_match === true,
+      receiverName: String(data.receiver_name || '').slice(0, 160),
+      senderName: String(data.sender_name || '').slice(0, 160),
+      paymentAssessmentStatus: String(paymentAssessment.status || ''),
+      paymentAssessmentSummary: String(paymentAssessment.summary || '').slice(0, 300),
+      requirementsMissing: missingRequirements,
+      receiverSummary: String(receiver.summary || '').slice(0, 300),
+      flags: flags.map(flag => String(flag).slice(0, 100)).slice(0, 20),
+      transactionDate: String(data.transaction_date || '').slice(0, 80),
+      checkedAt: new Date().toISOString(), resultCode: String(data.result_summary?.code || '').slice(0, 100),
+      message: passed ? 'CheckSlips ยืนยันสลิป ยอดเงิน และบัญชีผู้รับครบถ้วนแล้ว' :
+        (duplicate || usedByAnotherOrder ? 'สลิปนี้ถูกใช้ไปแล้ว ไม่อนุมัติออเดอร์ซ้ำ' :
+        (needsReview ? `ต้องตรวจสอบเพิ่มเติม: ${resultMessage}` :
+        (status === 'rejected' || status === 'failed' ? 'CheckSlips ไม่ยืนยันสลิปนี้' :
+        (!amountMatched ? 'ยอดเงินในสลิปไม่ตรงกับยอดออเดอร์' : 'ข้อมูลยืนยันธุรกรรมไม่ครบถ้วน จึงยังไม่อนุมัติการชำระเงิน'))))
     };
     order.paymentVerification = verification;
     if (passed) {
@@ -329,15 +364,8 @@ app.post('/api/admin/orders/:id/verify-slip', async (req, res) => {
     order.updatedAt = new Date().toISOString();
     await saveDataToCloud();
 
-    const message = passed ? 'ตรวจสอบผ่าน ยืนยันรับเงินเรียบร้อยแล้ว' :
-      (duplicate || usedByAnotherOrder ? 'สลิปนี้ถูกใช้ไปแล้ว ไม่อนุมัติออเดอร์ซ้ำ' :
-      !amountMatched ? 'ยอดเงินในสลิปไม่ตรงกับยอดออเดอร์' :
-      !receiverMatched ? 'ยังยืนยันบัญชีผู้รับของร้านไม่ได้ กรุณาตรวจสอบการตั้งค่าบัญชีใน CheckSlips' :
-      !duplicateCheckPassed ? 'CheckSlips ยังไม่ยืนยันผลตรวจสลิปซ้ำอย่างชัดเจน จึงต้องตรวจสอบเพิ่มเติม' :
-      status === 'flagged' ? 'สลิปมีข้อควรตรวจสอบเพิ่มเติม กรุณาตรวจด้วยตนเอง' :
-      status === 'rejected' || status === 'failed' ? 'CheckSlips ไม่ยืนยันสลิปนี้' :
-      'ข้อมูลยืนยันธุรกรรมไม่ครบถ้วน จึงยังไม่อนุมัติการชำระเงิน');
-    return res.json({ success: passed, order: { id: order.id, orderNo: order.orderNo, status: order.status }, verification, message });
+    const message = verification.message;
+    return res.json({ success: passed, needsReview, order: { id: order.id, orderNo: order.orderNo, status: order.status }, verification, message });
   } catch (error) {
     console.error('[CheckSlips verification error]', error && error.message);
     order.paymentVerification = {
