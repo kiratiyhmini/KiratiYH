@@ -367,6 +367,8 @@
     /* หน้าคิว: เน้นเฉพาะระบบคิว คง DOM ของระบบเดิมเพื่อให้ app.js ทำงานครบ */
     body.queue-mode .fisch-banner-gallery, body.queue-mode .top-info-row,
     body.queue-mode .product-section { display:none !important; }
+    /* หน้าคิว: ซ่อนแผงตั้งค่าร้าน/Relic/ชำระเงิน ไม่กระทบหน้าร้านหรือระบบข้อมูล */
+    body.queue-mode #kyhAdminPanel { display:none !important; }
     body.queue-mode .queue-back-link { display:inline-flex; align-items:center; gap:7px;
       margin-top:12px; padding:9px 15px; border-radius:999px; text-decoration:none;
       color:#075985; background:#e0f2fe; border:1px solid #7dd3fc; font-weight:800; }

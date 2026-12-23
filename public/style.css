@@ -2165,3 +2165,29 @@ body.home-mode .store-discount-banner img {
   border-radius: 10px;
 }
 body.queue-mode .store-discount-banner { display: none !important; }
+
+
+/* ปุ่มเพิ่มคิว: ขยายให้เด่นและกดง่ายบนหน้า queue โดยไม่กระทบหน้าร้าน */
+body.queue-mode #btnOpenModal {
+  min-width: 150px;
+  min-height: 48px;
+  padding: 12px 22px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.48), 0 0 0 2px rgba(255,255,255,.14);
+}
+body.queue-mode #btnOpenModal:active {
+  transform: translateY(1px) scale(.98);
+}
+@media (max-width: 600px) {
+  body.queue-mode .header-actions {
+    gap: 9px;
+  }
+  body.queue-mode #btnOpenModal {
+    min-width: 132px;
+    min-height: 46px;
+    padding: 11px 18px;
+    font-size: 1rem;
+  }
+}
