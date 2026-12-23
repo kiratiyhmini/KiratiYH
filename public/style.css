@@ -2158,7 +2158,7 @@ body.home-mode .store-discount-banner img {
   max-width: 100% !important;
   height: auto !important;
   max-height: none !important;
-  aspect-ratio: 3 / 1;
+  aspect-ratio: 768 / 329;
   object-fit: contain !important;
   object-position: center;
   border: 0;
