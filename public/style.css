@@ -2136,27 +2136,32 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   }
 }
 
-/* Promotion banner directly below the store status — keep all text visible */
-.store-discount-banner {
+
+
+/* Discount banner under store status — visible, responsive, never cropped */
+body.home-mode .store-discount-banner {
+  display: block !important;
   width: 100%;
-  margin: 14px 0 18px;
-  overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid rgba(96, 190, 255, .45);
-  box-shadow: 0 6px 22px rgba(0, 110, 220, .22);
+  max-width: 100%;
+  height: auto !important;
+  margin: 10px 0 16px;
+  padding: 0;
+  overflow: visible;
+  box-sizing: border-box;
   line-height: 0;
+  position: relative;
+  z-index: 4;
 }
-.store-discount-banner img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: none;
-  object-fit: contain;
+body.home-mode .store-discount-banner img {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  aspect-ratio: 3 / 1;
+  object-fit: contain !important;
   object-position: center;
+  border: 0;
+  border-radius: 10px;
 }
-@media (max-width: 560px) {
-  .store-discount-banner {
-    margin: 10px 0 14px;
-    border-radius: 10px;
-  }
-}
+body.queue-mode .store-discount-banner { display: none !important; }
