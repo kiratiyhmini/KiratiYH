@@ -2136,9 +2136,7 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   }
 }
 
-
-
-/* Promotion banner directly below the store status */
+/* Promotion banner directly below the store status — keep all text visible */
 .store-discount-banner {
   width: 100%;
   margin: 14px 0 18px;
@@ -2151,16 +2149,14 @@ input:focus, textarea:focus, #productCategoryInput:focus {
 .store-discount-banner img {
   display: block;
   width: 100%;
-  height: clamp(100px, 15vw, 180px);
-  object-fit: cover;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
   object-position: center;
 }
 @media (max-width: 560px) {
   .store-discount-banner {
     margin: 10px 0 14px;
     border-radius: 10px;
-  }
-  .store-discount-banner img {
-    height: clamp(92px, 27vw, 124px);
   }
 }
