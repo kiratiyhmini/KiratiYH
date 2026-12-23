@@ -2136,3 +2136,31 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   }
 }
 
+
+
+/* Promotion banner directly below the store status */
+.store-discount-banner {
+  width: 100%;
+  margin: 14px 0 18px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(96, 190, 255, .45);
+  box-shadow: 0 6px 22px rgba(0, 110, 220, .22);
+  line-height: 0;
+}
+.store-discount-banner img {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 15vw, 180px);
+  object-fit: cover;
+  object-position: center;
+}
+@media (max-width: 560px) {
+  .store-discount-banner {
+    margin: 10px 0 14px;
+    border-radius: 10px;
+  }
+  .store-discount-banner img {
+    height: clamp(92px, 27vw, 124px);
+  }
+}
