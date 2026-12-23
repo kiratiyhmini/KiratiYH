@@ -582,7 +582,11 @@ app.post('/api/orders', async (req, res) => {
   if (paymentMethod === 'wallet' && (!paymentSettings.walletNumber || !paymentSettings.walletName)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าบัญชีวอลเล็ตไม่ครบ' });
   if (paymentMethod === 'bank' && (!paymentSettings.bankName || !paymentSettings.accountName || !paymentSettings.accountNumber)) return res.status(409).json({ error: 'ร้านค้ายังตั้งค่าข้อมูลบัญชีธนาคารไม่ครบ' });
   if (!slipUrl || !/^https:\/\/res\.cloudinary\.com\//i.test(String(slipUrl))) return res.status(400).json({ error: 'กรุณาแนบสลิปการโอนเงิน' });
-  const total = orderItems.reduce((sum, item) => sum + item.total, 0);
+  const subtotal = Math.round(orderItems.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
+  // ลด 5% เมื่อสั่งสินค้าตั้งแต่ 2 รายการขึ้นไป (นับชนิดสินค้า)
+  const discountRate = orderItems.length >= 2 ? 0.05 : 0;
+  const discount = Math.round(subtotal * discountRate * 100) / 100;
+  const total = Math.round((subtotal - discount) * 100) / 100;
   const order = {
     id: 'ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     orderNo: 'KYH-' + Date.now().toString().slice(-8), createdAt: new Date().toISOString(),
@@ -590,14 +594,14 @@ app.post('/api/orders', async (req, res) => {
     productId: orderItems.length === 1 ? orderItems[0].productId : null,
     productName: orderItems.length === 1 ? orderItems[0].productName : `${orderItems.length} รายการ`,
     unitPrice: orderItems.length === 1 ? orderItems[0].unitPrice : null,
-    quantity: orderItems.reduce((sum, item) => sum + item.quantity, 0), total,
+    quantity: orderItems.reduce((sum, item) => sum + item.quantity, 0), subtotal, discountRate, discount, total,
     paymentMethod, slipUrl: String(slipUrl), note: String(note || '').trim().slice(0, 500),
     status: 'awaiting_review', deliveryNote: ''
   };
   orderItems.forEach(item => { const product = products.find(p => p.id === item.productId); product.stock = Math.max(0, Number(product.stock || 0) - item.quantity); });
   orders.unshift(order);
   await saveDataToCloud(); emitProductsUpdate();
-  res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status, total } });
+  res.status(201).json({ success: true, order: { orderNo: order.orderNo, status: order.status, subtotal, discount, discountRate, total } });
 });
 
 app.get('/api/admin/orders', (req, res) => {
