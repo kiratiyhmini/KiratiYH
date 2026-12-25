@@ -977,7 +977,7 @@ io.on('connection', (socket) => {
     if (!socket.data.isAdmin || !id) return;
     const product = products.find(p => String(p.id) === String(id));
     if (!product) return;
-    product.adminNote = String(note ?? '').trim().slice(0, 4);
+    product.adminNote = String(note ?? '').trim();
     await saveDataToCloud();
     emitProductsUpdate();
   });
