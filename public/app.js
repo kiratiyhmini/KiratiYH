@@ -486,6 +486,11 @@ function renderProducts() {
             <label>📦 คงเหลือ</label>
             <input type="number" min="0" step="1" value="${Math.max(0, Number(p.stock) || 0)}" id="stock-${escapeHtml(p.id)}" inputmode="numeric">
             <button type="button" class="btn-save-stock" onclick="saveProductStock('${escapeHtml(p.id)}')">บันทึกสต๊อก</button>
+            <div class="product-admin-note">
+              <label for="admin-note-${escapeHtml(p.id)}">โน้ตแอดมิน</label>
+              <input type="text" id="admin-note-${escapeHtml(p.id)}" maxlength="4" value="${escapeHtml(p.adminNote || '')}" placeholder="ไม่เกิน 4 ตัว" autocomplete="off" spellcheck="false">
+              <button type="button" class="btn-save-admin-note" onclick="saveProductAdminNote('${escapeHtml(p.id)}')">บันทึก</button>
+            </div>
           </div>` : ''}
         </div>
         ${isAdmin ? `
@@ -962,6 +967,16 @@ window.saveProductStock = function(id) {
   if (!Number.isInteger(stock) || stock < 0) { alert('กรุณาใส่จำนวนตั้งแต่ 0 ชิ้นขึ้นไป'); return; }
   socket.emit('admin_update_product_stock', { id, stock });
   showToast('📦 บันทึกจำนวนสต๊อกแล้ว');
+};
+
+window.saveProductAdminNote = function(id) {
+  if (!isAdmin) return;
+  const input = document.getElementById(`admin-note-${id}`);
+  if (!input) return;
+  const note = String(input.value || '').trim().slice(0, 4);
+  input.value = note;
+  socket.emit('admin_update_product_note', { id, note });
+  showToast('บันทึกโน้ตแอดมินแล้ว');
 };
 
 window.deleteProduct = function(id) {
