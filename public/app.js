@@ -487,7 +487,7 @@ function renderProducts() {
             <input type="number" min="0" step="1" value="${Math.max(0, Number(p.stock) || 0)}" id="stock-${escapeHtml(p.id)}" inputmode="numeric">
             <button type="button" class="btn-save-stock" onclick="saveProductStock('${escapeHtml(p.id)}')">บันทึกสต๊อก</button>
             <div class="product-admin-note">
-              <input type="text" id="admin-note-${escapeHtml(p.id)}" maxlength="4" value="${escapeHtml(p.adminNote || '')}" placeholder="โน้ต (สูงสุด 4 ตัว)" aria-label="โน้ตส่วนตัวของแอดมิน" autocomplete="off" spellcheck="false">
+              <input type="text" id="admin-note-${escapeHtml(p.id)}" value="${escapeHtml(p.adminNote || '')}" placeholder="พิมพ์โน้ตส่วนตัว" aria-label="โน้ตส่วนตัวของแอดมิน" autocomplete="off" spellcheck="false">
               <button type="button" class="btn-save-admin-note" onclick="saveProductAdminNote('${escapeHtml(p.id)}')">บันทึก</button>
             </div>
           </div>` : ''}
@@ -972,8 +972,7 @@ window.saveProductAdminNote = function(id) {
   if (!isAdmin) return;
   const input = document.getElementById(`admin-note-${id}`);
   if (!input) return;
-  const note = String(input.value || '').trim().slice(0, 4);
-  input.value = note;
+  const note = String(input.value || '').trim();
   socket.emit('admin_update_product_note', { id, note });
   showToast('บันทึกโน้ตแอดมินแล้ว');
 };
