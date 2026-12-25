@@ -41,7 +41,7 @@ const RELIC_NAMES = ['Enchant Relic','Exalted Relic','Cosmic Relic','Twisted Rel
 let relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, true]));
 
 function sanitizeProductForViewer(item) {
-  const { ...publicProduct } = item || {};
+  const { adminNote, ...publicProduct } = item || {};
   return { ...publicProduct, stock: Math.max(0, Math.floor(Number(item.stock) || 0)), available: Number(item.stock || 0) > 0 };
 }
 
@@ -969,6 +969,15 @@ io.on('connection', (socket) => {
     const quantity = Number(stock);
     if (!Number.isInteger(quantity) || quantity < 0) return;
     product.stock = quantity;
+    await saveDataToCloud();
+    emitProductsUpdate();
+  });
+
+  socket.on('admin_update_product_note', async ({ id, note }) => {
+    if (!socket.data.isAdmin || !id) return;
+    const product = products.find(p => String(p.id) === String(id));
+    if (!product) return;
+    product.adminNote = String(note ?? '').trim().slice(0, 4);
     await saveDataToCloud();
     emitProductsUpdate();
   });
