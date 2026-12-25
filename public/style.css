@@ -2196,22 +2196,20 @@ body.queue-mode #btnOpenModal:active {
 /* โน้ตส่วนตัวของแอดมินในสินค้าแต่ละรายการ */
 .product-admin-note {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   margin-top: 2px;
   padding-top: 6px;
   border-top: 1px dashed rgba(125, 211, 252, .22);
 }
-.product-admin-note label { grid-column: auto; font-size: .66rem; color: #a5dff8; white-space: nowrap; }
 .product-admin-note input {
-  width: 100%; min-width: 0; box-sizing: border-box; height: 27px; padding: 3px 6px;
-  border: 1px solid rgba(125, 211, 252, .5); border-radius: 6px;
-  background: rgba(3, 22, 42, .88); color: #fff; font-size: .72rem; font-weight: 700;
+  flex: 1 1 auto; width: 1%; min-width: 0; box-sizing: border-box; height: 36px; padding: 5px 9px;
+  border: 1px solid rgba(125, 211, 252, .65); border-radius: 8px;
+  background: rgba(3, 22, 42, .88); color: #fff; font-size: .9rem; font-weight: 700;
 }
-.product-admin-note input::placeholder { color: #7896aa; font-size: .62rem; }
+.product-admin-note input::placeholder { color: #7896aa; font-size: .72rem; }
 .btn-save-admin-note {
-  min-height: 27px; padding: 3px 7px; border: 0; border-radius: 6px;
-  background: #0f9b55; color: #fff; font-size: .65rem; font-weight: 800; cursor: pointer;
+  flex: 0 0 auto; min-height: 36px; padding: 5px 10px; border: 0; border-radius: 8px;
+  background: #0f9b55; color: #fff; font-size: .76rem; font-weight: 800; cursor: pointer;
 }
