@@ -46,17 +46,23 @@
   function calculate(){
     const a=Number(current.value), b=Number(target.value), error=document.getElementById('error');
     if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||b<1||b<a){error.textContent='กรุณากรอกเลเวลเป็นจำนวนเต็ม และเลเวลเป้าหมายต้องไม่น้อยกว่าเลเวลปัจจุบัน';document.getElementById('breakdown').innerHTML='';document.getElementById('levels').textContent='—';document.getElementById('effective').textContent='—';document.getElementById('total').textContent='—';return;}
-    const count=b-a; error.textContent=count>2000?'จำนวนเวลาที่ต้องเก็บเกินเรทสูงสุด 2,000 เวล': '';
+    const count=b-a;
     document.getElementById('levels').textContent=count.toLocaleString('th-TH')+' เวล';
     document.getElementById('effective').textContent=a.toLocaleString('th-TH')+' → '+b.toLocaleString('th-TH');
     let total=0, html='';
+    // คิดเรทตามช่วงเลเวลจริงที่ลูกค้าต้องไต่ผ่าน: เลเวลเริ่มต้นถึงก่อนเลเวลเป้าหมาย
     tiers.forEach(t=>{
-      const qty=Math.max(0,Math.min(count,t.to)-t.from+1);
+      const first=Math.max(a,t.from);
+      const last=Math.min(b-1,t.to);
+      const qty=Math.max(0,last-first+1);
       const cost=qty*t.rate; total+=cost;
       html+=`<div class="tier ${qty===0?'zero':''}"><div class="tier-top"><span>ช่วง ${t.from.toLocaleString('th-TH')}–${t.to.toLocaleString('th-TH')}</span><span class="rate">${t.rate.toLocaleString('th-TH')} บาท/เวล</span></div><div class="tier-bottom"><span>${qty.toLocaleString('th-TH')} เวล × ${t.rate.toLocaleString('th-TH')}</span><b>${money(cost)}</b></div></div>`;
     });
+    const covered=Math.min(b-1,2000)-Math.max(a,1)+1;
+    const outside=count>0 && covered<count;
+    error.textContent=outside?'มีเลเวลที่อยู่นอกช่วงเรท 1–2,000 จึงยังไม่รวมราคาในส่วนนั้น':'';
     document.getElementById('breakdown').innerHTML=html;
-    document.getElementById('total').textContent=count>2000?'เกินเรทที่กำหนด':money(total);
+    document.getElementById('total').textContent=outside?'มีเลเวลเกินช่วงเรท':money(total);
   }
   current.addEventListener('input',calculate); target.addEventListener('input',calculate); calculate();
 })();
