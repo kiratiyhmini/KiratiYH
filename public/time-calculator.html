@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#087eaa">
+  <title>คำนวณราคาจ้างเก็บเวล | KiratiYH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px 14px 40px;font-family:Prompt,sans-serif;color:#12334a;background:linear-gradient(150deg,#d9f7ff 0%,#e9faff 42%,#fff4dc 100%)}
+    .wrap{width:min(100%,560px);margin:0 auto}.back{display:inline-flex;align-items:center;gap:7px;color:#075985;text-decoration:none;font-weight:600;margin:2px 0 14px}
+    .card{background:rgba(255,255,255,.94);border:1px solid #b9e8f5;border-radius:23px;padding:22px;box-shadow:0 14px 38px rgba(8,105,145,.12)}
+    h1{font-size:clamp(22px,5vw,29px);line-height:1.3;margin:0 0 5px;color:#075985} .sub{color:#628092;font-size:13px;margin:0 0 20px}
+    .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:13px;font-weight:600;margin:0 0 7px}.field input{width:100%;border:1.5px solid #b7dce9;border-radius:13px;padding:13px 12px;font:600 18px Prompt,sans-serif;color:#12334a;background:#f8fdff;outline:none}.field input:focus{border-color:#0ea5c9;box-shadow:0 0 0 3px #0ea5c922}
+    .summary{margin:17px 0 15px;padding:14px;border-radius:15px;background:#eaf9ff;display:flex;justify-content:space-between;gap:10px;align-items:center}.summary small{display:block;color:#638092}.summary strong{font-size:22px;color:#087eaa}
+    h2{font-size:16px;margin:18px 0 10px}.tier{padding:12px 13px;border:1px solid #d7eaf0;border-radius:13px;margin:8px 0;background:#fff}.tier-top,.tier-bottom{display:flex;justify-content:space-between;gap:10px;align-items:center}.tier-top{font-weight:600;font-size:13px}.rate{font-size:12px;color:#087eaa;background:#e7f8ff;padding:4px 9px;border-radius:20px;white-space:nowrap}.tier-bottom{margin-top:7px;color:#5d7481;font-size:13px}.tier-bottom b{color:#173c50;font-size:15px}.tier.zero{opacity:.45}
+    .total{margin-top:16px;padding:17px;border-radius:16px;background:linear-gradient(120deg,#087eaa,#10a6bd);color:#fff}.total span{font-size:13px;opacity:.9}.total strong{display:block;font-size:clamp(28px,7vw,36px);line-height:1.3;margin-top:2px}.note{font-size:11px;color:#6b8794;line-height:1.6;margin:12px 2px 0}.invalid{color:#c2410c;font-size:12px;margin-top:8px;min-height:18px}
+    @media(max-width:390px){.card{padding:17px}.fields{gap:8px}.field input{font-size:16px;padding:11px 9px}.tier{padding:10px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="/">← กลับหน้าร้าน KiratiYH</a>
+    <section class="card">
+      <h1>🎣 คำนวณราคาจ้างเก็บเวล</h1>
+      <p class="sub">กรอกเลเวลปัจจุบันและเลเวลเป้าหมาย ระบบจะแยกคิดราคาแต่ละช่วงให้อัตโนมัติ</p>
+      <div class="fields">
+        <div class="field"><label for="current">เลเวลปัจจุบัน</label><input id="current" type="number" min="1" max="999999" step="1" inputmode="numeric" value="1"></div>
+        <div class="field"><label for="target">เลเวลเป้าหมาย</label><input id="target" type="number" min="1" max="999999" step="1" inputmode="numeric" value="1002"></div>
+      </div>
+      <div class="invalid" id="error" aria-live="polite"></div>
+      <div class="summary"><div><small>จำนวนเวลาที่ต้องเก็บเพิ่ม</small><b id="levels">1,001 เวล</b></div><strong id="effective">1 → 1,002</strong></div>
+      <h2>รายละเอียดการคิดราคา</h2>
+      <div id="breakdown"></div>
+      <div class="total"><span>ยอดจ้างเก็บเวลาทั้งหมด</span><strong id="total">755 บาท</strong></div>
+      <p class="note">คิดราคาแบบแบ่งช่วงสะสม: 1–750 เรท 0.5 บาท, 751–1,000 เรท 1.5 บาท, 1,001–1,500 เรท 2.5 บาท และ 1,501–2,000 เรท 4 บาทต่อเวล</p>
+    </section>
+  </main>
+<script>
+(function(){
+  const current=document.getElementById('current'), target=document.getElementById('target');
+  const tiers=[{from:1,to:750,rate:0.5},{from:751,to:1000,rate:1.5},{from:1001,to:1500,rate:2.5},{from:1501,to:2000,rate:4}];
+  const money=n=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
+  function calculate(){
+    const a=Number(current.value), b=Number(target.value), error=document.getElementById('error');
+    if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||b<1||b<a){error.textContent='กรุณากรอกเลเวลเป็นจำนวนเต็ม และเลเวลเป้าหมายต้องไม่น้อยกว่าเลเวลปัจจุบัน';document.getElementById('breakdown').innerHTML='';document.getElementById('levels').textContent='—';document.getElementById('effective').textContent='—';document.getElementById('total').textContent='—';return;}
+    const count=b-a; error.textContent=count>2000?'จำนวนเวลาที่ต้องเก็บเกินเรทสูงสุด 2,000 เวล': '';
+    document.getElementById('levels').textContent=count.toLocaleString('th-TH')+' เวล';
+    document.getElementById('effective').textContent=a.toLocaleString('th-TH')+' → '+b.toLocaleString('th-TH');
+    let total=0, html='';
+    tiers.forEach(t=>{
+      const qty=Math.max(0,Math.min(count,t.to)-t.from+1);
+      const cost=qty*t.rate; total+=cost;
+      html+=`<div class="tier ${qty===0?'zero':''}"><div class="tier-top"><span>ช่วง ${t.from.toLocaleString('th-TH')}–${t.to.toLocaleString('th-TH')}</span><span class="rate">${t.rate.toLocaleString('th-TH')} บาท/เวล</span></div><div class="tier-bottom"><span>${qty.toLocaleString('th-TH')} เวล × ${t.rate.toLocaleString('th-TH')}</span><b>${money(cost)}</b></div></div>`;
+    });
+    document.getElementById('breakdown').innerHTML=html;
+    document.getElementById('total').textContent=count>2000?'เกินเรทที่กำหนด':money(total);
+  }
+  current.addEventListener('input',calculate); target.addEventListener('input',calculate); calculate();
+})();
+</script>
+</body>
+</html>
