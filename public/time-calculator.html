@@ -27,8 +27,8 @@
       <h1>🎣 คำนวณราคาจ้างเก็บเวล</h1>
       <p class="sub">กรอกเลเวลปัจจุบันและเลเวลเป้าหมาย ระบบจะแยกคิดราคาแต่ละช่วงให้อัตโนมัติ</p>
       <div class="fields">
-        <div class="field"><label for="current">เลเวลปัจจุบัน</label><input id="current" type="number" min="1" max="2000" step="1" inputmode="numeric" value="1"></div>
-        <div class="field"><label for="target">เลเวลเป้าหมาย</label><input id="target" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="กรอกเลเวลเป้าหมาย"></div>
+        <div class="field"><label for="current">เลเวลปัจจุบัน</label><input id="current" type="number" min="1" max="2000" step="1" inputmode="numeric" value="1" oninput="if(this.value!=='' && Number(this.value)>2000)this.value=2000"></div>
+        <div class="field"><label for="target">เลเวลเป้าหมาย</label><input id="target" type="number" min="1" max="2000" step="1" inputmode="numeric" placeholder="กรอกเลเวลเป้าหมาย" oninput="if(this.value!=='' && Number(this.value)>2000)this.value=2000"></div>
       </div>
       <div class="invalid" id="error" aria-live="polite"></div>
       <div class="summary"><div><small>จำนวนเวลาที่ต้องเก็บเพิ่ม</small><b id="levels">1,001 เวล</b></div><strong id="effective">1 → 1,002</strong></div>
@@ -65,10 +65,13 @@
     document.getElementById('total').textContent=outside?'มีเลเวลเกินช่วงเรท':money(total);
   }
   function limitLevelInput(input){
-    input.addEventListener('input',()=>{
+    const clamp=()=>{
       if(input.value!=='' && Number(input.value)>2000) input.value='2000';
       calculate();
-    });
+    };
+    input.addEventListener('input',clamp);
+    input.addEventListener('change',clamp);
+    input.addEventListener('blur',clamp);
   }
   limitLevelInput(current);
   limitLevelInput(target);
