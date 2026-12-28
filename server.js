@@ -36,6 +36,7 @@ let totalVisitors = 0;
 let orders = [];
 let chatThreads = [];
 let paymentSettings = { qrImageUrl: '', walletNumber: '', walletName: '', bankName: '', accountName: '', accountNumber: '', instructions: '' };
+let promoBanners = ['', '', ''];
 let storeStatus = { isOpen: true, message: '' };
 const RELIC_NAMES = ['Enchant Relic','Exalted Relic','Cosmic Relic','Twisted Relic','Invincible Relic','Song of the Deep','Hex Relic','Sovereign Relic','Crested Relic','Empyrean Relic','Santa Relic','Beach Relic','Tropical Relic','Paradise Relic','Admin Relic','Frightful Relic','Chaotic Relic','Abyssal Relic'];
 let relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, true]));
@@ -165,6 +166,23 @@ app.put('/api/store-status', async (req, res) => {
   await saveDataToCloud();
   io.emit('store_status_update', storeStatus);
   res.json({ success: true, storeStatus });
+});
+
+// Three editable homepage promotion banners. Images are uploaded to Cloudinary by the admin UI.
+app.get('/api/promo-banners', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ banners: [0, 1, 2].map(i => String(promoBanners[i] || '')) });
+});
+
+app.put('/api/promo-banners', async (req, res) => {
+  const { password, banners } = req.body || {};
+  if (password !== ADMIN_PASSWORD) return res.status(403).json({ error: 'Unauthorized' });
+  if (!Array.isArray(banners) || banners.length !== 3) return res.status(400).json({ error: 'ต้องส่งรูปโปรโมชั่นให้ครบ 3 ช่อง' });
+  const valid = banners.every(url => typeof url === 'string' && (!url || (/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//i.test(url) && url.length <= 1000)));
+  if (!valid) return res.status(400).json({ error: 'ลิงก์รูปโปรโมชั่นไม่ถูกต้อง' });
+  promoBanners = banners.map(url => String(url || '').trim());
+  await saveDataToCloud();
+  res.json({ success: true, banners: promoBanners });
 });
 
 // Checkout: manual payment by PromptPay QR or bank transfer; delivery is handled by admin.
@@ -731,6 +749,8 @@ async function loadDataFromCloud() {
     if (relicAvailabilityRecord && relicAvailabilityRecord.value) relicAvailability = Object.fromEntries(RELIC_NAMES.map(name => [name, relicAvailabilityRecord.value[name] !== false]));
     const chatsRecord = records.find(item => item && item.id === '__CHAT_THREADS__');
     if (chatsRecord && Array.isArray(chatsRecord.items)) chatThreads = chatsRecord.items.slice(-150);
+    const promoRecord = records.find(item => item && item.id === '__PROMO_BANNERS__');
+    if (promoRecord && Array.isArray(promoRecord.items)) promoBanners = [0, 1, 2].map(i => String(promoRecord.items[i] || '').slice(0, 1000));
 
     queues = records.filter(
       item =>
@@ -742,7 +762,8 @@ async function loadDataFromCloud() {
         item.id !== '__PAYMENT_SETTINGS__' &&
         item.id !== '__STORE_STATUS__' &&
         item.id !== '__RELIC_AVAILABILITY__' &&
-        item.id !== '__CHAT_THREADS__'
+        item.id !== '__CHAT_THREADS__' &&
+        item.id !== '__PROMO_BANNERS__'
     );
   } catch (err) {
     console.error('[Network Error ตอนดึงข้อมูล]:', err.message);
@@ -760,6 +781,7 @@ async function saveDataToCloud() {
       { id: '__STORE_STATUS__', value: storeStatus },
       { id: '__RELIC_AVAILABILITY__', value: relicAvailability },
       { id: '__CHAT_THREADS__', items: chatThreads.slice(-150) },
+      { id: '__PROMO_BANNERS__', items: promoBanners },
       ...queues
     ];
 
