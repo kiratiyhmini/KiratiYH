@@ -144,6 +144,7 @@ let productDragState = null;
 const productReorderToolbar = document.getElementById('productReorderToolbar');
 const btnToggleProductReorder = document.getElementById('btnToggleProductReorder');
 const btnAutoSortCategory = document.getElementById('btnAutoSortCategory');
+const btnAutoSortOutOfStock = document.getElementById('btnAutoSortOutOfStock');
 const btnCancelProductReorder = document.getElementById('btnCancelProductReorder');
 const btnSaveProductOrder = document.getElementById('btnSaveProductOrder');
 const productReorderActions = document.getElementById('productReorderActions');
@@ -514,6 +515,7 @@ function setProductReorderMode(enabled) {
   if (productReorderActions) productReorderActions.hidden = !isProductReorderMode;
   if (btnToggleProductReorder) btnToggleProductReorder.hidden = isProductReorderMode;
   if (btnAutoSortCategory) btnAutoSortCategory.hidden = isProductReorderMode;
+  if (btnAutoSortOutOfStock) btnAutoSortOutOfStock.hidden = isProductReorderMode;
   if (productReorderHint) {
     productReorderHint.textContent = isProductReorderMode
       ? 'กดค้างที่ปุ่ม ⠿ แล้วลากสินค้าไปตำแหน่งที่ต้องการ จากนั้นกดบันทึก'
@@ -566,6 +568,64 @@ if (btnAutoSortCategory) {
     } finally {
       btnAutoSortCategory.disabled = false;
       btnAutoSortCategory.textContent = originalLabel;
+    }
+  });
+}
+
+
+// จัดสินค้าที่สต๊อกหมดไปไว้ท้ายรายการ โดยคงลำดับเดิมของสินค้าในแต่ละกลุ่ม
+if (btnAutoSortOutOfStock) {
+  btnAutoSortOutOfStock.addEventListener('click', async () => {
+    if (!isAdmin) return;
+    if (!products || products.length < 2) {
+      showToast('มีสินค้าไม่เพียงพอสำหรับจัดเรียง');
+      return;
+    }
+
+    const outOfStockCount = products.filter(item => Math.max(0, Number(item.stock) || 0) <= 0).length;
+    if (outOfStockCount === 0) {
+      showToast('ไม่มีสินค้าที่สต๊อกหมด');
+      return;
+    }
+    if (!confirm(`ต้องการย้ายสินค้าที่สต๊อกหมด ${outOfStockCount} รายการ ไปไว้ล่างสุด และบันทึกลำดับทันทีใช่หรือไม่?`)) {
+      return;
+    }
+
+    const sorted = products
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => {
+        const aOut = Math.max(0, Number(a.item.stock) || 0) <= 0;
+        const bOut = Math.max(0, Number(b.item.stock) || 0) <= 0;
+        return Number(aOut) - Number(bOut) || a.index - b.index;
+      })
+      .map(entry => entry.item);
+
+    const originalLabel = btnAutoSortOutOfStock.textContent;
+    btnAutoSortOutOfStock.disabled = true;
+    btnAutoSortOutOfStock.textContent = '⏳ กำลังจัดเรียง...';
+
+    try {
+      const response = await fetch('/api/products/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: sessionStorage.getItem('queue_admin_pass') || '',
+          productIds: sorted.map(item => item.id)
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'จัดเรียงสินค้าไม่สำเร็จ');
+      }
+      products = Array.isArray(result.products) ? result.products : sorted;
+      renderProducts();
+      launchSparkles(window.innerWidth / 2, window.innerHeight * 0.35);
+      showToast(`📦 ย้ายสินค้าสต๊อกหมด ${outOfStockCount} รายการ ไว้ล่างสุดแล้ว`);
+    } catch (error) {
+      alert(error.message || 'เกิดข้อผิดพลาดในการจัดเรียงสินค้า');
+    } finally {
+      btnAutoSortOutOfStock.disabled = false;
+      btnAutoSortOutOfStock.textContent = originalLabel;
     }
   });
 }
