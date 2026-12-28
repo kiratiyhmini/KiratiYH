@@ -1714,6 +1714,18 @@ applyRoleUI();
     <div id="kyhRelicAvailabilityControls" class="kyh-relic-admin-grid"><p class="kyh-muted">กำลังโหลดสถานะ Relic...</p></div>
     <small id="kyhRelicAvailabilityFeedback" class="kyh-muted" aria-live="polite"></small>
     <hr>
+    <section class="kyh-promo-admin-section" id="kyhPromoAdminSection">
+      <h2>🖼️ จัดการแบนเนอร์โปรโมชั่น 3 ช่อง</h2>
+      <p class="kyh-muted">เลือกรูปจากมือถือได้แต่ละช่อง ระบบจะย่อและบีบอัดเป็น WebP พร้อมจัดให้อยู่ในกรอบอัตโนมัติ</p>
+      <div class="kyh-promo-admin-grid">
+        <div class="kyh-promo-admin-card"><b>ช่องที่ 1</b><img id="kyhPromoPreview1" alt="ตัวอย่างโปรโมชั่นช่องที่ 1"><input id="kyhPromoUpload1" type="file" accept="image/*"><button type="button" class="kyh-secondary" data-promo-clear="0">ลบรูปช่องที่ 1</button></div>
+        <div class="kyh-promo-admin-card"><b>ช่องที่ 2</b><img id="kyhPromoPreview2" alt="ตัวอย่างโปรโมชั่นช่องที่ 2"><input id="kyhPromoUpload2" type="file" accept="image/*"><button type="button" class="kyh-secondary" data-promo-clear="1">ลบรูปช่องที่ 2</button></div>
+        <div class="kyh-promo-admin-card"><b>ช่องที่ 3</b><img id="kyhPromoPreview3" alt="ตัวอย่างโปรโมชั่นช่องที่ 3"><input id="kyhPromoUpload3" type="file" accept="image/*"><button type="button" class="kyh-secondary" data-promo-clear="2">ลบรูปช่องที่ 3</button></div>
+      </div>
+      <button type="button" class="kyh-primary" id="kyhSavePromoBanners">💾 บันทึกแบนเนอร์ทั้ง 3 ช่อง</button>
+      <small id="kyhPromoFeedback" class="kyh-muted" aria-live="polite"></small>
+    </section>
+    <hr>
     <section class="kyh-payment-admin-section" id="kyhPaymentAdminSection">
       <div class="kyh-payment-admin-heading">
         <span class="kyh-payment-admin-icon" aria-hidden="true">📦</span>
@@ -1745,6 +1757,57 @@ applyRoleUI();
   } else {
     document.body.appendChild(settingsBox);
   }
+
+  // Admin-managed promotion banners: keep each source image intact inside a fixed 1200x450 frame.
+  const promoBannerState = ['', '', ''];
+  const promoGallery = document.getElementById('kyhPromoGallery');
+  const promoAdminStyle = document.createElement('style');
+  promoAdminStyle.textContent = `
+    .kyh-promo-admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+    .kyh-promo-admin-card{min-width:0;padding:10px;border:1px solid rgba(125,211,252,.35);border-radius:12px;background:rgba(7,40,65,.45);display:flex;flex-direction:column;gap:8px}
+    .kyh-promo-admin-card img{display:block;width:100%;aspect-ratio:8/3;object-fit:contain;background:rgba(0,0,0,.2);border-radius:8px}
+    .kyh-promo-admin-card input{width:100%;min-width:0;font-size:12px}
+    @media(max-width:600px){.kyh-promo-admin-grid{grid-template-columns:1fr}.kyh-promo-admin-card{display:grid;grid-template-columns:1fr 1fr;align-items:center}.kyh-promo-admin-card b{grid-column:1/-1}.kyh-promo-admin-card img{grid-column:1/-1}}
+  `;
+  document.head.appendChild(promoAdminStyle);
+
+  function renderPromoBanners() {
+    if (!promoGallery) return;
+    promoGallery.querySelectorAll('.kyh-promo-slot').forEach((slot, index) => {
+      const url = promoBannerState[index];
+      const img = slot.querySelector('img');
+      if (url) { img.src = optimizeCloudinaryDisplayUrl(url); slot.classList.remove('is-empty'); }
+      else if (index === 0) { img.src = 'discount-5-beach-banner.webp?v=20261223-beach'; slot.classList.remove('is-empty'); }
+      else { img.removeAttribute('src'); slot.classList.add('is-empty'); }
+    });
+  }
+  async function loadPromoBanners() {
+    try { const response = await fetch('/api/promo-banners', { cache: 'no-store' }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'โหลดแบนเนอร์ไม่สำเร็จ');
+      [0,1,2].forEach(i => { promoBannerState[i] = String((data.banners || [])[i] || ''); const preview = document.getElementById(`kyhPromoPreview${i+1}`); if (preview) preview.src = promoBannerState[i] ? optimizeCloudinaryDisplayUrl(promoBannerState[i]) : 'discount-5-beach-banner.webp?v=20261223-beach'; });
+      renderPromoBanners();
+    } catch (error) { console.warn('โหลดแบนเนอร์โปรโมชั่นไม่สำเร็จ:', error); }
+  }
+  function resizePromoImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith('image/')) return reject(new Error('กรุณาเลือกไฟล์รูปภาพ'));
+      const reader = new FileReader(); reader.onerror = () => reject(new Error('อ่านรูปภาพไม่สำเร็จ'));
+      reader.onload = event => { const img = new Image(); img.onerror = () => reject(new Error('เปิดรูปภาพไม่สำเร็จ'));
+        img.onload = () => { const canvas = document.createElement('canvas'); canvas.width = 1200; canvas.height = 450; const ctx = canvas.getContext('2d'); if (!ctx) return reject(new Error('เบราว์เซอร์ไม่รองรับการแปลงรูป'));
+          ctx.fillStyle = '#082f49'; ctx.fillRect(0,0,1200,450); const scale = Math.min(1200/img.width,450/img.height); const w = Math.round(img.width*scale), h = Math.round(img.height*scale); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img,Math.round((1200-w)/2),Math.round((450-h)/2),w,h);
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('บีบอัดรูปภาพไม่สำเร็จ')), 'image/webp', .86);
+        }; img.src = event.target.result;
+      }; reader.readAsDataURL(file);
+    });
+  }
+  async function uploadPromoImage(file) {
+    const blob = await resizePromoImage(file); const form = new FormData(); form.append('file',blob,'promotion.webp'); form.append('upload_preset',CLOUDINARY_UPLOAD_PRESET);
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,{method:'POST',body:form}); const data = await response.json().catch(()=>({}));
+    if (!response.ok || !data.secure_url) throw new Error(data.error?.message || 'อัปโหลดรูปโปรโมชั่นไม่สำเร็จ'); return data.secure_url.replace('/upload/','/upload/f_auto,q_auto/');
+  }
+  [0,1,2].forEach(index => { const input = document.getElementById(`kyhPromoUpload${index+1}`); if (!input) return; input.addEventListener('change', async event => { const file = event.target.files && event.target.files[0]; if (!file) return; const feedback = document.getElementById('kyhPromoFeedback'); feedback.textContent = `กำลังย่อและอัปโหลดรูปช่องที่ ${index+1}...`; input.disabled = true; try { promoBannerState[index] = await uploadPromoImage(file); const preview = document.getElementById(`kyhPromoPreview${index+1}`); if (preview) preview.src = optimizeCloudinaryDisplayUrl(promoBannerState[index]); renderPromoBanners(); feedback.textContent = `อัปโหลดช่องที่ ${index+1} แล้ว อย่าลืมกดบันทึกแบนเนอร์`; } catch(error) { alert(error.message); feedback.textContent = 'อัปโหลดไม่สำเร็จ'; } finally { input.disabled = false; } }); });
+  document.getElementById('kyhPromoAdminSection').addEventListener('click', event => { const clear = event.target.closest('[data-promo-clear]'); if (!clear) return; const index = Number(clear.dataset.promoClear); promoBannerState[index] = ''; const preview = document.getElementById(`kyhPromoPreview${index+1}`); if (preview) preview.src = 'discount-5-beach-banner.webp?v=20261223-beach'; const input = document.getElementById(`kyhPromoUpload${index+1}`); if (input) input.value = ''; renderPromoBanners(); document.getElementById('kyhPromoFeedback').textContent = `ล้างรูปช่องที่ ${index+1} แล้ว กดบันทึกเพื่อยืนยัน`; });
+  document.getElementById('kyhSavePromoBanners').addEventListener('click', async () => { if (!isAdmin) return; const button = document.getElementById('kyhSavePromoBanners'); const feedback = document.getElementById('kyhPromoFeedback'); button.disabled = true; feedback.textContent = 'กำลังบันทึก...'; try { const response = await fetch('/api/promo-banners',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:sessionStorage.getItem('queue_admin_pass')||'',banners:promoBannerState})}); const data = await response.json().catch(()=>({})); if (!response.ok || !data.success) throw new Error(data.error || 'บันทึกแบนเนอร์ไม่สำเร็จ'); [0,1,2].forEach(i => { const input = document.getElementById(`kyhPromoUpload${i+1}`); if (input) input.value=''; }); renderPromoBanners(); feedback.textContent = 'บันทึกแบนเนอร์โปรโมชั่นเรียบร้อยแล้ว'; showToast('บันทึกแบนเนอร์โปรโมชั่นแล้ว'); } catch(error) { alert(error.message); feedback.textContent = 'บันทึกไม่สำเร็จ'; } finally { button.disabled = false; } });
+  loadPromoBanners();
 
   // The Relic controls live inside settingsBox, so initialize them only after
   // the panel exists. Delegation also keeps the buttons working after rerender.
