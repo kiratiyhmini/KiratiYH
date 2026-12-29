@@ -1359,23 +1359,37 @@ tabButtons.forEach(btn => {
 })();
 
 // ==========================================
-// 7. ปุ่มเลื่อนขึ้นด้านบนสุด
+// 7. ปุ่มเลื่อนขึ้นด้านบนสุด (รองรับมือถือ/Android)
 // ==========================================
 (function() {
   const scrollBtn = document.getElementById('btnScrollTop');
   if (!scrollBtn) return;
 
-  window.addEventListener('scroll', () => {
-    if (window.scrollY > 280) {
-      scrollBtn.classList.add('visible');
-    } else {
-      scrollBtn.classList.remove('visible');
-    }
-  });
+  const updateScrollButton = () => {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    scrollBtn.classList.toggle('visible', scrollTop > 280);
+  };
 
-  scrollBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  window.addEventListener('scroll', updateScrollButton, { passive: true });
+  document.addEventListener('scroll', updateScrollButton, { passive: true, capture: true });
+  window.addEventListener('pageshow', updateScrollButton);
+  updateScrollButton();
+
+  const goToTop = (event) => {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const scroller = document.scrollingElement || document.documentElement;
+    try { scroller.scrollTo({ top: 0, behavior: 'smooth' }); }
+    catch (error) { scroller.scrollTop = 0; }
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
+
+  scrollBtn.addEventListener('click', goToTop, true);
+  scrollBtn.addEventListener('touchend', goToTop, { passive: false });
 })();
 
 applyRoleUI();

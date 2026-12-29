@@ -1470,7 +1470,9 @@ input:focus, textarea:focus, #productCategoryInput:focus {
   position: fixed;
   bottom: 76px;
   right: 18px;
-  z-index: 9998;
+  z-index: 10050;
+  pointer-events: auto;
+  touch-action: manipulation;
   width: 42px;
   height: 42px;
   border-radius: 50%;
